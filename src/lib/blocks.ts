@@ -6,7 +6,7 @@ import {
 import { musicEmbed } from "./actions";
 import { val } from "./fields";
 import { t } from "./i18n";
-import { isLetterKind } from "./occasions";
+import { OCCASION, isLetterKind } from "./occasions";
 import { NAME_TOKEN, fillName } from "./personalize";
 import type { Block, BlockOf, BlockType, Card, Lang } from "./model";
 import type { StyleId } from "./styles";
@@ -18,11 +18,32 @@ export const BLOCK_ICON: Record<BlockType, LucideIcon> = {
   dress: Shirt, gift: Gift, signature: PenLine, divider: SeparatorHorizontal, music: Music, stamp: StampIcon,
 };
 
-/** Order of blocks in the "+" palette. */
-export const PALETTE: BlockType[] = [
-  "heading", "text", "image", "date", "place", "countdown", "rsvp", "agenda",
-  "dress", "gift", "link", "qr", "music", "signature", "divider",
-];
+/**
+ * The Add panel: every block by what someone wants to do with it, four to a row and always in this order.
+ * Guests has a place free.
+ */
+export const ADD_GROUPS = [
+  ["say", ["heading", "text", "signature", "divider"]],
+  ["when", ["date", "place", "countdown", "agenda"]],
+  ["guests", ["rsvp", "dress", "gift"]],
+  ["more", ["image", "music", "link", "qr"]],
+] as const satisfies [string, BlockType[]][];
+
+/** After an occasion's own blocks, what else is of use there, best first. */
+const ALSO: Record<"letters" | "public" | "private", BlockType[]> = {
+  letters: ["signature", "image", "music", "link", "date"],
+  public: ["rsvp", "date", "image", "link", "countdown", "qr", "signature", "music"],
+  private: ["image", "music", "gift", "dress", "countdown", "signature", "agenda", "link"],
+};
+
+/** The four blocks that suit this occasion best and aren't on the invitation yet, in the panel's own order. */
+export function suggestedBlocks(card: Card): BlockType[] {
+  const { blocks, group } = OCCASION[card.kind];
+  const also = ALSO[isLetterKind(card.kind) ? "letters" : group === "home" || group === "family" || card.kind === "party" ? "private" : "public"];
+  const best = [...new Set([...blocks, ...also])]
+    .filter((t) => t !== "divider" && !card.blocks.some((b) => b.type === t)).slice(0, 4);
+  return ADD_GROUPS.flatMap(([, types]): BlockType[] => [...types]).filter((t) => best.includes(t));
+}
 
 const uid = () => nanoid(8);
 

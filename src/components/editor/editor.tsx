@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, CopyPlus, Eye, Home, Mail, Palette, PencilLine, Plu
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { BLOCK_ICON, PALETTE, addBlock, hasContent, listTitle, newBlock } from "@/lib/blocks";
+import { BLOCK_ICON, addBlock, hasContent, listTitle, newBlock } from "@/lib/blocks";
 import { changes } from "@/lib/changes";
 import { exampleGuest, useDraft } from "@/lib/drafts";
 import { envelopeOf } from "@/lib/envelope";
@@ -24,6 +24,7 @@ import { NoDraft } from "../no-draft";
 import { Sheet, SidePanel } from "../sheet";
 import { SketchButton, SketchLink } from "../sketch";
 import { Behind, Suggestions } from "../suggestions";
+import { AddPanel } from "./add-panel";
 import { BlockEditor } from "./block-editor";
 import { EnvelopeCanvas, EnvelopeTargetEditor, type EnvTarget } from "./envelope-editor";
 import { StylePanel } from "./style-panel";
@@ -58,6 +59,7 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
   const [side, setSide] = useState<"front" | "back">("front");
   const [envTarget, setEnvTarget] = useState<EnvTarget | null>(null); // an envelope slot or the seal
   const [panel, setPanel] = useState<Panel>(null);
+  const [allBlocks, setAllBlocks] = useState(false); // everything that can be added, or only what suits
   const [who, setWho] = useState<string | null>(null); // the guest the invitation is shown for
   const [update, setUpdate] = useState<"done" | "failed" | null>(null);
   const origin = useOrigin();
@@ -181,18 +183,7 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
           <BlockEditor key={`${sel.id}:${selected?.focus ?? ""}`} b={sel} set={patchBlock} card={card} focus={selected?.focus} />
         </>
       )}
-      {shown === "add" && (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,5.25rem),1fr))] gap-2">
-          {PALETTE.map((type) => {
-            const I = BLOCK_ICON[type];
-            return (
-              <SketchButton key={type} seed={type} className="!px-1 !py-3" onClick={() => select(add(type))}>
-                <span className="flex flex-col items-center gap-1.5"><I size={24} aria-hidden /><span className="text-sm">{ui.blocks[type]}</span></span>
-              </SketchButton>
-            );
-          })}
-        </div>
-      )}
+      {shown === "add" && <AddPanel card={card} onAdd={(type) => select(add(type))} all={allBlocks} onAll={setAllBlocks} />}
       {shown === "theme" && <StylePanel card={card} setCard={setCard} envelope={wide || canvas === "envelope"} />}
     </>
   );
@@ -282,7 +273,7 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
             </div>
             {canvas === "envelope" ? envelope : letter}
           </main>
-          {open && <Sheet key={sel ? "block" : shown ?? "envelope"} onClose={close} label={editLabel} from={from} steady={shown === "theme"}>{editing}</Sheet>}
+          {open && <Sheet key={sel ? "block" : shown ?? "envelope"} onClose={close} label={editLabel} from={from} steady={shown === "theme"} title={!!shown}>{editing}</Sheet>}
           {/* hidden, not removed, under a sheet: closing it gives the keyboard back to the tool that opened it */}
           <nav aria-label={t.tools} className={`no-print fixed inset-x-0 bottom-0 z-30 justify-center px-2 pb-[max(.5rem,env(safe-area-inset-bottom))] ${open ? "hidden" : "flex"}`}>
             <div className="grid w-full max-w-sm grid-cols-2 gap-1 rounded-2xl border border-ink/10 bg-sheet p-1.5 shadow-[0_8px_30px_-8px_rgb(0_0_0/.35)]">{tools}</div>

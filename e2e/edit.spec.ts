@@ -15,11 +15,60 @@ test("edit by tapping, and undo it", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "¡Cumplo 6 años!", level: 2 })).toBeVisible();
   // it survives going to "Invitar" and back
   await page.getByRole("button", { name: "Añadir", exact: true }).click();
-  await panel(page).getByRole("button", { name: "Regalos" }).click();
+  await panel(page).getByRole("group", { name: "Sugerencias" }).getByRole("button", { name: "Regalos" }).click();
   await page.getByRole("link", { name: "Invitar" }).click();
   await page.getByRole("link", { name: "Editar" }).click();
   await undo.click();
   expect((await drafts(page))[0].card.blocks.some((b) => b.type === "gift")).toBe(false);
+});
+
+const GROUPS: [string, string[]][] = [
+  ["Qué decir", ["Título", "Texto", "Firma", "Separador"]],
+  ["Cuándo y dónde", ["Fecha", "Lugar", "Cuenta atrás", "Programa"]],
+  ["Invitados", ["Confirmación", "Vestimenta", "Regalos"]],
+  ["Imágenes y más", ["Imagen", "Música", "Enlace", "QR"]],
+];
+
+for (const [kind, first] of [
+  ["letter", ["Firma", "Imagen", "Música", "Enlace"]],
+  ["event", ["Fecha", "Lugar", "Programa", "Enlace"]],
+  ["launch", ["Firma", "Cuenta atrás", "Imagen", "Enlace"]],
+  ["party", ["Fecha", "Lugar", "Vestimenta", "Imagen"]],
+] as const) test(`what to add, ${kind}: four that suit it, then everything, always in the same order`, async ({ page }) => {
+  const card = party({ heading: { text: "Hola" } });
+  const id = await seed(page, { card: { ...card, kind, blocks: card.blocks.filter((b) => b.type === "heading" || b.type === "text") } });
+  await page.goto(`/edit/${id}`);
+  const open = () => page.getByRole("button", { name: "Añadir", exact: true }).click();
+  const names = (group: string) => panel(page).getByRole("group", { name: group, exact: true }).getByRole("button").locator("> span:last-child").allTextContents(); // not what the picture shows
+  await open();
+  await expect(panel(page).getByRole("group")).toHaveCount(1);
+  expect(await names("Sugerencias")).toEqual(first);
+  await panel(page).getByRole("button", { name: "Más", exact: true }).click();
+  for (const [group, blocks] of GROUPS) expect(await names(group)).toEqual(blocks);
+  // in columns: every name on one line, every picture under the one above
+  const boxes = await panel(page).locator("[data-group] button").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.height)]; }));
+  expect([2, 4]).toContain(new Set(boxes.map(([x]) => x)).size);
+  expect(new Set(boxes.map(([, h]) => h)).size).toBe(1);
+  await noSideScroll(page);
+
+  // with the keyboard, and it shows where it landed: in sight, marked, above whatever covers the screen
+  await panel(page).getByRole("group", { name: "Invitados" }).getByRole("button", { name: "Vestimenta" }).focus();
+  await page.keyboard.press("Enter");
+  const added = page.locator("[aria-labelledby$='-body'][aria-pressed=true]");
+  await expect(added).toContainText("Vestimenta");
+  await expect(panel(page)).toHaveAccessibleName("Vestimenta");
+  await expect.poll(async () => {
+    const [a, b] = [await added.boundingBox(), await panel(page).boundingBox()];
+    return a!.y >= 0 && a!.y + a!.height <= (isWide(page) ? page.viewportSize()!.height : b!.y);
+  }).toBe(true);
+  await page.keyboard.press("Escape");
+
+  // what's on it isn't suggested again, and More stays as it was left
+  if (kind === "party") {
+    await open();
+    await expect(panel(page).getByRole("group")).toHaveCount(5);
+    expect(await names("Sugerencias")).toEqual(["Fecha", "Lugar", "Imagen", "Música"]);
+  }
 });
 
 test("what's missing goes straight to its field", async ({ page }) => {
