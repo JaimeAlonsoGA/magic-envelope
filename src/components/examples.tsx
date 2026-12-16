@@ -9,7 +9,7 @@ import type { Card } from "@/lib/model";
  */
 export function Examples({ label, items }: { label: string; items: { card: Card; href: string; name: string }[] }) {
   return (
-    <section aria-label={label} className="-mx-5 flex snap-x snap-mandatory items-start gap-4 [--h:25rem] [--z:.64] overflow-x-auto px-5 pb-3 pt-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-6 sm:overflow-visible sm:px-0 xl:gap-8">
+    <section aria-label={label} className={`-mx-5 flex snap-x snap-mandatory items-start gap-4 [--h:25rem] [--z:.64] overflow-x-auto px-5 pb-3 pt-1 sm:mx-0 sm:grid sm:gap-6 sm:overflow-visible sm:px-0 ${items.length === 4 ? "sm:grid-cols-2 lg:grid-cols-4 lg:[--h:22rem] lg:[--z:.54]" : "sm:grid-cols-3 xl:gap-8"}`}>
       {items.map(({ card, href, name }) => (
         <article key={href} className="group relative w-[84%] shrink-0 snap-center sm:w-auto">
           <CardPreview card={card} className="transition-transform duration-200 group-hover:-translate-y-1" />

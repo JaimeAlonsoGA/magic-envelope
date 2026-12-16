@@ -3,16 +3,16 @@
  * for how people search in each language.
  */
 import type { Lang } from "./model";
-import type { PagedKind } from "./paths";
+import type { First } from "./pages/types";
 import type { Occasion, SiteCopy } from "./seo";
 
-type Localized = { site: SiteCopy; occasions: Record<PagedKind, Occasion> };
+type Localized = { site: SiteCopy; occasions: Record<First, Occasion> };
 
 export const LOCALIZED: Record<Exclude<Lang, "en">, Localized> = {
   es: {
     site: {
-      title: "Invitaciones online gratis · Magic Envelope",
-      description: "Crea invitaciones online gratis para bodas, cumpleaños, fiestas y más. Cada invitado ve su nombre en el sobre y responde con un toque. Sin cuenta ni anuncios.",
+      title: "Invitaciones online gratis para eventos y fiestas · Magic Envelope",
+      description: "Crea invitaciones y cartas online gratis para eventos, lanzamientos y fiestas. Cada invitado ve su nombre en el sobre y responde con un toque. Sin cuenta ni anuncios.",
     },
     occasions: {
       wedding: {
@@ -55,8 +55,8 @@ export const LOCALIZED: Record<Exclude<Lang, "en">, Localized> = {
   },
   fr: {
     site: {
-      title: "Invitations en ligne gratuites · Magic Envelope",
-      description: "Créez des invitations en ligne gratuites : mariage, anniversaire, fête… Chaque invité voit son nom sur l’enveloppe et répond en un geste. Sans compte ni publicité.",
+      title: "Invitations en ligne gratuites : événements, fêtes · Magic Envelope",
+      description: "Créez des invitations et des lettres en ligne gratuites : événements, lancements, fêtes. Chaque invité voit son nom sur l’enveloppe et répond en un geste. Sans compte ni publicité.",
     },
     occasions: {
       wedding: {
@@ -99,8 +99,8 @@ export const LOCALIZED: Record<Exclude<Lang, "en">, Localized> = {
   },
   pt: {
     site: {
-      title: "Convites online grátis · Magic Envelope",
-      description: "Crie convites online grátis para casamento, aniversário, festa e mais. Cada convidado vê o nome no envelope e responde com um toque. Sem conta nem anúncios.",
+      title: "Convites online grátis para eventos e festas · Magic Envelope",
+      description: "Crie convites e cartas online grátis para eventos, lançamentos e festas. Cada convidado vê o nome no envelope e responde com um toque. Sem conta nem anúncios.",
     },
     occasions: {
       wedding: {
@@ -143,8 +143,8 @@ export const LOCALIZED: Record<Exclude<Lang, "en">, Localized> = {
   },
   it: {
     site: {
-      title: "Inviti online gratis · Magic Envelope",
-      description: "Crea inviti online gratis per matrimoni, compleanni, feste e altro. Ogni ospite vede il suo nome sulla busta e risponde con un tocco. Senza account né pubblicità.",
+      title: "Inviti online gratis per eventi e feste · Magic Envelope",
+      description: "Crea inviti e lettere online gratis per eventi, lanci e feste. Ogni ospite vede il suo nome sulla busta e risponde con un tocco. Senza account né pubblicità.",
     },
     occasions: {
       wedding: {
@@ -187,8 +187,8 @@ export const LOCALIZED: Record<Exclude<Lang, "en">, Localized> = {
   },
   de: {
     site: {
-      title: "Kostenlose Online-Einladungen · Magic Envelope",
-      description: "Gestalte kostenlose Online-Einladungen für Hochzeit, Geburtstag, Party und mehr. Jeder Gast sieht seinen Namen auf dem Umschlag und antwortet mit einem Tipp. Ohne Konto, ohne Werbung.",
+      title: "Kostenlose Online-Einladungen für Events und Partys · Magic Envelope",
+      description: "Gestalte kostenlose Online-Einladungen und Briefe für Events, Launches und Partys. Jeder Gast sieht seinen Namen auf dem Umschlag und antwortet mit einem Tipp. Ohne Konto, ohne Werbung.",
     },
     occasions: {
       wedding: {

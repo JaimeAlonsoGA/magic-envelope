@@ -2,7 +2,10 @@
  * Search/agent-facing copy. One place for the words that describe Magic Envelope and each occasion,
  * used by metadata, the /for/<occasion> landing pages, the sitemap and structured data.
  */
+import type { Metadata } from "next";
 import { LANGS, type Lang } from "./model";
+import { fullPage } from "./pages";
+import type { First } from "./pages/types";
 import { homePath, type PagedKind } from "./paths";
 import { LOCALIZED } from "./seo-locales";
 import { SITE_URL } from "./site";
@@ -17,10 +20,11 @@ export const ogImage = (lang: Lang) => ({ url: lang === "en" ? "/og.png" : `/${l
 
 export const SITE_NAME = "Magic Envelope";
 export const TAGLINE = "Free online invitations";
+export const TITLE = "Free online invitations for events, launches and parties";
 export const DESCRIPTION =
-  "Make free online invitations for weddings, birthdays, parties and more. Each guest sees their name on the envelope and replies in one tap. No account, no ads.";
+  "Make free online invitations and letters for events, launches and parties. Each guest sees their name on the envelope and replies in one tap. No account, no ads.";
 
-export const OCCASIONS: Record<PagedKind, Occasion> = {
+export const OCCASIONS: Record<First, Occasion> = {
   wedding: {
     title: "Free wedding invitations online",
     h1: "Free wedding invitations",
@@ -71,16 +75,17 @@ export const OCCASIONS: Record<PagedKind, Occasion> = {
 /* ───────────── Languages ───────────── */
 
 export const siteCopy = (lang: Lang): SiteCopy =>
-  lang === "en" ? { title: `${TAGLINE} · ${SITE_NAME}`, description: DESCRIPTION } : LOCALIZED[lang].site;
+  lang === "en" ? { title: `${TITLE} · ${SITE_NAME}`, description: DESCRIPTION } : LOCALIZED[lang].site;
 
 /** What the app is, in a few words: the home page's title. */
 export const tagline = (lang: Lang) => UI_TEXT[lang].site.tagline;
 
-export const occasionCopy = (lang: Lang, kind: PagedKind): Occasion => (lang === "en" ? OCCASIONS[kind] : LOCALIZED[lang].occasions[kind]);
+export const occasionCopy = (lang: Lang, kind: PagedKind): Occasion =>
+  fullPage(lang, kind) ?? (lang === "en" ? OCCASIONS : LOCALIZED[lang].occasions)[kind as First];
 
-/** hreflang links for a page that exists in every language (x-default is the English one). */
-export function languageAlternates(path: (l: Lang) => string, lang: Lang) {
-  const languages: Record<string, string> = Object.fromEntries(LANGS.map((l) => [l, path(l)]));
+/** hreflang links for a page, in the languages it exists in (x-default is the English one). */
+export function languageAlternates(path: (l: Lang) => string, lang: Lang, langs: readonly Lang[] = LANGS) {
+  const languages: Record<string, string> = Object.fromEntries(langs.map((l) => [l, path(l)]));
   languages["x-default"] = path("en");
   return { canonical: path(lang), languages };
 }
@@ -104,4 +109,12 @@ export const siteJsonLd = (lang: Lang, rating?: { count: number; average: number
   ...(rating && rating.count >= 3
     ? { aggregateRating: { "@type": "AggregateRating", ratingValue: rating.average.toFixed(1), ratingCount: rating.count, bestRating: 5, worstRating: 1 } }
     : {}),
+});
+
+/** A public page's metadata, from its own title and first paragraph. */
+export const pageMeta = (lang: Lang, o: { title: string; intro: string }, alternates: ReturnType<typeof languageAlternates>): Metadata => ({
+  title: o.title,
+  description: o.intro,
+  alternates,
+  openGraph: { type: "website", siteName: SITE_NAME, title: `${o.title} · ${SITE_NAME}`, description: o.intro, url: alternates.canonical, locale: lang, images: [ogImage(lang)] },
 });
