@@ -32,7 +32,7 @@ export function OccasionPicker({ first, item, list, after, center = false }: { f
           const kinds = KINDS.filter((k) => OCCASION[k].group === g && !first.includes(k));
           return (
             <section key={g} aria-labelledby={`${id}-${g}`}>
-              <h3 id={`${id}-${g}`} className={`mb-2 text-base text-muted ${center ? "text-center" : ""}`}>{ui.begin.groups[g]}</h3>
+              <h2 id={`${id}-${g}`} className={`mb-2 text-base text-muted ${center ? "text-center" : ""}`}>{ui.begin.groups[g]}</h2>
               {items(kinds)}
             </section>
           );

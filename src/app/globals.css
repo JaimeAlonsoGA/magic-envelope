@@ -107,6 +107,8 @@ html:has(.reveal) { scrollbar-gutter: stable; }
   /* the paper, its frame and its pattern are the invitation: browsers leave backgrounds out unless told */
   .print-card, .print-card * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .print-card { box-shadow: none !important; margin: 0 auto !important; }
+  /* a printed sheet has square corners; and macOS draws patterns and gradients at the wrong size inside a rounded clip */
+  .print-card { border-radius: 0 !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {

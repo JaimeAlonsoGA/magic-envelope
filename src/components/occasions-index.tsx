@@ -31,13 +31,13 @@ export function OccasionsIndex({ lang }: { lang: Lang }) {
       {GROUPS.filter((g) => g !== "leads").map((g) => (
         <section key={g} aria-labelledby={`g-${g}`} className="mt-14">
           <h2 id={`g-${g}`} className={h2}>{ui.begin.groups[g]}</h2>
-          <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
             {KINDS.filter((k) => OCCASION[k].group === g).map((k) => (
               <li key={k}>
                 <Link href={hasPage(k, lang) ? occasionPath(lang, k) : `/new?kind=${k}&lang=${lang}`} rel={hasPage(k, lang) ? undefined : "nofollow"}
                   className="group flex min-h-16 items-center gap-4 rounded-lg px-2 py-2 hover:bg-ink/[.04] focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-violet">
                   <span aria-hidden className="text-3xl">{OCCASION[k].emoji}</span>
-                  <span className="min-w-0"><span className="block font-hand text-xl leading-tight group-hover:text-wax">{ui.kinds[k]}</span><span className="block text-base leading-snug text-muted">{opening(k, lang)}</span></span>
+                  <span className="min-w-0 hyphens-auto break-words"><span className="block font-hand text-xl leading-tight group-hover:text-wax">{ui.kinds[k]}</span><span className="block text-base leading-snug text-muted">{opening(k, lang)}</span></span>
                 </Link>
               </li>
             ))}
