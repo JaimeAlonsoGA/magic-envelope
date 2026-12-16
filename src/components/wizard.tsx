@@ -11,7 +11,7 @@ import { useLang, useUI } from "@/lib/locale";
 import { LANGS, type Card, type Kind, type Lang } from "@/lib/model";
 import { OCCASION } from "@/lib/occasions";
 import { homePath } from "@/lib/paths";
-import { fromPreset } from "@/lib/presets";
+import { fromPreset, toLine } from "@/lib/presets";
 import { styleName, type StyleId } from "@/lib/styles";
 import { CardView } from "./card/card-view";
 import { OccasionTiles } from "./occasion-tiles";
@@ -22,7 +22,7 @@ export type Start = Kind | "blank";
 type Props = { initialStyle?: StyleId; initialKind?: Start; initialLang?: Lang };
 
 const BLANK: StyleId[] = ["parchment", "minimal", "notebook", "airmail", "swiss", "watercolor"];
-const cardFor = (kind: Start, style: StyleId, lang: Lang): Card => (kind === "blank" ? blankCard(style, lang) : fromPreset(kind, style, lang));
+const cardFor = (kind: Start, style: StyleId, lang: Lang): Card => (kind === "blank" ? { ...blankCard(style, lang), recipient: toLine(kind, lang) } : fromPreset(kind, style, lang));
 
 /**
  * Starting without AI: the occasion, then the style. Each choice is in the address (/new?kind=…&style=…&lang=…),

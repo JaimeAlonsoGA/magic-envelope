@@ -163,7 +163,6 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
         ? <Tool icon={Plus} label={ui.add} on={wide ? shown === "add" : undefined} onClick={() => openPanel("add")} />
         : <Tool icon={RotateCw} label={ui.turnOver} onClick={() => setSide(side === "front" ? "back" : "front")} />}
       <Tool icon={Palette} label={ui.theme} on={wide ? shown === "theme" : undefined} onClick={() => openPanel("theme")} />
-      <Tool icon={Eye} label={t.asGuest} href={hasContent(card) ? `/edit/${id}/preview` : undefined} />
     </>
   );
   const editing = (
@@ -204,7 +203,8 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
   const letter = (
     <CardView card={card} shareUrl={shareUrl} selected={sel?.id} quiet={inviting} onSelect={select} todo={list} guestName={guest?.name} />
   );
-  const envelope = <EnvelopeCanvas card={card} guestName={guest?.name} side={side} selected={inviting ? null : envTarget} onSelect={selectSlot} />;
+  const envelope = <EnvelopeCanvas card={card} guestName={guest?.name} side={side} selected={inviting ? null : envTarget} onSelect={selectSlot}
+    onWrite={inviting ? undefined : (recipient) => setCard({ recipient }, "env:front-center")} />;
   const outside = (e: MouseEvent) => { if (e.target === e.currentTarget) close(); };
 
   return (
@@ -231,10 +231,13 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
             </div>
           </div>
         )}
-        <SketchLink href={`/edit/${id}${inviting ? "" : "/invite"}`} tone={inviting ? "plain" : "wax"} seed="switch" className="ml-auto sm:col-start-3 sm:justify-self-end"
+        <div className="ml-auto flex items-center gap-1 sm:col-start-3 sm:justify-self-end">
+        <PreviewLink href={hasContent(card) ? `/edit/${id}/preview` : undefined} label={t.asGuest} />
+        <SketchLink href={`/edit/${id}${inviting ? "" : "/invite"}`} tone={inviting ? "plain" : "wax"} seed="switch"
           onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); go(inviting ? "edit" : "invite"); }}>
           {inviting ? <><PencilLine size={18} aria-hidden /> {ui.edit}</> : <><Send size={18} aria-hidden /> {t.invite}</>}
         </SketchLink>
+        </div>
       </header>
 
       {wide ? (
@@ -257,7 +260,7 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
             about={() => (sel && !inviting ? root.current?.querySelector<HTMLElement>(`[aria-labelledby^="${CSS.escape(sel.id)}-kind"]`) : null)}>
             {inviting ? inviteList : (
               <>
-                <nav aria-label={t.tools} className="mb-4 grid grid-cols-3 gap-1 border-b border-dashed border-ink/15 pb-3">{tools}</nav>
+                <nav aria-label={t.tools} className="mb-4 grid grid-cols-2 gap-1 border-b border-dashed border-ink/15 pb-3">{tools}</nav>
                 {editing}
               </>
             )}
@@ -279,10 +282,10 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
             </div>
             {canvas === "envelope" ? envelope : letter}
           </main>
-          {open && <Sheet key={sel ? "block" : shown ?? "envelope"} onClose={close} label={editLabel} from={from}>{editing}</Sheet>}
+          {open && <Sheet key={sel ? "block" : shown ?? "envelope"} onClose={close} label={editLabel} from={from} steady={shown === "theme"}>{editing}</Sheet>}
           {/* hidden, not removed, under a sheet: closing it gives the keyboard back to the tool that opened it */}
           <nav aria-label={t.tools} className={`no-print fixed inset-x-0 bottom-0 z-30 justify-center px-2 pb-[max(.5rem,env(safe-area-inset-bottom))] ${open ? "hidden" : "flex"}`}>
-            <div className="grid w-full max-w-md grid-cols-3 gap-1 rounded-2xl border border-ink/10 bg-sheet p-1.5 shadow-[0_8px_30px_-8px_rgb(0_0_0/.35)]">{tools}</div>
+            <div className="grid w-full max-w-sm grid-cols-2 gap-1 rounded-2xl border border-ink/10 bg-sheet p-1.5 shadow-[0_8px_30px_-8px_rgb(0_0_0/.35)]">{tools}</div>
           </nav>
         </>
       )}
@@ -290,12 +293,19 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
   );
 }
 
+/** See it as a guest does: beside Invite, quieter than it, whatever the panel shows. Nothing to see in an empty one. */
+function PreviewLink({ href, label }: { href?: string; label: string }) {
+  const look = "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md px-2.5 text-lg leading-none hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-2 focus-visible:outline-violet sm:px-3";
+  const body = <><Eye size={20} aria-hidden /> <span className="max-[429px]:sr-only">{label}</span></>;
+  return href
+    ? <Link href={href} title={label} className={look}>{body}</Link>
+    : <button type="button" disabled title={label} className={`${look} opacity-40`}>{body}</button>;
+}
+
 const tool = "flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center text-[.95rem] leading-tight transition-colors hover:bg-ink/5 active:bg-ink/10 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-violet";
 /** `on`: it's one of several views of the panel, and this one is showing. */
-function Tool({ icon: I, label, on, onClick, href }: { icon: LucideIcon; label: string; on?: boolean; onClick?: () => void; href?: string }) {
-  const body = <><I size={21} aria-hidden /> {label}</>;
-  if (href) return <Link href={href} className={tool}>{body}</Link>;
-  return <button type="button" aria-pressed={on} disabled={!onClick} onClick={() => { haptic(); onClick?.(); }} className={`${tool} disabled:opacity-40 aria-pressed:bg-violet-soft/50`}>{body}</button>;
+function Tool({ icon: I, label, on, onClick }: { icon: LucideIcon; label: string; on?: boolean; onClick: () => void }) {
+  return <button type="button" aria-pressed={on} onClick={() => { haptic(); onClick(); }} className={`${tool} aria-pressed:bg-violet-soft/50`}><I size={21} aria-hidden /> {label}</button>;
 }
 
 function IconBtn({ children, label, onClick, disabled, danger }: { children: ReactNode; label: string; onClick: () => void; disabled?: boolean; danger?: boolean }) {

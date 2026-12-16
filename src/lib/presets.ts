@@ -289,6 +289,37 @@ const WORDS: Record<Lang, Record<Kind, Words>> = {
   },
 };
 
+/** Who the envelope is for before anybody changes it: "Para: todos". Short, because it has one line. */
+type Audience = "all" | "first" | "you" | "friends" | "community" | "makers" | "guests" | "curious" | "team" | "readers" | "love" | "future" | "santa" | "family" | "brave" | "players";
+const AUDIENCE: Record<Kind, Audience> = {
+  event: "all", webinar: "all", conference: "all", concert: "all",
+  launch: "first",
+  letter: "you", thanks: "you", apology: "you", ask: "you",
+  party: "friends", movienight: "friends", housewarming: "friends", dinner: "friends", gamenight: "friends", barbecue: "friends", birthday: "friends", bachelor: "friends", petbirthday: "friends",
+  meetup: "community",
+  hackathon: "makers",
+  demoday: "guests", opening: "guests", exhibition: "guests",
+  workshop: "curious",
+  offsite: "team", farewell: "team", retirement: "team",
+  booklaunch: "readers",
+  loveletter: "love",
+  futureself: "future",
+  santa: "santa",
+  christmas: "family", wedding: "family", savethedate: "family", anniversary: "family", baby: "family", genderreveal: "family", baptism: "family", communion: "family", quinceanera: "family", graduation: "family", reunion: "family",
+  halloween: "brave",
+  tournament: "players",
+};
+const TO: Record<Lang, Record<Audience, string>> = {
+  es: { all: "Para: todos", first: "Para: los primeros", you: "Para: ti", friends: "Para: mis amigos", community: "Para: la comunidad", makers: "Para: quienes construyen", guests: "Para: nuestros invitados", curious: "Para: mentes curiosas", team: "Para: el equipo", readers: "Para: los lectores", love: "Para: mi amor", future: "Para: mi yo del futuro", santa: "Para: Papá Noel", family: "Para: familia y amigos", brave: "Para: los valientes", players: "Para: los jugadores" },
+  en: { all: "To: everyone", first: "To: the first few", you: "To: you", friends: "To: my friends", community: "To: the community", makers: "To: the makers", guests: "To: our guests", curious: "To: curious minds", team: "To: the team", readers: "To: the readers", love: "To: my love", future: "To: future me", santa: "To: Santa Claus", family: "To: family and friends", brave: "To: the brave", players: "To: the players" },
+  fr: { all: "Pour : tout le monde", first: "Pour : les premiers", you: "Pour : toi", friends: "Pour : mes amis", community: "Pour : la communauté", makers: "Pour : celles et ceux qui créent", guests: "Pour : nos invités", curious: "Pour : les esprits curieux", team: "Pour : l'équipe", readers: "Pour : les lecteurs", love: "Pour : mon amour", future: "Pour : moi, plus tard", santa: "Pour : le Père Noël", family: "Pour : famille et amis", brave: "Pour : les courageux", players: "Pour : les joueurs" },
+  pt: { all: "Para: todos", first: "Para: os primeiros", you: "Para: você", friends: "Para: meus amigos", community: "Para: a comunidade", makers: "Para: quem constrói", guests: "Para: nossos convidados", curious: "Para: mentes curiosas", team: "Para: a equipe", readers: "Para: os leitores", love: "Para: meu amor", future: "Para: meu eu do futuro", santa: "Para: Papai Noel", family: "Para: família e amigos", brave: "Para: os corajosos", players: "Para: os jogadores" },
+  it: { all: "Per: tutti", first: "Per: i primi", you: "Per: te", friends: "Per: i miei amici", community: "Per: la community", makers: "Per: chi crea", guests: "Per: i nostri ospiti", curious: "Per: menti curiose", team: "Per: la squadra", readers: "Per: chi legge", love: "Per: il mio amore", future: "Per: me, nel futuro", santa: "Per: Babbo Natale", family: "Per: famiglia e amici", brave: "Per: i coraggiosi", players: "Per: chi gioca" },
+  de: { all: "An: alle", first: "An: die Ersten", you: "An: dich", friends: "An: meine Freunde", community: "An: die Community", makers: "An: alle, die bauen", guests: "An: unsere Gäste", curious: "An: neugierige Köpfe", team: "An: das Team", readers: "An: alle, die lesen", love: "An: meinen Schatz", future: "An: mein späteres Ich", santa: "An: den Weihnachtsmann", family: "An: Familie und Freunde", brave: "An: die Mutigen", players: "An: alle am Start" },
+};
+
+export const toLine = (kind: Kind | "blank", lang: Lang) => TO[lang][kind === "blank" ? "all" : AUDIENCE[kind]];
+
 /** An occasion's ready-made letter. Style (how it looks) and occasion (what's in it) are independent: any pair works. */
 export function fromPreset(kind: Kind, style: StyleId, lang: Lang): Card {
   const [title, text, sign] = WORDS[lang][kind];
@@ -299,7 +330,7 @@ export function fromPreset(kind: Kind, style: StyleId, lang: Lang): Card {
     if (b.type === "signature") b.text = sign;
     return b;
   });
-  return { v: 1, lang, kind, style, seal: OCCASION[kind].seal, sealShape: "scallop", blocks };
+  return { v: 1, lang, kind, style, seal: OCCASION[kind].seal, sealShape: "scallop", recipient: toLine(kind, lang), blocks };
 }
 
 /** Still the closing words a letter starts with, not somebody's name. */

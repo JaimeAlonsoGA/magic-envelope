@@ -1,8 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { Reveal } from "@/components/card/reveal";
+import { backdrop } from "@/lib/backdrop";
 import { cardTitle } from "@/lib/blocks";
+import { cardStyle } from "@/lib/envelope";
 import { t } from "@/lib/i18n";
 import { envelopeLine } from "@/lib/mail";
 import { SITE_URL } from "@/lib/site";
@@ -34,6 +36,12 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/c/[
     openGraph: { type: "website", title, description, url: `${SITE_URL}/c/${id}${guestId ? `?g=${g}` : ""}`, siteName: "Magic Envelope", locale: card.lang, images: [image] },
     twitter: { card: "summary_large_image", title, description, images: [image.url] },
   };
+}
+
+/** The browser's own bar takes the colour behind the envelope. */
+export async function generateViewport({ params, searchParams }: PageProps<"/c/[id]">): Promise<Viewport> {
+  const data = await get((await params).id, guestParam((await searchParams).g));
+  return data ? { themeColor: backdrop(cardStyle(data.card)).color } : {};
 }
 
 /** `/c/<id>` is the generic letter; `/c/<id>?g=<guest>` is that guest's own, addressed letter. */

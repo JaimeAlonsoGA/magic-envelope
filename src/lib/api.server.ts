@@ -60,6 +60,7 @@ const LetterFields = z.object({
   sealShape: z.enum(SEAL_SHAPES),
   envelope: EnvelopeInput.describe("Envelope. blocks is an object of slot → block (front-center, front-tl, front-tr, front-bl, back-center), not an array. See catalog.envelope."),
   nameFallback: z.string().max(60).describe('What {name} reads as without a guest (default: "Dear Guest" in the letter language)'),
+  recipient: z.string().max(60).describe('Who the envelope is for when the link is for everybody, e.g. "To: the team". A guest\'s own link shows their name instead. A preset brings its own.'),
 });
 
 export const LetterInput = LetterFields.partial().extend({
@@ -135,6 +136,9 @@ function build(f: Fields, base?: Card): Card {
     ...(f.sealShape ? { sealShape: f.sealShape } : {}),
     ...(f.envelope ? { envelope: f.envelope } : {}),
     ...(f.nameFallback !== undefined ? { nameFallback: f.nameFallback } : {}),
+    // who it's for, said in either of the older ways, wins over the preset's line
+    ...((f.nameFallback !== undefined && !base) || f.envelope?.blocks["front-center"] ? { recipient: undefined } : {}),
+    ...(f.recipient !== undefined ? { recipient: f.recipient } : {}),
   });
 }
 
@@ -185,7 +189,7 @@ export async function getLetter(id: string, key: string) {
   return { card, ...links(id, key, guests, (await letterVersion(id)) ?? 0, card), rsvps: await rsvpSummary(id, guests) };
 }
 
-const PATCH_KEYS = ["lang", "style", "preset", "blocks", "custom", "seal", "sealShape", "envelope", "nameFallback", "guests", "addGuests"] as const;
+const PATCH_KEYS = ["lang", "style", "preset", "blocks", "custom", "seal", "sealShape", "envelope", "nameFallback", "recipient", "guests", "addGuests"] as const;
 
 /**
  * GET returns `{ card, guests, url, … }`. Sending that object back used to parse as an empty patch

@@ -45,3 +45,13 @@ const wideSub = (l: () => void) => {
   return () => m.removeEventListener("change", l);
 };
 export const useWide = () => useSyncExternalStore(wideSub, () => matchMedia(WIDE).matches, () => false);
+
+/** The browser's own bar in this page's colour, and back to the site's when it goes. */
+export function useThemeColor(color?: string) {
+  useEffect(() => {
+    if (!color) return;
+    const metas = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map((m) => [m, m.content] as const);
+    metas.forEach(([m]) => { m.content = color; });
+    return () => metas.forEach(([m, was]) => { m.content = was; });
+  }, [color]);
+}
