@@ -1,0 +1,332 @@
+{
+ "whatsapp": {
+  "key": "K3uh8oMOKMFR_i3hNmCWVOKynONA7ujP",
+  "stored": {
+   "card": {
+    "v": 1,
+    "lang": "es",
+    "kind": "birthday",
+    "style": "confetti",
+    "seal": "icon:cake",
+    "sealShape": "scallop",
+    "blocks": [
+     {
+      "id": "b-head",
+      "type": "heading",
+      "text": "¡Cumplo 6 años!",
+      "size": "xl",
+      "italic": false
+     },
+     {
+      "id": "b-date",
+      "type": "date",
+      "start": "2031-03-15T17:00",
+      "interactive": true
+     },
+     {
+      "id": "b-rsvp",
+      "type": "rsvp",
+      "channel": "whatsapp",
+      "contacts": {
+       "whatsapp": "+34600000000",
+       "sms": "",
+       "email": ""
+      },
+      "interactive": true
+     },
+     {
+      "id": "b-sign",
+      "type": "signature",
+      "text": "Vera"
+     }
+    ]
+   },
+   "guests": [
+    {
+     "id": "leo001",
+     "name": "Leo"
+    }
+   ],
+   "key": "7ff45ff6fdf134925023dda754d81b0d08e18ebac14df118f296c34db4b35ef8",
+   "createdAt": 1797463701827,
+   "updatedAt": 1797463701827,
+   "via": "app",
+   "pics": []
+  }
+ },
+ "sms": {
+  "key": "Y7zicK1s2b9yBnVsfVFKuEriPKZwOs3s",
+  "stored": {
+   "card": {
+    "v": 1,
+    "lang": "es",
+    "kind": "birthday",
+    "style": "confetti",
+    "seal": "icon:cake",
+    "sealShape": "scallop",
+    "blocks": [
+     {
+      "id": "b-head",
+      "type": "heading",
+      "text": "¡Cumplo 6 años!",
+      "size": "xl",
+      "italic": false
+     },
+     {
+      "id": "b-date",
+      "type": "date",
+      "start": "2031-03-15T17:00",
+      "interactive": true
+     },
+     {
+      "id": "b-rsvp",
+      "type": "rsvp",
+      "channel": "sms",
+      "contacts": {
+       "whatsapp": "",
+       "sms": "+34600000000",
+       "email": ""
+      },
+      "interactive": true
+     },
+     {
+      "id": "b-sign",
+      "type": "signature",
+      "text": "Vera"
+     }
+    ]
+   },
+   "guests": [
+    {
+     "id": "leo001",
+     "name": "Leo"
+    }
+   ],
+   "key": "5b9c387e5724d39116353fe8b52e3f9b4cb4898cf1a1dac252c57307be37aff8",
+   "createdAt": 1797463701835,
+   "updatedAt": 1797463701835,
+   "via": "app",
+   "pics": []
+  }
+ },
+ "email": {
+  "key": "5wm3HgnAbk71wF4eCUeM9fzZYoobPtEc",
+  "stored": {
+   "card": {
+    "v": 1,
+    "lang": "es",
+    "kind": "birthday",
+    "style": "confetti",
+    "seal": "icon:cake",
+    "sealShape": "scallop",
+    "blocks": [
+     {
+      "id": "b-head",
+      "type": "heading",
+      "text": "¡Cumplo 6 años!",
+      "size": "xl",
+      "italic": false
+     },
+     {
+      "id": "b-date",
+      "type": "date",
+      "start": "2031-03-15T17:00",
+      "interactive": true
+     },
+     {
+      "id": "b-rsvp",
+      "type": "rsvp",
+      "channel": "email",
+      "contacts": {
+       "whatsapp": "",
+       "sms": "",
+       "email": "host@example.com"
+      },
+      "interactive": true
+     },
+     {
+      "id": "b-sign",
+      "type": "signature",
+      "text": "Vera"
+     }
+    ]
+   },
+   "guests": [
+    {
+     "id": "leo001",
+     "name": "Leo"
+    }
+   ],
+   "key": "859be550abc57810504f5c032d808a811fe9dff77b12ab6274627b5c6a491742",
+   "createdAt": 1797463701837,
+   "updatedAt": 1797463701837,
+   "via": "app",
+   "pics": []
+  }
+ },
+ "none": {
+  "key": "p74I_33TxFNORzHYMYsZZiF7zbFgCL5d",
+  "stored": {
+   "card": {
+    "v": 1,
+    "lang": "es",
+    "kind": "birthday",
+    "style": "confetti",
+    "seal": "icon:cake",
+    "sealShape": "scallop",
+    "blocks": [
+     {
+      "id": "b-head",
+      "type": "heading",
+      "text": "¡Cumplo 6 años!",
+      "size": "xl",
+      "italic": false
+     },
+     {
+      "id": "b-date",
+      "type": "date",
+      "start": "2031-03-15T17:00",
+      "interactive": true
+     },
+     {
+      "id": "b-rsvp",
+      "type": "rsvp",
+      "channel": "whatsapp",
+      "contacts": {
+       "whatsapp": "",
+       "sms": "",
+       "email": ""
+      },
+      "interactive": true
+     },
+     {
+      "id": "b-sign",
+      "type": "signature",
+      "text": "Vera"
+     }
+    ]
+   },
+   "guests": [
+    {
+     "id": "leo001",
+     "name": "Leo"
+    }
+   ],
+   "key": "fe6dd89d53d0aa4bf2cde2b767e1d584a29ade49c748539a10531d53cf8e1d83",
+   "createdAt": 1797463701839,
+   "updatedAt": 1797463701839,
+   "via": "app",
+   "pics": []
+  }
+ },
+ "api": {
+  "key": "eIlpAskcDoqKTyTABRDixXwMUOW_ODu7",
+  "stored": {
+   "card": {
+    "v": 1,
+    "lang": "es",
+    "kind": "letter",
+    "style": "confetti",
+    "seal": "icon:sparkle",
+    "sealShape": "scallop",
+    "blocks": [
+     {
+      "id": "b-head",
+      "type": "heading",
+      "text": "¡Cumplo 6 años!",
+      "size": "xl",
+      "italic": false
+     },
+     {
+      "id": "b-date",
+      "type": "date",
+      "start": "2031-03-15T17:00",
+      "interactive": true
+     },
+     {
+      "id": "b-rsvp",
+      "type": "rsvp",
+      "channel": "whatsapp",
+      "contacts": {
+       "whatsapp": "+34600000000",
+       "sms": "",
+       "email": ""
+      },
+      "interactive": true
+     },
+     {
+      "id": "b-sign",
+      "type": "signature",
+      "text": "Vera"
+     }
+    ]
+   },
+   "guests": [
+    {
+     "id": "_uLiqC",
+     "name": "Leo"
+    }
+   ],
+   "key": "25de15df1974745a65337df692eee75ae6d9fd1abd289e0bd2caa2cc677db57b",
+   "createdAt": 1797463701848,
+   "updatedAt": 1797463701848,
+   "via": "api",
+   "pics": []
+  }
+ },
+ "mcp": {
+  "key": "sJMm742-NkjaXD6Ybfzf9c1io2knJADa",
+  "stored": {
+   "card": {
+    "v": 1,
+    "lang": "es",
+    "kind": "letter",
+    "style": "confetti",
+    "seal": "icon:sparkle",
+    "sealShape": "scallop",
+    "blocks": [
+     {
+      "id": "b-head",
+      "type": "heading",
+      "text": "¡Cumplo 6 años!",
+      "size": "xl",
+      "italic": false
+     },
+     {
+      "id": "b-date",
+      "type": "date",
+      "start": "2031-03-15T17:00",
+      "interactive": true
+     },
+     {
+      "id": "b-rsvp",
+      "type": "rsvp",
+      "channel": "whatsapp",
+      "contacts": {
+       "whatsapp": "+34600000000",
+       "sms": "",
+       "email": ""
+      },
+      "interactive": true
+     },
+     {
+      "id": "b-sign",
+      "type": "signature",
+      "text": "Vera"
+     }
+    ]
+   },
+   "guests": [
+    {
+     "id": "HLPj3X",
+     "name": "Leo"
+    }
+   ],
+   "key": "aa4d3e71760a5b9044c11d92ed1a996b035109475602eaf2aef10babc82707b4",
+   "createdAt": 1797463701871,
+   "updatedAt": 1797463701871,
+   "via": "api",
+   "pics": []
+  }
+ }
+}

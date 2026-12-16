@@ -31,6 +31,11 @@ type Stored = {
   /** Every picture this letter has used, so deleting it lets go of them all. Missing on letters from before this was kept. */
   pics?: string[];
   blocked?: true;
+  /**
+   * Set when a letter is created and kept by every later change. Missing on letters from before guests
+   * answered on the letter itself: their hosts expect each answer as a message, so it still opens one.
+   */
+  replies?: "letter";
 };
 
 export const hashKey = (k: string) => createHash("sha256").update(k).digest("hex");
@@ -47,13 +52,13 @@ export async function loadCard(id: string): Promise<Card | null> {
  * The guest list itself never leaves the server, and neither do contacts the host typed but isn't using. `guestId`: the link is a guest's own, even if the host only
  * had their phone or email and no name.
  */
-export async function loadPublished(id: string, guestId?: string): Promise<{ card: Card; guestName?: string; guestId?: string; updatedAt?: number } | null> {
+export async function loadPublished(id: string, guestId?: string): Promise<{ card: Card; guestName?: string; guestId?: string; updatedAt?: number; messagesHost: boolean } | null> {
   if (!/^[\w-]{6,32}$/.test(id)) return null;
   const raw = (await readJson(`cards/${id}.json`)) as Stored | null;
   const parsed = Card.safeParse(raw?.card);
   if (!raw || raw.blocked || !parsed.success) return null;
   const guest = guestId ? raw.guests?.find((g) => g.id === guestId) : undefined;
-  return { card: forGuests(parsed.data), guestName: guest?.name || undefined, guestId: guest?.id, updatedAt: raw.updatedAt };
+  return { card: forGuests(parsed.data), guestName: guest?.name || undefined, guestId: guest?.id, updatedAt: raw.updatedAt, messagesHost: raw.replies !== "letter" };
 }
 
 /**
@@ -444,7 +449,7 @@ export async function createCard(card: Card, guests: PublicGuest[] = [], via?: V
   const id = nanoid(10), key = nanoid(32), now = Date.now();
   const pics = picturesOf(card);
   await holdImages(id, pics, who);
-  const made = await update<Stored>(`cards/${id}.json`, (was) => (was ? null : { card, guests, key: hashKey(key), createdAt: now, updatedAt: now, via, pics }));
+  const made = await update<Stored>(`cards/${id}.json`, (was) => (was ? null : { card, guests, key: hashKey(key), createdAt: now, updatedAt: now, via, pics, replies: "letter" }));
   if (!made) throw new Error("id taken");
   return { id, key, updatedAt: now };
 }
