@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { Bebas_Neue, Cinzel, Courier_Prime, Fredoka, IM_Fell_English, Inter, Kalam, MedievalSharp, Monoton, Playfair_Display, Press_Start_2P, Righteous, Space_Grotesk, VT323 } from "next/font/google";
+import {
+  Bebas_Neue, Cinzel, Courier_Prime, Fredoka, IM_Fell_English, Inter, Kalam, MedievalSharp, Monoton, Playfair_Display, Press_Start_2P, Righteous, Space_Grotesk, VT323,
+  JetBrains_Mono, Unbounded, Syne, Orbitron, Bungee, Jost, Caveat, La_Belle_Aurore, Patrick_Hand, Pinyon_Script, Cormorant_Garamond, UnifrakturCook, Pacifico, Lobster, Rye, Limelight, Creepster, Mountains_of_Christmas, Bangers, Shrikhand, Bodoni_Moda, DM_Serif_Display,
+} from "next/font/google";
 import { NativeShell } from "@/components/native-shell";
 import { Telemetry } from "@/components/telemetry";
 import { DESCRIPTION, SITE_NAME, TAGLINE, ogImage } from "@/lib/seo";
@@ -31,7 +34,30 @@ const cinzel = Cinzel({ variable: "--font-cinzel", subsets: ["latin"], preload: 
 const fredoka = Fredoka({ variable: "--font-fredoka", subsets: ["latin"], preload: false, display: "swap" });
 const courier = Courier_Prime({ variable: "--font-courier", weight: ["400", "700"], style: ["normal", "italic"], subsets: ["latin"], preload: false, display: "swap" });
 const bebas = Bebas_Neue({ variable: "--font-bebas", weight: "400", subsets: ["latin"], preload: false, display: "swap" });
-const fontVars = [kalam, medieval, fell, playfair, inter, grotesk, monoton, righteous, pixel, vt323, cinzel, fredoka, courier, bebas].map((f) => f.variable).join(" ");
+const mono = JetBrains_Mono({ variable: "--font-mono", subsets: ["latin"], preload: false, display: "swap" });
+const unbounded = Unbounded({ variable: "--font-unbounded", subsets: ["latin"], preload: false, display: "swap" });
+const syne = Syne({ variable: "--font-syne", subsets: ["latin"], preload: false, display: "swap" });
+const orbitron = Orbitron({ variable: "--font-orbitron", subsets: ["latin"], preload: false, display: "swap" });
+const bungee = Bungee({ variable: "--font-bungee", weight: "400", subsets: ["latin"], preload: false, display: "swap" });
+const jost = Jost({ variable: "--font-jost", subsets: ["latin"], preload: false, display: "swap" });
+const caveat = Caveat({ variable: "--font-caveat", subsets: ["latin"], preload: false, display: "swap" });
+const aurore = La_Belle_Aurore({ variable: "--font-aurore", weight: "400", subsets: ["latin"], preload: false, display: "swap" });
+const patrick = Patrick_Hand({ variable: "--font-patrick", weight: "400", subsets: ["latin"], preload: false, display: "swap" });
+const pinyon = Pinyon_Script({ variable: "--font-pinyon", weight: "400", subsets: ["latin"], preload: false, display: "swap" });
+const cormorant = Cormorant_Garamond({ variable: "--font-cormorant", weight: ["400", "600"], subsets: ["latin"], preload: false, display: "swap" });
+const fraktur = UnifrakturCook({ variable: "--font-fraktur", weight: "700", subsets: ["latin"], preload: false, display: "swap" });
+const pacifico = Pacifico({ variable: "--font-pacifico", weight: "400", subsets: ["latin"], preload: false, display: "swap" });
+const lobster = Lobster({ variable: "--font-lobster", weight: "400", subsets: ["latin"], preload: false, display: "swap" });
+const rye = Rye({ variable: "--font-rye", weight: "400", subsets: ["latin"], preload: false, display: "swap" });
+const limelight = Limelight({ variable: "--font-limelight", weight: "400", subsets: ["latin"], preload: false, display: "swap" });
+const creepster = Creepster({ variable: "--font-creepster", weight: "400", subsets: ["latin"], preload: false, display: "swap" });
+const xmas = Mountains_of_Christmas({ variable: "--font-xmas", weight: ["400", "700"], subsets: ["latin"], preload: false, display: "swap" });
+const bangers = Bangers({ variable: "--font-bangers", weight: "400", subsets: ["latin"], preload: false, display: "swap" });
+const shrikhand = Shrikhand({ variable: "--font-shrikhand", weight: "400", subsets: ["latin"], preload: false, display: "swap" });
+const bodoni = Bodoni_Moda({ variable: "--font-bodoni", subsets: ["latin"], preload: false, display: "swap" });
+const dmserif = DM_Serif_Display({ variable: "--font-dmserif", weight: "400", subsets: ["latin"], preload: false, display: "swap" });
+const fontVars = [kalam, medieval, fell, playfair, inter, grotesk, monoton, righteous, pixel, vt323, cinzel, fredoka, courier, bebas,
+  mono, unbounded, syne, orbitron, bungee, jost, caveat, aurore, patrick, pinyon, cormorant, fraktur, pacifico, lobster, rye, limelight, creepster, xmas, bangers, shrikhand, bodoni, dmserif].map((f) => f.variable).join(" ");
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

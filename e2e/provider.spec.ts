@@ -9,7 +9,6 @@ test.describe.configure({ mode: "serial" });
 const require = createRequire(__filename);
 const guard = require.resolve("server-only");
 require.cache[guard] = { id: guard, filename: guard, loaded: true, exports: {} } as never;
-/* eslint-disable @typescript-eslint/no-require-imports */
 const { provider } = require("../src/lib/email/provider.server") as typeof import("../src/lib/email/provider.server");
 const { newCode, confirm, confirmed } = require("../src/lib/verify.server") as typeof import("../src/lib/verify.server");
 

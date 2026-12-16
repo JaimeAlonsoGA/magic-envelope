@@ -13,7 +13,7 @@ import { useLang, useUI } from "@/lib/locale";
 import type { Block, BlockType, Card } from "@/lib/model";
 import { haptic } from "@/lib/native";
 import { usePublish } from "@/lib/publish";
-import { homePath } from "@/lib/seo";
+import { homePath } from "@/lib/paths";
 import { suggestions, type Focus } from "@/lib/suggest";
 import { AssistantNote } from "../assistant";
 import { CardView } from "../card/card-view";

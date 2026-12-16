@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { OccasionLanding } from "@/components/occasion-landing";
-import { KINDS, type Kind } from "@/lib/model";
-import { OCCASIONS, SITE_NAME, languageAlternates, occasionPath, ogImage } from "@/lib/seo";
+import { PAGED, occasionPath } from "@/lib/paths";
+import { OCCASIONS, SITE_NAME, languageAlternates, ogImage } from "@/lib/seo";
 
 export const dynamicParams = false;
 export const revalidate = 86400; // the examples' dates stay in the future
-export const generateStaticParams = () => KINDS.map((kind) => ({ kind }));
+export const generateStaticParams = () => PAGED.map((kind) => ({ kind }));
 
-const occasion = (k: string) => (KINDS.includes(k as Kind) ? (k as Kind) : null);
+const occasion = (k: string) => PAGED.find((x) => x === k) ?? null;
 
 export async function generateMetadata({ params }: PageProps<"/for/[kind]">): Promise<Metadata> {
   const k = occasion((await params).kind);

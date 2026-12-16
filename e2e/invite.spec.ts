@@ -1,32 +1,159 @@
 import { readFileSync } from "node:fs";
-import { clipboard, drafts, expect, noSideScroll, panel, party, seed, test } from "./helpers";
+import type { BrowserContext, Page } from "@playwright/test";
+import { axe, clipboard, drafts, expect, noSideScroll, panel, party, seed, test } from "./helpers";
 
-test("add guests one by one and from a list, and copy their links", async ({ page }) => {
+const box = (page: Page) => page.getByLabel("Nombres, emails o teléfonos");
+const row = (page: Page, name: string) => page.locator(`[data-guest="${name}"]`);
+/** Chats open here instead of leaving for WhatsApp. */
+const chats = (context: BrowserContext) => context.route(/whatsapp\.com|wa\.me/, (r) => r.fulfill({ body: "chat" }));
+
+test("send on WhatsApp: the invitation is written, and nobody has to be listed", async ({ page, context }) => {
+  const id = await seed(page);
+  await chats(context);
+  await page.goto(`/edit/${id}/invite`);
+  await axe(page);
+  const popup = context.waitForEvent("page");
+  await page.getByRole("button", { name: "Enviar por WhatsApp" }).click();
+  const chat = await popup;
+  await chat.waitForURL(/whatsapp\.com|wa\.me/);
+  const d = (await drafts(page))[0], text = new URL(chat.url()).searchParams.get("text")!;
+  expect(text).toContain(`/c/${d.publishedId}`);
+  expect(text).not.toContain(d.editKey as string);
+  await noSideScroll(page);
+});
+
+test("the code for the phone holds the public link and never the key to edit", async ({ page }) => {
+  await page.addInitScript(() => { const real = matchMedia; window.matchMedia = (q: string) => (q === "(pointer: coarse)" ? ({ matches: false } as MediaQueryList) : real(q)); });
   const id = await seed(page);
   await page.goto(`/edit/${id}/invite`);
-  await page.getByLabel("Nombre del invitado").fill("Leo, Martina");
-  await page.keyboard.press("Enter");
-  await page.getByRole("button", { name: "Pegar lista" }).click();
-  await page.getByLabel(/Un invitado por línea/).fill("Hugo, hugo@example.com\nLucía +34 600 000 002\nPaco 600 123 456\n+34 600 000 003");
-  await page.getByRole("button", { name: "Añadir lista" }).click();
-  await expect(page.getByText(/sin nombre no se ha añadido/)).toBeVisible();
-  const guests = (await drafts(page))[0].guests!;
-  expect(guests.map((g) => g.name)).toEqual(["Leo", "Martina", "Hugo", "Lucía", "Paco"]);
-  expect(guests[3]).toMatchObject({ phone: "+34600000002" });
-  await expect(page.locator("[data-guest=Paco]").getByText(/prefijo/)).toBeVisible();
-  expect((await drafts(page))[0].publishedId, "adding guests must not publish").toBeUndefined();
+  await expect(page.locator("[data-phone-code]")).toHaveCount(0);
+  expect((await drafts(page))[0].publishedId, "looking publishes nothing").toBeUndefined();
+  await page.getByRole("button", { name: "Desde el móvil" }).click();
+  const code = page.locator("[data-phone-code]");
+  await expect(code).toBeVisible();
+  const d = (await drafts(page))[0], link = (await code.getAttribute("data-phone-code"))!;
+  expect(link).toMatch(/^https:\/\/wa\.me\/\?text=/);
+  expect(decodeURIComponent(link)).toContain(`/c/${d.publishedId}`);
+  expect(decodeURIComponent(link)).not.toContain(d.editKey as string);
+  expect(await page.locator("main, body").first().innerHTML()).not.toContain(d.editKey as string);
   await noSideScroll(page);
+});
 
-  await page.getByRole("button", { name: "Opciones de Hugo" }).click();
-  await page.locator("[data-guest=Hugo]").getByRole("button", { name: "Copiar enlace" }).click();
-  await expect(page.locator("[data-guest=Hugo]").getByText("Copiado")).toBeVisible();
-  const link = await clipboard(page);
-  expect(link).toContain(`?g=${guests[2].id}`);
-  expect(await (await page.request.get(link)).text()).toContain("Hugo");
-  // phones and emails stay here
-  const stored = await page.request.get(`/api/card/${(await drafts(page))[0].publishedId}`, { headers: { "x-edit-key": (await drafts(page))[0].editKey as string } });
-  expect(await stored.text()).not.toContain("hugo@example.com");
+test("one box takes names, emails and phones, however they come, and asks only about what it can't read", async ({ page }) => {
+  const id = await seed(page);
+  await page.goto(`/edit/${id}/invite`);
+  await box(page).fill("Leo, Martina");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("2 personas añadidas.")).toBeVisible();
+  await expect(box(page)).toBeFocused();
+  // pasted from a spreadsheet: straight in
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "Nombre\tEmail\tTeléfono\nHugo\thugo@example.com\t\nLucía\t\t+34 600 000 002\n\t\t600 000 003\nleo\tleo@example.com\t\nnora@@example\t\t");
+    document.activeElement!.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByText("3 personas añadidas. 1 ya estaba.")).toBeVisible();
+  await expect(page.getByText(/Esto no lo entendemos/)).toBeVisible();
+  await expect(box(page)).toHaveValue("nora@@example");
+  const d = (await drafts(page))[0];
+  expect(d.guests).toMatchObject([{ name: "Leo", email: "leo@example.com" }, { name: "Martina" }, { name: "Hugo", email: "hugo@example.com" }, { name: "Lucía", phone: "+34600000002" }, { name: "", phone: "+34600000003" }]);
+  expect(d.publishedId, "adding guests must not publish").toBeUndefined();
+  await axe(page);
   await noSideScroll(page);
+  await page.getByRole("status").getByRole("button", { name: "Deshacer" }).click();
+  expect((await drafts(page))[0].guests!.map((g) => g.name)).toEqual(["Leo", "Martina"]);
+});
+
+test("only a name: copy their link, or add how to reach them", async ({ page }) => {
+  // without a share sheet, as on most computers
+  await page.addInitScript(() => Object.defineProperty(navigator, "share", { value: undefined }));
+  const id = await seed(page, { guests: [{ id: "hug001", name: "Hugo" }] });
+  await page.goto(`/edit/${id}/invite`);
+  await page.getByRole("button", { name: "Copiar enlace · Hugo" }).click();
+  await expect(row(page, "Hugo").getByText("Enlace copiado")).toBeVisible();
+  const link = await clipboard(page);
+  expect(link).toContain("?g=hug001");
+  expect(await (await page.request.get(link)).text()).toContain("Hugo");
+  const id2 = await seed(page, { guests: [{ id: "eva001", name: "Eva" }] });
+  await page.goto(`/edit/${id2}/invite`);
+  await page.getByRole("button", { name: "Añadir teléfono o email" }).click();
+  await expect(page.getByLabel("Teléfono o email")).toBeFocused();
+  await page.keyboard.type("+34600000009");
+  await expect(page.getByRole("button", { name: "Escribir a 1 por WhatsApp" })).toBeVisible();
+});
+
+test("phones, one after another: the next is one tap away, and it's kept after a reload", async ({ page, context }) => {
+  const id = await seed(page, { guests: [["leo001", "Leo"], ["luc001", "Lucía"], ["pac001", "Paco"]].map(([g, name], i) => ({ id: g, name, phone: `+3460000000${i}` })) });
+  await chats(context);
+  await page.goto(`/edit/${id}/invite`);
+  const opens = async (button: string, guest: string) => {
+    const popup = context.waitForEvent("page");
+    await page.getByRole("button", { name: button }).click();
+    const chat = await popup;
+    await chat.waitForURL(/whatsapp\.com|wa\.me/);
+    expect(decodeURIComponent(chat.url())).toContain(`?g=${guest}`);
+    await chat.close();
+  };
+  await opens("Escribir a 3 por WhatsApp", "leo001");
+  await expect(row(page, "Leo").getByText("Chat abierto")).toBeVisible(); // what happened, never "received"
+  await expect(page.getByText("2 de 3")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("2 de 3")).toBeVisible();
+  await axe(page);
+  await noSideScroll(page);
+  await page.getByRole("button", { name: "Saltar" }).click();
+  await expect(page.getByText("3 de 3")).toBeVisible();
+  await opens("Escribir a Paco", "pac001");
+  // the one skipped is still to do
+  await expect(page.getByRole("button", { name: "Escribir a 1 por WhatsApp" })).toBeVisible();
+  await expect(row(page, "Lucía").getByText("Chat abierto")).toHaveCount(0);
+});
+
+test("the same people as another time: one tap, new links, and nothing before it", async ({ page }) => {
+  const id = await seed(page);
+  const old = { id: "draft00002", updatedAt: 1, card: party({ heading: { text: "Cena de verano" } }), guests: [{ id: "leo001", name: "Leo", phone: "+34600000001" }, { id: "mar001", name: "Martina" }], sent: { leo001: 1 } };
+  await page.evaluate((o) => localStorage.setItem("me:drafts", JSON.stringify([...JSON.parse(localStorage.getItem("me:drafts")!), o])), old);
+  await page.goto(`/edit/${id}/invite`);
+  const list = page.getByRole("button", { name: /Cena de verano/ });
+  await expect(list).toBeVisible();
+  const mine = async () => (await drafts(page)).find((d) => d.id === id)!;
+  expect((await mine()).guests ?? []).toEqual([]);
+  await list.click();
+  await expect(row(page, "Leo")).toBeVisible();
+  const d = await mine();
+  expect(d.guests).toMatchObject([{ name: "Leo", phone: "+34600000001" }, { name: "Martina" }]);
+  expect(d.guests![0].id).not.toBe("leo001");
+  await expect(row(page, "Leo").getByText("Chat abierto")).toHaveCount(0);
+});
+
+test("by keyboard alone: add someone, reach their options, and remove them", async ({ page, browserName }) => {
+  const id = await seed(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(`/edit/${id}/invite`);
+  await box(page).focus();
+  await page.keyboard.type("Leo +34600000001");
+  await page.keyboard.press("Enter");
+  // Safari only tabs to buttons with Option held
+  const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+  const reach = async (name: string | RegExp) => {
+    const to = page.getByRole("button", { name });
+    for (let i = 0; i < 25; i++) { if (await to.evaluate((e) => e === document.activeElement)) return; await page.keyboard.press(tab); }
+    throw new Error(`can't reach ${name}`);
+  };
+  await reach("Escribir a 1 por WhatsApp");
+  await reach("Opciones de Leo");
+  await page.keyboard.press("Enter");
+  await reach("Quitar");
+  await page.keyboard.press("Enter");
+  await expect(row(page, "Leo")).toHaveCount(0);
+  expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running" && Number(a.effect?.getTiming().duration) > 50).length), "nothing moves").toBe(0);
+});
+
+test("what was sent before this version still counts as sent", async ({ page }) => {
+  const id = await seed(page, { guests: [{ id: "leo001", name: "Leo", phone: "+34600000001" }], sent: { leo001: Date.now() } });
+  await page.goto(`/edit/${id}/invite`);
+  await expect(row(page, "Leo").getByText("Enviada")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Escribir a 1/ })).toHaveCount(0);
 });
 
 test("a link that takes a while to create is still copied with one tap", async ({ page }) => {
@@ -38,7 +165,7 @@ test("a link that takes a while to create is still copied with one tap", async (
   expect(await clipboard(page)).toMatch(new RegExp(`/c/${(await drafts(page))[0].publishedId}$`));
 });
 
-test("sending opens the guest's chat with the invitation written, and marks it", async ({ page, context }) => {
+test("a guest's own button opens their chat with the invitation written, and marks it", async ({ page, context }) => {
   const id = await seed(page, { guests: [{ id: "leo001", name: "Leo", phone: "+34600000001" }] });
   await context.route(/whatsapp\.com|wa\.me/, (r) => r.fulfill({ body: "chat" }));
   await page.goto(`/edit/${id}/invite`);
@@ -47,7 +174,7 @@ test("sending opens the guest's chat with the invitation written, and marks it",
   const chat = await popup;
   await chat.waitForURL(/whatsapp\.com|wa\.me/);
   expect(decodeURIComponent(chat.url())).toContain(`/c/${(await drafts(page))[0].publishedId}?g=leo001`);
-  await expect(page.locator("[data-guest=Leo]").getByText("Enviada")).toBeVisible();
+  await expect(page.locator("[data-guest=Leo]").getByText("Chat abierto")).toBeVisible();
 });
 
 test("if the browser needs a new tap, the link is ready for it", async ({ page }) => {
@@ -60,9 +187,9 @@ test("if the browser needs a new tap, the link is ready for it", async ({ page }
     Object.defineProperty(navigator, "share", { value: async () => { if (!calls++) throw new DOMException("late", "NotAllowedError"); } });
   });
   await page.goto(`/edit/${id}/invite`);
-  await page.getByRole("button", { name: "Compartir enlace" }).click();
+  await page.getByRole("button", { name: "Compartir", exact: true }).click();
   await expect(page.getByText("Enlace listo.")).toBeVisible();
-  await page.getByRole("status").getByRole("button", { name: "Compartir enlace" }).click();
+  await page.getByRole("status").getByRole("button", { name: "Compartir", exact: true }).click();
   await expect(page.getByText("Enlace listo.")).toHaveCount(0);
   await expect(page.getByText(/¿Qué tal\?/)).toBeVisible();
 });
@@ -111,7 +238,7 @@ test("downloading gives a picture and publishes nothing", async ({ page }) => {
   const png = readFileSync(await (await file).path());
   expect(png.subarray(1, 4).toString()).toBe("PNG");
   expect(png.length).toBeGreaterThan(20_000);
-  await page.getByText("Más", { exact: true }).click();
+  await page.getByRole("button", { name: "Más", exact: true }).click();
   file = page.waitForEvent("download");
   await page.getByRole("button", { name: "Una por invitado" }).click();
   expect((await file).suggestedFilename()).toMatch(/\.zip$/);

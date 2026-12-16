@@ -8,11 +8,11 @@ import { asksRsvp, eventDate, fileSlug, hasContent, listTitle, needsLink } from 
 import { changes, linked } from "@/lib/changes";
 import { getDraft, useDrafts } from "@/lib/drafts";
 import { channelOf, contactOf, labelOf, mergePeople } from "@/lib/guests";
-import { t as letterText } from "@/lib/i18n";
 import { useLang, useUI } from "@/lib/locale";
 import { envelopeBlocks } from "@/lib/mail";
-import { KINDS, type Draft, type Guest, type RsvpAnswer, type Run, type SentHow } from "@/lib/model";
+import type { Draft, Guest, RsvpAnswer, Run, SentHow } from "@/lib/model";
 import { hasShareSheet, prefersApp, saveFile, shareFile } from "@/lib/native";
+import { gathers } from "@/lib/occasions";
 import { fallbackName, hasName, usesName } from "@/lib/personalize";
 import type { usePublish } from "@/lib/publish";
 import type { Suggestion } from "@/lib/suggest";
@@ -35,10 +35,16 @@ const DAY = 24 * 3600_000;
 const csvCell = (s: string) => `"${(/^[=+\-@\t\r]/.test(s) && !/^\+[\d\s]+$/.test(s) ? `'${s}` : s).replaceAll('"', '""')}"`; // never a formula
 const quiet = "[&>svg]:shrink-0 inline-flex min-h-11 items-center gap-2 rounded-md text-left text-base text-muted hover:text-ink disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-2 focus-visible:outline-violet";
 
-/** The name they signed the invitation with, unless it's still the sample's closing words. */
-function signature(draft: Draft) {
-  const b = draft.card.blocks.find((x) => x.type === "signature"), s = b?.type === "signature" ? b.text.trim() : "";
-  return s.length <= 40 && !KINDS.some((k) => letterText(draft.card.lang).tpl[k]?.sign === s) ? s : "";
+/** The name they signed the invitation with, unless it's still the sample's closing words (a big list, so it comes after the page). */
+function useSignature(draft: Draft) {
+  const b = draft.card.blocks.find((x) => x.type === "signature"), text = b?.type === "signature" ? b.text.trim() : "";
+  const [name, setName] = useState("");
+  useEffect(() => {
+    let on = true;
+    void import("@/lib/presets").then((m) => on && setName(text.length <= 40 && !m.isSampleSign(text) ? text : ""), () => {});
+    return () => { on = false; };
+  }, [text]);
+  return name;
 }
 
 /**
@@ -66,7 +72,8 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
   const replies = useReplies(draft);
   const mail = useEmail(draft, pub);
   const asks = asksRsvp(card);
-  const event = card.kind !== "letter" && card.kind !== "launch";
+  const sign = useSignature(draft);
+  const event = gathers(card.kind);
 
   const setGuests = (next: Guest[]) => save({ guests: next });
   const patch = (g: Guest) => setGuests((getDraft(id)?.guests ?? []).map((x) => (x.id === g.id ? g : x)));
@@ -202,7 +209,7 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
             <button type="button" onClick={() => { setGuests(notice.undo(getDraft(id)?.guests ?? [])); setNotice(null); }} className="inline-flex min-h-11 items-center gap-1.5 text-violet underline-offset-4 hover:underline"><Undo2 size={16} aria-hidden /> {ui.undo}</button>
           </p>
         )}
-        <NextStep todo={todo} onEmails={(ids) => { setNotice(null); mail.send(ids, "invite"); }} run={run} guests={guests} mail={mail} delivery={d} sign={signature(draft)}
+        <NextStep todo={todo} onEmails={(ids) => { setNotice(null); mail.send(ids, "invite"); }} run={run} guests={guests} mail={mail} delivery={d} sign={sign}
           onStart={(ids) => start(ids, "invite", true)}
           onOpen={(g) => { onWho(g.id); void d.message("run", g, run?.kind === "remind"); }}
           onSkip={() => { if (run) dropFromRun(run.left[0]); }}

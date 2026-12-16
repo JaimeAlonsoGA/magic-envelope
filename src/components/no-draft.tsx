@@ -1,7 +1,7 @@
 "use client";
 
 import { useLang, useUI } from "@/lib/locale";
-import { homePath } from "@/lib/seo";
+import { homePath } from "@/lib/paths";
 import { SketchLink } from "./sketch";
 
 /** A link to an invitation that lives in another browser (drafts are kept on the device that made them). */

@@ -5,9 +5,11 @@ import { Questions } from "@/components/questions";
 import { SiteFooter } from "@/components/site-footer";
 import { FAQ, brief } from "@/lib/faq";
 import { LangProvider } from "@/lib/locale";
-import type { Kind, Lang } from "@/lib/model";
+import type { Lang } from "@/lib/model";
+import { OCCASION } from "@/lib/occasions";
+import { homePath, occasionPath, type PagedKind } from "@/lib/paths";
 import { samples } from "@/lib/samples";
-import { SITE_NAME, homePath, occasionCopy, occasionPath } from "@/lib/seo";
+import { SITE_NAME, occasionCopy } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 import { styleName, type StyleId } from "@/lib/styles";
 import { UI_TEXT } from "@/lib/ui";
@@ -17,8 +19,9 @@ import { UI_TEXT } from "@/lib/ui";
  * celebration, and opens the editor in its style (the link decides language, occasion and style, so there's
  * nothing left to ask). What people still want to know waits in a few questions below.
  */
-export function OccasionLanding({ kind, lang }: { kind: Kind; lang: Lang }) {
+export function OccasionLanding({ kind, lang }: { kind: PagedKind; lang: Lang }) {
   const o = occasionCopy(lang, kind);
+  const { styles } = OCCASION[kind];
   const ui = UI_TEXT[lang];
   const start = (style?: StyleId) => `/new?kind=${kind}&lang=${lang}${style ? `&style=${style}` : ""}`;
   const jsonLd = {
@@ -29,7 +32,7 @@ export function OccasionLanding({ kind, lang }: { kind: Kind; lang: Lang }) {
     inLanguage: lang,
     url: `${SITE_URL}${occasionPath(lang, kind)}`,
     isPartOf: { "@type": "WebSite", name: SITE_NAME, url: SITE_URL },
-    potentialAction: { "@type": "CreateAction", name: ui.landing.go, target: `${SITE_URL}${start(o.styles[0])}` },
+    potentialAction: { "@type": "CreateAction", name: ui.landing.go, target: `${SITE_URL}${start(styles[0])}` },
   };
 
   return (
@@ -41,7 +44,7 @@ export function OccasionLanding({ kind, lang }: { kind: Kind; lang: Lang }) {
         <header className="mx-auto mb-10 mt-4 max-w-3xl text-center">
           <h1 className="hyphens-auto break-words text-balance font-hand text-4xl font-bold leading-tight sm:text-5xl">{o.h1}</h1>
           {/* the button opens this occasion in the editor, in the first style below */}
-          <Link href={start(o.styles[0])}
+          <Link href={start(styles[0])}
             className="mt-5 inline-flex items-center gap-2 rounded-full bg-wax px-6 py-3 font-hand text-xl text-on-wax shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-4 focus-visible:outline-violet">
             <Plus size={20} aria-hidden /> {ui.landing.go}
           </Link>

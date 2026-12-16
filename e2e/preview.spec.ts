@@ -41,7 +41,7 @@ test("the examples share one height too", async ({ page }) => {
 });
 
 /** More opens, says Less, closes again; focus and the page stay where they were. */
-export async function moreLess(page: Page, scope: Locator, more: string | RegExp = "Más") {
+async function moreLess(page: Page, scope: Locator, more: string | RegExp = "Más") {
   const button = scope.getByRole("button", { name: more, exact: typeof more === "string" });
   const handle = await button.elementHandle();
   const id = await button.getAttribute("aria-controls");
@@ -66,7 +66,8 @@ export async function moreLess(page: Page, scope: Locator, more: string | RegExp
 test("More turns into Less, and back, everywhere something opens", async ({ page }) => {
   const id = await seed(page, { card: party({ text: { text: "" }, heading: { text: "" }, date: { start: "" }, place: { name: "" }, signature: { text: "" } }) });
   await page.goto(`/edit/${id}`);
-  await moreLess(page, page.getByRole("region", { name: "Pendiente" }), /más/);
+  // a wide screen marks what is missing on the invitation itself
+  if (!isWide(page)) await moreLess(page, page.getByRole("region", { name: "Pendiente" }), /más/);
   if (!isWide(page)) await page.getByRole("navigation", { name: "Herramientas" }).getByRole("button", { name: "Estilo", exact: true }).click();
   await moreLess(page, panel(page));
   await page.goto(`/edit/${id}/invite`);

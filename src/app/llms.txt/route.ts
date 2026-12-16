@@ -1,6 +1,7 @@
 import { catalog } from "@/lib/api.server";
 import { KINDS, LANGS } from "@/lib/model";
-import { PRESET_FOR, occasionPath } from "@/lib/seo";
+import { OCCASION } from "@/lib/occasions";
+import { hasPage, occasionPath } from "@/lib/paths";
 import { SITE_URL } from "@/lib/site";
 import { KIND_LABEL } from "@/lib/ui";
 
@@ -63,7 +64,7 @@ ${c.styles.map((s) => `- ${s.id}: ${s.name} (${s.group})`).join("\n")}
 
 ## Occasions (presets)
 
-${KINDS.map((k) => `- ${k}: ${KIND_LABEL[k]} — people say: ${PRESET_FOR[k].join(", ")} — ${LANGS.map((l) => `[${l}](${SITE_URL}${occasionPath(l, k)})`).join(" · ")}`).join("\n")}
+${KINDS.map((k) => `- ${k}: ${KIND_LABEL[k]} — people say: ${OCCASION[k].match.join(", ")}${!hasPage(k) ? "" : ` — ${LANGS.map((l) => `[${l}](${SITE_URL}${occasionPath(l, k)})`).join(" · ")}`}`).join("\n")}
 
 A party tonight is preset \`party\` and today's date. A film club, cineforum or activity is preset \`event\`. A product launch, a beta invite, a new single or an exhibition opening is preset \`launch\`.
 

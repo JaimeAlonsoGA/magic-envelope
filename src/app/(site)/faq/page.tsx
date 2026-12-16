@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { FaqPage } from "@/components/faq-page";
 import { FAQ } from "@/lib/faq";
-import { faqPath, languageAlternates, ogImage } from "@/lib/seo";
+import { faqPath } from "@/lib/paths";
+import { languageAlternates, ogImage } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: FAQ.en.title,

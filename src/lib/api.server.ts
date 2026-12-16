@@ -1,13 +1,15 @@
 import "server-only";
 import { nanoid } from "nanoid";
 import { z } from "zod";
-import { PRESETS, blankCard, fromPreset, newBlock } from "./blocks";
+import { blankCard, newBlock } from "./blocks";
 import { copyCardImages } from "./media.server";
 import { SEAL_ICONS, SEAL_SHAPES } from "./craft";
 import { t } from "./i18n";
 import { SLOT_LIMIT, SLOT_ROLE, STAMP_IDS } from "./mail";
 import { Block, Card, Custom, ENV_SLOTS, KINDS, LANGS, SLOT_TYPE, type BlockType, type EnvSlot, type RsvpAnswer, type RsvpSummary } from "./model";
-import { PRESET_FOR, homePath, occasionPath } from "./seo";
+import { OCCASION } from "./occasions";
+import { guidePath, homePath } from "./paths";
+import { fromPreset } from "./presets";
 import { SITE_URL } from "./site";
 import { deleteCard, letterVersion, listRsvps, loadCardForEdit, loadGuests, saveCard, saveLetterRating } from "./store.server";
 import { FONTS, STYLES, STYLE_IDS, type StyleId } from "./styles";
@@ -82,7 +84,7 @@ type G = { id: string; name: string };
 function publicPages(card: Pick<Card, "lang" | "kind">) {
   return {
     site: `${SITE_URL}${homePath(card.lang)}`,
-    guide: `${SITE_URL}${occasionPath(card.lang, card.kind)}`,
+    guide: `${SITE_URL}${guidePath(card.lang, card.kind)}`,
   };
 }
 
@@ -251,7 +253,7 @@ export function catalog() {
       colors: { paper: STYLES[id].paper, ink: STYLES[id].ink, accent: STYLES[id].accent, envelope: STYLES[id].envelope },
     })),
     fonts: Object.entries(FONTS).map(([id, f]) => ({ id, label: f.label })),
-    presets: KINDS.map((k) => ({ id: k, name: KIND_LABEL[k], for: PRESET_FOR[k], blocks: PRESETS[k] })),
+    presets: KINDS.map((k) => ({ id: k, name: KIND_LABEL[k], for: OCCASION[k].match, blocks: OCCASION[k].blocks, styles: OCCASION[k].styles.slice(0, 3) })),
     blocks: (Object.keys(BLOCK_LABEL) as BlockType[]).filter((b) => b !== "stamp").map((type) => ({
       type,
       label: BLOCK_LABEL[type],

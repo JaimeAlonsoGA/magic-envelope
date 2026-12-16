@@ -1,5 +1,5 @@
 /**
- * Letter languages: everything a *guest* reads (template copy, action buttons on the card, the envelope).
+ * Letter languages: everything a *guest* reads (action buttons on the card, the envelope).
  * App UI copy lives in lib/ui.ts.
  */
 import { detectLang } from "./lang";
@@ -36,12 +36,14 @@ export type Dict = {
   langName: string;
   kinds: Record<Kind, string>; // fallback title when a letter has no heading
   guest: Guest;
-  tpl: Record<Kind, { h: string; t: string; sign: string }>;
 };
 
 const es: Dict = {
   langName: "Español",
-  kinds: { birthday: "Cumpleaños", wedding: "Boda", party: "Fiesta", baby: "Baby shower", dinner: "Cena", graduation: "Graduación", launch: "Lanzamiento", event: "Evento", letter: "Carta" },
+  kinds: {
+    birthday: "Cumpleaños", wedding: "Boda", party: "Fiesta", baby: "Baby shower", dinner: "Cena", graduation: "Graduación", launch: "Lanzamiento", event: "Evento", letter: "Carta",
+    meetup: "Meetup", hackathon: "Hackatón", demoday: "Demo day", workshop: "Taller", webinar: "Webinar", conference: "Conferencia", offsite: "Jornada de equipo", farewell: "Despedida", retirement: "Jubilación", opening: "Inauguración", exhibition: "Exposición", concert: "Concierto", booklaunch: "Presentación de libro", movienight: "Noche de cine", loveletter: "Carta de amor", thanks: "Carta de agradecimiento", apology: "Carta de disculpa", futureself: "Carta a tu yo del futuro", santa: "Carta a Papá Noel y los Reyes", ask: "¿Quieres ser…?", housewarming: "Fiesta de casa nueva", gamenight: "Noche de juegos", barbecue: "Barbacoa", christmas: "Cena de Navidad", halloween: "Halloween", tournament: "Torneo", savethedate: "Reserva la fecha", bachelor: "Despedida de soltero/a", anniversary: "Aniversario", genderreveal: "Revelación de género", baptism: "Bautizo", communion: "Primera comunión", quinceanera: "Quinceañera", reunion: "Reencuentro", petbirthday: "Cumple de tu mascota",
+  },
   guest: {
     to: "Para", open: "Abrir", tapToOpen: "Toca el sobre", turn: "Dar la vuelta al sobre", hintFront: "Toca para girarlo", hintBack: "Toca para abrirlo", share: "Compartir", copied: "¡Copiado!", print: "Descargar",
     calendar: "Añadir al calendario", map: "Cómo llegar", attending: "Allí estaré", notAttending: "No podré", maybe: "Quizás",
@@ -59,22 +61,14 @@ const es: Dict = {
       chat: (n) => (n ? `Hola ${n}, te dejo una carta:` : "Te dejo una carta:"),
     },
   },
-  tpl: {
-    birthday: { h: "¡Cumplo años!", t: "Ven a celebrarlo conmigo. Habrá tarta, música y magia.", sign: "Con cariño" },
-    wedding: { h: "Nos casamos", t: "Queremos compartir este día tan especial contigo.", sign: "Con amor" },
-    party: { h: "¡Fiesta!", t: "Trae tus mejores pasos de baile.", sign: "¡Te esperamos!" },
-    baby: { h: "Baby shower", t: "Un pequeño gran milagro está en camino.", sign: "Con ilusión" },
-    dinner: { h: "Cena en casa", t: "Una mesa, buena comida y mejor compañía.", sign: "Hasta pronto" },
-    graduation: { h: "¡Me gradúo!", t: "Lo logré. Celebrémoslo juntos.", sign: "Gracias por estar" },
-    launch: { h: "Estás en la lista", t: "Algo nuevo está a punto de salir y eres de las primeras personas en verlo.", sign: "Nos vemos dentro" },
-    event: { h: "Estás invitado", t: "Nos encantaría contar contigo.", sign: "El equipo" },
-    letter: { h: "Querida persona,", t: "Hay cosas que solo caben en una carta…", sign: "Siempre tuyo" },
-  },
 };
 
 const en: Dict = {
   langName: "English",
-  kinds: { birthday: "Birthday", wedding: "Wedding", party: "Party", baby: "Baby shower", dinner: "Dinner", graduation: "Graduation", launch: "Launch", event: "Event", letter: "Letter" },
+  kinds: {
+    birthday: "Birthday", wedding: "Wedding", party: "Party", baby: "Baby shower", dinner: "Dinner", graduation: "Graduation", launch: "Launch", event: "Event", letter: "Letter",
+    meetup: "Meetup", hackathon: "Hackathon", demoday: "Demo day", workshop: "Workshop", webinar: "Webinar", conference: "Conference", offsite: "Company offsite", farewell: "Farewell", retirement: "Retirement", opening: "Grand opening", exhibition: "Exhibition", concert: "Concert", booklaunch: "Book launch", movienight: "Movie night", loveletter: "Love letter", thanks: "Thank-you letter", apology: "Apology", futureself: "Letter to your future self", santa: "Letter to Santa", ask: "Will you be…?", housewarming: "Housewarming", gamenight: "Game night", barbecue: "Barbecue", christmas: "Christmas dinner", halloween: "Halloween", tournament: "Tournament", savethedate: "Save the date", bachelor: "Bachelor(ette) party", anniversary: "Anniversary", genderreveal: "Gender reveal", baptism: "Baptism", communion: "First Communion", quinceanera: "Quinceañera", reunion: "Reunion", petbirthday: "Pet birthday",
+  },
   guest: {
     to: "To", open: "Open", tapToOpen: "Tap the envelope", turn: "Turn the envelope over", hintFront: "Tap to flip", hintBack: "Tap to open it", share: "Share", copied: "Copied!", print: "Download",
     calendar: "Add to calendar", map: "Directions", attending: "I'll be there", notAttending: "Can't make it", maybe: "Maybe",
@@ -92,22 +86,14 @@ const en: Dict = {
       chat: (n) => (n ? `Hello ${n}, I left you a letter:` : "I left you a letter:"),
     },
   },
-  tpl: {
-    birthday: { h: "It's my birthday!", t: "Come celebrate with me. There will be cake, music and magic.", sign: "With love" },
-    wedding: { h: "We're getting married", t: "We'd love to share this special day with you.", sign: "With love" },
-    party: { h: "Party time!", t: "Bring your best dance moves.", sign: "See you there!" },
-    baby: { h: "Baby shower", t: "A tiny miracle is on the way.", sign: "With joy" },
-    dinner: { h: "Dinner at ours", t: "One table, good food, better company.", sign: "See you soon" },
-    graduation: { h: "I graduated!", t: "I made it. Let's celebrate together.", sign: "Thanks for being there" },
-    launch: { h: "You're on the list", t: "Something new is about to come out, and you're one of the first to see it.", sign: "See you inside" },
-    event: { h: "You're invited", t: "We'd love to have you with us.", sign: "The team" },
-    letter: { h: "Dear you,", t: "Some things only fit in a letter…", sign: "Always yours" },
-  },
 };
 
 const fr: Dict = {
   langName: "Français",
-  kinds: { birthday: "Anniversaire", wedding: "Mariage", party: "Fête", baby: "Baby shower", dinner: "Dîner", graduation: "Diplôme", launch: "Lancement", event: "Événement", letter: "Lettre" },
+  kinds: {
+    birthday: "Anniversaire", wedding: "Mariage", party: "Fête", baby: "Baby shower", dinner: "Dîner", graduation: "Diplôme", launch: "Lancement", event: "Événement", letter: "Lettre",
+    meetup: "Meetup", hackathon: "Hackathon", demoday: "Demo day", workshop: "Atelier", webinar: "Webinaire", conference: "Conférence", offsite: "Séminaire d’équipe", farewell: "Pot de départ", retirement: "Départ à la retraite", opening: "Inauguration", exhibition: "Exposition", concert: "Concert", booklaunch: "Lancement de livre", movienight: "Soirée ciné", loveletter: "Lettre d’amour", thanks: "Lettre de remerciement", apology: "Lettre d’excuses", futureself: "Lettre à mon futur moi", santa: "Lettre au Père Noël", ask: "Veux-tu être… ?", housewarming: "Crémaillère", gamenight: "Soirée jeux", barbecue: "Barbecue", christmas: "Repas de Noël", halloween: "Halloween", tournament: "Tournoi", savethedate: "Save the date", bachelor: "EVJF / EVG", anniversary: "Anniversaire de mariage", genderreveal: "Révélation", baptism: "Baptême", communion: "Première communion", quinceanera: "Quinceañera", reunion: "Retrouvailles", petbirthday: "Anniversaire d’animal",
+  },
   guest: {
     to: "Pour", open: "Ouvrir", tapToOpen: "Touchez l'enveloppe", turn: "Retourner l'enveloppe", hintFront: "Touchez pour retourner", hintBack: "Touchez pour l'ouvrir", share: "Partager", copied: "Copié !", print: "Télécharger",
     calendar: "Ajouter au calendrier", map: "Itinéraire", attending: "J'y serai", notAttending: "Je ne pourrai pas", maybe: "Peut-être",
@@ -125,22 +111,14 @@ const fr: Dict = {
       chat: (n) => (n ? `Bonjour ${n}, je te laisse une lettre :` : "Je te laisse une lettre :"),
     },
   },
-  tpl: {
-    birthday: { h: "C'est mon anniversaire !", t: "Viens fêter ça avec moi. Gâteau, musique et magie.", sign: "Bises" },
-    wedding: { h: "Nous nous marions", t: "Nous aimerions partager ce jour unique avec vous.", sign: "Avec amour" },
-    party: { h: "C'est la fête !", t: "Apporte tes meilleurs pas de danse.", sign: "À bientôt !" },
-    baby: { h: "Baby shower", t: "Un petit miracle arrive.", sign: "Avec joie" },
-    dinner: { h: "Dîner à la maison", t: "Une table, de bons plats, une belle compagnie.", sign: "À très vite" },
-    graduation: { h: "Diplômé·e !", t: "J'ai réussi. Fêtons-le ensemble.", sign: "Merci d'être là" },
-    launch: { h: "Vous êtes sur la liste", t: "Quelque chose de nouveau arrive, et vous faites partie des premiers à le découvrir.", sign: "À très vite" },
-    event: { h: "Vous êtes invité·e", t: "Nous serions ravis de vous compter parmi nous.", sign: "L'équipe" },
-    letter: { h: "Cher toi,", t: "Certaines choses ne tiennent que dans une lettre…", sign: "Pour toujours" },
-  },
 };
 
 const pt: Dict = {
   langName: "Português",
-  kinds: { birthday: "Aniversário", wedding: "Casamento", party: "Festa", baby: "Chá de bebê", dinner: "Jantar", graduation: "Formatura", launch: "Lançamento", event: "Evento", letter: "Carta" },
+  kinds: {
+    birthday: "Aniversário", wedding: "Casamento", party: "Festa", baby: "Chá de bebê", dinner: "Jantar", graduation: "Formatura", launch: "Lançamento", event: "Evento", letter: "Carta",
+    meetup: "Meetup", hackathon: "Hackathon", demoday: "Demo day", workshop: "Oficina", webinar: "Webinar", conference: "Conferência", offsite: "Encontro da equipe", farewell: "Despedida", retirement: "Aposentadoria", opening: "Inauguração", exhibition: "Exposição", concert: "Show", booklaunch: "Lançamento de livro", movienight: "Noite de cinema", loveletter: "Carta de amor", thanks: "Carta de agradecimento", apology: "Pedido de desculpas", futureself: "Carta para o seu eu do futuro", santa: "Carta para o Papai Noel", ask: "Quer ser…?", housewarming: "Chá de casa nova", gamenight: "Noite de jogos", barbecue: "Churrasco", christmas: "Ceia de Natal", halloween: "Halloween", tournament: "Torneio", savethedate: "Reserve a data", bachelor: "Despedida de solteiro(a)", anniversary: "Bodas", genderreveal: "Chá revelação", baptism: "Batizado", communion: "Primeira comunhão", quinceanera: "Festa de 15 anos", reunion: "Reencontro", petbirthday: "Aniversário do pet",
+  },
   guest: {
     to: "Para", open: "Abrir", tapToOpen: "Toque no envelope", turn: "Virar o envelope", hintFront: "Toque para virar", hintBack: "Toque para abrir", share: "Compartilhar", copied: "Copiado!", print: "Baixar",
     calendar: "Adicionar à agenda", map: "Como chegar", attending: "Estarei lá", notAttending: "Não poderei", maybe: "Talvez",
@@ -158,22 +136,14 @@ const pt: Dict = {
       chat: (n) => (n ? `Olá ${n}, deixo uma carta para você:` : "Deixo uma carta para você:"),
     },
   },
-  tpl: {
-    birthday: { h: "É meu aniversário!", t: "Vem comemorar comigo. Bolo, música e magia.", sign: "Com carinho" },
-    wedding: { h: "Vamos casar", t: "Queremos compartilhar este dia especial com você.", sign: "Com amor" },
-    party: { h: "Festa!", t: "Traga seus melhores passos de dança.", sign: "Te esperamos!" },
-    baby: { h: "Chá de bebê", t: "Um pequeno milagre está a caminho.", sign: "Com alegria" },
-    dinner: { h: "Jantar em casa", t: "Uma mesa, boa comida e ótima companhia.", sign: "Até breve" },
-    graduation: { h: "Me formei!", t: "Consegui. Vamos comemorar juntos.", sign: "Obrigado por estar aqui" },
-    launch: { h: "Você está na lista", t: "Algo novo está para sair, e você está entre os primeiros a ver.", sign: "Até já" },
-    event: { h: "Você está convidado", t: "Adoraríamos contar com você.", sign: "A equipe" },
-    letter: { h: "Querida pessoa,", t: "Há coisas que só cabem numa carta…", sign: "Sempre seu" },
-  },
 };
 
 const it: Dict = {
   langName: "Italiano",
-  kinds: { birthday: "Compleanno", wedding: "Matrimonio", party: "Festa", baby: "Baby shower", dinner: "Cena", graduation: "Laurea", launch: "Lancio", event: "Evento", letter: "Lettera" },
+  kinds: {
+    birthday: "Compleanno", wedding: "Matrimonio", party: "Festa", baby: "Baby shower", dinner: "Cena", graduation: "Laurea", launch: "Lancio", event: "Evento", letter: "Lettera",
+    meetup: "Meetup", hackathon: "Hackathon", demoday: "Demo day", workshop: "Laboratorio", webinar: "Webinar", conference: "Conferenza", offsite: "Giornata aziendale", farewell: "Festa d’addio", retirement: "Pensionamento", opening: "Inaugurazione", exhibition: "Mostra", concert: "Concerto", booklaunch: "Presentazione di un libro", movienight: "Serata cinema", loveletter: "Lettera d’amore", thanks: "Lettera di ringraziamento", apology: "Lettera di scuse", futureself: "Lettera al te del futuro", santa: "Letterina a Babbo Natale", ask: "Vuoi essere…?", housewarming: "Inaugurazione casa", gamenight: "Serata giochi", barbecue: "Grigliata", christmas: "Cena di Natale", halloween: "Halloween", tournament: "Torneo", savethedate: "Save the date", bachelor: "Addio al celibato/nubilato", anniversary: "Anniversario di matrimonio", genderreveal: "Gender reveal", baptism: "Battesimo", communion: "Prima comunione", quinceanera: "Quinceañera", reunion: "Rimpatriata", petbirthday: "Compleanno del pet",
+  },
   guest: {
     to: "Per", open: "Apri", tapToOpen: "Tocca la busta", turn: "Gira la busta", hintFront: "Tocca per girarla", hintBack: "Tocca per aprirla", share: "Condividi", copied: "Copiato!", print: "Scarica",
     calendar: "Aggiungi al calendario", map: "Indicazioni", attending: "Ci sarò", notAttending: "Non potrò", maybe: "Forse",
@@ -191,22 +161,14 @@ const it: Dict = {
       chat: (n) => (n ? `Ciao ${n}, ti lascio una lettera:` : "Ti lascio una lettera:"),
     },
   },
-  tpl: {
-    birthday: { h: "È il mio compleanno!", t: "Vieni a festeggiare con me. Torta, musica e magia.", sign: "Con affetto" },
-    wedding: { h: "Ci sposiamo", t: "Vorremmo condividere questo giorno speciale con te.", sign: "Con amore" },
-    party: { h: "Festa!", t: "Porta i tuoi passi di danza migliori.", sign: "Ti aspettiamo!" },
-    baby: { h: "Baby shower", t: "Un piccolo miracolo è in arrivo.", sign: "Con gioia" },
-    dinner: { h: "Cena a casa", t: "Una tavola, buon cibo e ottima compagnia.", sign: "A presto" },
-    graduation: { h: "Mi sono laureato/a!", t: "Ce l'ho fatta. Festeggiamo insieme.", sign: "Grazie di esserci" },
-    launch: { h: "Sei nella lista", t: "Sta per uscire qualcosa di nuovo, e sei tra i primi a vederlo.", sign: "A presto" },
-    event: { h: "Sei invitato", t: "Ci farebbe piacere averti con noi.", sign: "Il team" },
-    letter: { h: "Cara persona,", t: "Certe cose stanno solo in una lettera…", sign: "Per sempre tuo" },
-  },
 };
 
 const de: Dict = {
   langName: "Deutsch",
-  kinds: { birthday: "Geburtstag", wedding: "Hochzeit", party: "Party", baby: "Babyparty", dinner: "Abendessen", graduation: "Abschluss", launch: "Launch", event: "Event", letter: "Brief" },
+  kinds: {
+    birthday: "Geburtstag", wedding: "Hochzeit", party: "Party", baby: "Babyparty", dinner: "Abendessen", graduation: "Abschluss", launch: "Launch", event: "Event", letter: "Brief",
+    meetup: "Meetup", hackathon: "Hackathon", demoday: "Demo Day", workshop: "Workshop", webinar: "Webinar", conference: "Konferenz", offsite: "Teamausflug", farewell: "Abschied", retirement: "Ruhestand", opening: "Eröffnung", exhibition: "Ausstellung", concert: "Konzert", booklaunch: "Buchpremiere", movienight: "Filmabend", loveletter: "Liebesbrief", thanks: "Dankesbrief", apology: "Entschuldigung", futureself: "Brief an dein zukünftiges Ich", santa: "Brief an den Weihnachtsmann", ask: "Willst du … sein?", housewarming: "Einweihungsparty", gamenight: "Spieleabend", barbecue: "Grillparty", christmas: "Weihnachtsessen", halloween: "Halloween", tournament: "Turnier", savethedate: "Save the Date", bachelor: "Junggesellenabschied", anniversary: "Hochzeitstag", genderreveal: "Gender Reveal", baptism: "Taufe", communion: "Erstkommunion", quinceanera: "Quinceañera", reunion: "Wiedersehen", petbirthday: "Haustier-Geburtstag",
+  },
   guest: {
     to: "An", open: "Öffnen", tapToOpen: "Umschlag antippen", turn: "Umschlag umdrehen", hintFront: "Zum Umdrehen tippen", hintBack: "Antippen zum Öffnen", share: "Teilen", copied: "Kopiert!", print: "Herunterladen",
     calendar: "Zum Kalender", map: "Route", attending: "Ich komme", notAttending: "Ich kann nicht", maybe: "Vielleicht",
@@ -223,17 +185,6 @@ const de: Dict = {
       brand: "Gesendet mit Magic Envelope",
       chat: (n) => (n ? `Hallo ${n}, ich lege dir einen Brief hin:` : "Ich lege dir einen Brief hin:"),
     },
-  },
-  tpl: {
-    birthday: { h: "Ich habe Geburtstag!", t: "Feier mit mir. Es gibt Kuchen, Musik und Magie.", sign: "Alles Liebe" },
-    wedding: { h: "Wir heiraten", t: "Wir möchten diesen besonderen Tag mit dir teilen.", sign: "In Liebe" },
-    party: { h: "Party!", t: "Bring deine besten Tanzschritte mit.", sign: "Bis bald!" },
-    baby: { h: "Babyparty", t: "Ein kleines Wunder ist unterwegs.", sign: "Voller Vorfreude" },
-    dinner: { h: "Abendessen bei uns", t: "Ein Tisch, gutes Essen, noch bessere Gesellschaft.", sign: "Bis bald" },
-    graduation: { h: "Geschafft!", t: "Ich habe meinen Abschluss. Lass uns feiern.", sign: "Danke, dass du da bist" },
-    launch: { h: "Du stehst auf der Liste", t: "Gleich erscheint etwas Neues, und du gehörst zu den Ersten, die es sehen.", sign: "Bis gleich" },
-    event: { h: "Du bist eingeladen", t: "Wir würden uns freuen, dich dabei zu haben.", sign: "Das Team" },
-    letter: { h: "Liebe Person,", t: "Manche Dinge passen nur in einen Brief…", sign: "Für immer deins" },
   },
 };
 

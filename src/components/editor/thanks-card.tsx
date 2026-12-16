@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useFlash } from "@/lib/hooks";
 import { useLang, useUI } from "@/lib/locale";
 import { share } from "@/lib/native";
-import { homePath } from "@/lib/seo";
+import { homePath } from "@/lib/paths";
 import { COFFEE_URL } from "../site-footer";
 import { SketchButton } from "../sketch";
 

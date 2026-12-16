@@ -1,8 +1,8 @@
 import { ChevronDown, Coffee, Languages } from "lucide-react";
 import Link from "next/link";
 import { t } from "@/lib/i18n";
-import { KINDS, LANGS, type Lang } from "@/lib/model";
-import { faqPath, homePath, occasionPath } from "@/lib/seo";
+import { LANGS, type Lang } from "@/lib/model";
+import { PAGED, faqPath, homePath, occasionPath } from "@/lib/paths";
 import { UI_TEXT } from "@/lib/ui";
 import { LangLink } from "./lang-link";
 
@@ -22,7 +22,7 @@ export function SiteFooter({ lang = "en", paths = homePath }: { lang?: Lang; pat
         <details>
           <summary className={fold}>{ui.site.occasions} <ChevronDown size={16} aria-hidden className="transition-transform [[open]>summary>&]:rotate-180" /></summary>
           <ul className="pb-2">
-            {KINDS.map((k) => <li key={k}><Link className={link} href={occasionPath(lang, k)}>{ui.kinds[k]}</Link></li>)}
+            {PAGED.map((k) => <li key={k}><Link className={link} href={occasionPath(lang, k)}>{ui.kinds[k]}</Link></li>)}
           </ul>
         </details>
         <Link className={link} href={faqPath(lang)}>{ui.site.faq}</Link>
