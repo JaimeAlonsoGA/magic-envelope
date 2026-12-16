@@ -571,3 +571,12 @@ test("dark: the offer, the dialog and the notes read well", async ({ page }) => 
     await box.getByRole("button", { name: "Volver" }).click();
   }
 });
+
+test("no other site can put the app inside theirs; a letter, yes", async ({ page }) => {
+  once();
+  const policy = async (p: string) => (await page.request.get(p)).headers()["content-security-policy"];
+  for (const p of ["/", "/es", "/edit/x", "/stop", "/api/v1"]) expect(await policy(p)).toContain("frame-ancestors 'self'");
+  const letter = await policy("/c/nothing");
+  expect(letter).not.toContain("frame-ancestors");
+  for (const rule of ["object-src 'none'", "base-uri 'self'", "form-action 'self'"]) expect(letter).toContain(rule);
+});

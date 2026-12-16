@@ -38,6 +38,15 @@ const nextConfig: NextConfig = {
     // local letters and uploads; production reads Blob. Never ship a dev .data directory.
     "*": ["./.data/**", "./node_modules/@electric-sql/**", "./node_modules/.pnpm/@electric-sql+pglite@*/**"],
   },
+  async headers() {
+    // Only what can't break a page: where scripts may come from needs a nonce or a list of its own (see README).
+    const policy = (value: string) => [{ key: "Content-Security-Policy", value }];
+    return [
+      { source: "/:path*", headers: [...policy("object-src 'none'; base-uri 'self'; form-action 'self'"), { key: "X-Content-Type-Options", value: "nosniff" }] },
+      // nobody can put our buttons (delete everything, send) under theirs. A letter can be shown inside another site.
+      { source: "/:path((?!c/).*)", headers: policy("object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'") },
+    ];
+  },
   async redirects() {
     // link previews moved to a route that can read the guest (?g=)
     return [
