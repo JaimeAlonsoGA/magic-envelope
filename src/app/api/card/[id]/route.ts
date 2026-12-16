@@ -2,7 +2,7 @@ import { z } from "zod";
 import { proofOf } from "@/lib/account/access.server";
 import { limited } from "@/lib/ratelimit.server";
 import { rsvpSummary } from "@/lib/api.server";
-import { deleteCard, loadCardForEdit, loadGuests } from "@/lib/store.server";
+import { browserOf, deleteCard, loadCardForEdit, loadGuests } from "@/lib/store.server";
 
 const Body = z.object({ keep: z.array(z.string().max(100)).max(500).catch([]) }).catch({ keep: [] });
 
@@ -21,6 +21,6 @@ export async function GET(req: Request, ctx: RouteContext<"/api/card/[id]">) {
 export async function DELETE(req: Request, ctx: RouteContext<"/api/card/[id]">) {
   if (limited(req, "card", 30, 60 * 60 * 1000)) return Response.json({ error: "rate" }, { status: 429 });
   const { id } = await ctx.params, { keep } = Body.parse(await req.json().catch(() => ({})));
-  const ok = await deleteCard(id, await proofOf(req, id, req.headers.get("x-edit-key") ?? ""), keep);
+  const ok = await deleteCard(id, await proofOf(req, id, req.headers.get("x-edit-key") ?? ""), keep, browserOf(req));
   return ok ? new Response(null, { status: 204 }) : Response.json({ error: "forbidden" }, { status: 403 });
 }

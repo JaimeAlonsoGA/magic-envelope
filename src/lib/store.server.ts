@@ -93,12 +93,14 @@ export async function letterVersion(id: string): Promise<number | null> {
  * and what has to go later. lib/cleanup.server.ts does it, on a schedule and after some requests.
  */
 export type Todo =
-  | { kind: "letter"; id: string; pics: string[]; keep: string[] } // finish deleting it
+  | { kind: "letter"; id: string; pics: string[]; keep: string[]; who?: string } // finish deleting it
   | { kind: "drop"; holder: string; name: string; copy?: { account: string; id: string } } // a picture that was replaced
   | { kind: "unused"; name: string }; // a picture that may never have been used
 const DAY = 24 * 3600_000;
 /** Pictures of drafts that only a browser has: how long without hearing from it. */
 export const DRAFT_DAYS = 90;
+/** Pictures an agent asked us to copy: time enough to put them in a letter. */
+export const AGENT_DAYS = 7;
 const todoPath = (at: number, what: string) => `todo/${Math.round(at)}~${what}.json`;
 async function later(at: number, what: string, todo: Todo) {
   const name = todoPath(at, what);
@@ -118,7 +120,14 @@ type Pic = {
   letters: string[];
   /** From before this was kept: other letters may use it too. scripts/pictures.mjs finds out and clears this. */
   partial?: boolean;
-  /** A draft in a browser, or an agent that asked for a copy, has it without holding it: not before this moment. */
+  /** The browser that uploaded it (a hash of its random id, see `browserOf`). */
+  by?: string;
+  /**
+   * Browsers with a draft that shows it, and until when that counts. Each one is let go only by that same browser,
+   * so nothing a stranger does with the picture takes it from somebody's draft.
+   */
+  holds?: Record<string, number>;
+  /** Somebody who gave no browser has it (an agent that asked for a copy): not before this moment. */
   until?: number;
   /** The same, from before it had a date. */
   handed?: boolean;
@@ -130,28 +139,71 @@ type Pic = {
 const picRecord = (name: string) => `pics/${name}.json`;
 const isPicName = (name: string) => /^[\w-]{1,80}\.\w{1,5}$/.test(name);
 
+/** Which browser asks, as it is kept: what it sends is a random id of its own, which is never stored. */
+export function browserOf(req: Request): string | undefined {
+  const id = req.headers.get("x-browser") ?? "";
+  return /^[\w-]{21}$/.test(id) ? createHash("sha256").update(`browser:${id}`).digest("hex").slice(0, 22) : undefined;
+}
+/** Without one browser's hold, and without the ones that ended. */
+function without(holds: Pic["holds"], who?: string) {
+  const left = Object.entries(holds ?? {}).filter(([b, until]) => b !== who && until > Date.now());
+  return left.length ? Object.fromEntries(left) : undefined;
+}
+
 const FRESH = 10 * 60_000;
-/** Before storing a letter that shows them. */
-export const holdImages = (holder: string, names: string[]) => Promise.all(names.map((name) =>
+/**
+ * Before storing a letter that shows them. `who`: the browser saving it. Its draft is this letter now, so its own
+ * hold ends; anybody else's goes on.
+ */
+export const holdImages = (holder: string, names: string[], who?: string) => Promise.all(names.map((name) =>
   update<Pic>(picRecord(name), (p) => {
     const at = Date.now();
     if (!p) return { letters: [holder], partial: true, at };
-    if (!p.letters.includes(holder)) return { ...p, letters: [...p.letters, holder], until: undefined, handed: undefined, at };
-    return at - (p.at ?? 0) < FRESH ? null : { ...p, at };
+    if (p.letters.includes(holder) && at - (p.at ?? 0) < FRESH && !(who && p.holds?.[who])) return null;
+    return { ...p, letters: [...new Set([...p.letters, holder])], holds: without(p.holds, who), at };
   })));
 
-/** Somebody has these pictures in a draft of theirs: they stay for a while, whatever happens to the letters that use them. */
-export async function handImages(names: string[], days = DRAFT_DAYS) {
+const MAX_HOLDS = 20;
+/**
+ * Somebody has these pictures in a draft of theirs: they stay for a while, whatever happens to the letters that use
+ * them. `who`: their browser. `ok`: whether they may, from what is known of the picture.
+ */
+export async function handImages(names: string[], who?: string, days = DRAFT_DAYS, ok: (p: Pic) => boolean = () => true) {
   const until = (Math.floor(Date.now() / DAY) + 1 + days) * DAY;
-  for (const name of names.filter(isPicName)) {
+  for (const name of new Set(names.filter(isPicName))) {
     const known = (await read<Pic>(picRecord(name))) || (await readImage(name));
     if (!known) continue;
-    await update<Pic>(picRecord(name), (p) => (!p ? { letters: [], partial: true, until } : (p.until ?? 0) >= until ? null : { ...p, until, handed: undefined }));
-    await later(until, `unused~${name}`, { kind: "unused", name });
+    let yes = false;
+    await update<Pic>(picRecord(name), (p) => {
+      const now: Pic = p ?? { letters: [], partial: true };
+      yes = ok(now);
+      if (!yes) return null;
+      if (who && (now.holds?.[who] || Object.keys(now.holds ?? {}).length < MAX_HOLDS)) return (now.holds?.[who] ?? 0) >= until ? null : { ...now, holds: { ...now.holds, [who]: until } };
+      return (now.until ?? 0) >= until ? null : { ...now, until };
+    });
+    if (yes) await later(until, `unused~${name}`, { kind: "unused", name });
   }
 }
 
-const unused = (p: Pic) => !p.letters.length && !p.partial && !p.handed && (p.until ?? 0) <= Date.now();
+/**
+ * A browser says that its drafts still show these. Anybody can say so about any address they have seen, so it only
+ * counts from whoever uploaded the picture or already had it, or when it isn't known to be anybody's.
+ */
+export const keepImages = (names: string[], who?: string) =>
+  handImages(names, who, DRAFT_DAYS, (p) => (!!who && (p.by === who || !!p.holds?.[who])) || (!p.by && !p.letters.length && !p.holds));
+
+/** "Delete everything": what this browser uploaded goes too, unless a letter or somebody else's draft has it. */
+export async function forgetImages(names: string[], who: string) {
+  for (const name of new Set(names.filter(isPicName))) {
+    if ((await read<Pic>(picRecord(name)))?.by !== who) continue;
+    const todo = await later(Date.now() + 2 * 60_000, `unused~${name}`, { kind: "unused", name }); // finished later if this stops halfway
+    const left = await update<Pic>(picRecord(name), (p) => (p?.by === who ? { ...p, holds: without(p.holds, who), released: true } : null));
+    if (left && unused(left)) await dropImage(name);
+    await removePaths([todo]);
+  }
+}
+
+const unused = (p: Pic) => !p.letters.length && !p.partial && !p.handed && Math.max(p.until ?? 0, ...Object.values(p.holds ?? {})) <= Date.now();
 
 /** Remove a picture nobody uses. If a letter takes it up in the meantime, it goes back where it was. */
 async function dropImage(name: string) {
@@ -191,7 +243,7 @@ async function dropNow({ holder, name }: { holder: string; name: string }, shows
 /** Does one thing that was due. `copyShows`: whether the copy in an account shows a picture. */
 export async function doTodo(path: string, copyShows: (copy: { account: string; id: string }, name: string) => Promise<boolean>) {
   const t = await read<Todo>(path);
-  if (t?.kind === "letter") await finishDeleting(t.id, t.pics, t.keep);
+  if (t?.kind === "letter") await finishDeleting(t.id, t.pics, t.keep, t.who);
   if (t?.kind === "drop") await dropNow(t, async () => (t.copy ? copyShows(t.copy, t.name) : picturesOf(((await readJson(`cards/${t.holder}.json`)) as Stored | null)?.card).includes(t.name)));
   if (t?.kind === "unused") {
     const p = await read<Pic>(picRecord(t.name));
@@ -238,11 +290,11 @@ async function removeTraces(id: string) {
 export const exists = async (id: string) => !!(await readJson(`cards/${id}.json`));
 
 /** Every step can be done twice, so whoever comes after goes on from wherever this stopped. */
-async function finishDeleting(id: string, pics: string[], keep: string[], ok: (now: Stored) => boolean = () => true): Promise<boolean> {
+async function finishDeleting(id: string, pics: string[], keep: string[], who?: string, ok: (now: Stored) => boolean = () => true): Promise<boolean> {
   const raw = await take<Stored>(`cards/${id}.json`, ok);
   if (!raw && (await exists(id))) return false;
   await removeTraces(id);
-  if (keep.length) await handImages(keep);
+  if (keep.length) await handImages(keep, who);
   for (const name of new Set([...pics, ...(raw?.pics ?? []), ...picturesOf(raw?.card)])) await releaseImage(id, name);
   return true;
 }
@@ -251,16 +303,16 @@ async function finishDeleting(id: string, pics: string[], keep: string[], ok: (n
  * Delete a published letter for good: the card, its guest list, its RSVP answers and the pictures no other
  * letter uses. Its id stays closed: nothing but a new letter creates one, and that always gets a new id.
  * If it stops halfway it is finished later, without anyone asking again.
- * `keep`: pictures of this letter that unpublished drafts of the same person still show.
+ * `keep`: pictures of this letter that unpublished drafts of the same person still show, in the browser `who`.
  */
-export async function deleteCard(id: string, proof: Proof, keep: string[] = []): Promise<boolean> {
+export async function deleteCard(id: string, proof: Proof, keep: string[] = [], who?: string): Promise<boolean> {
   const was = await owned(id, proof);
   if (!was) return false;
   const pics = [...new Set([...(was.pics ?? []), ...picturesOf(was.card)])];
   const mine = keep.filter((n) => pics.includes(n));
-  const todo = await later(Date.now() + 2 * 60_000, `letter~${id}`, { kind: "letter", id, pics, keep: mine });
+  const todo = await later(Date.now() + 2 * 60_000, `letter~${id}`, { kind: "letter", id, pics, keep: mine, who });
   try {
-    const done = await finishDeleting(id, pics, mine, (now) => opens(now, proof));
+    const done = await finishDeleting(id, pics, mine, who, (now) => opens(now, proof));
     await removePaths([todo]);
     return done;
   } catch (e) {
@@ -337,10 +389,10 @@ export const blockCard = async (id: string, on: boolean) =>
 export const isBlocked = async (id: string) => !!((await readJson(`cards/${id}.json`)) as Stored | null)?.blocked;
 
 /** Publish a new letter, always at a new id. */
-export async function createCard(card: Card, guests: PublicGuest[] = [], via?: Via): Promise<{ id: string; key: string; updatedAt: number }> {
+export async function createCard(card: Card, guests: PublicGuest[] = [], via?: Via, who?: string): Promise<{ id: string; key: string; updatedAt: number }> {
   const id = nanoid(10), key = nanoid(32), now = Date.now();
   const pics = picturesOf(card);
-  await holdImages(id, pics);
+  await holdImages(id, pics, who);
   const made = await update<Stored>(`cards/${id}.json`, (was) => (was ? null : { card, guests, key: hashKey(key), createdAt: now, updatedAt: now, via, pics }));
   if (!made) throw new Error("id taken");
   return { id, key, updatedAt: now };
@@ -349,13 +401,14 @@ export async function createCard(card: Card, guests: PublicGuest[] = [], via?: V
 /**
  * Change a letter that exists, by its owner. It never creates one, so a deleted letter stays deleted.
  * `from`: only if it is still the version (updatedAt) this change was worked out from; "changed" if it isn't.
+ * `keep`: pictures that other drafts in the browser `who` show. If this letter stops showing one, it stays for them.
  */
-export async function saveCard(id: string, card: Card, proof: Proof, guests: PublicGuest[] = [], from?: number): Promise<{ updatedAt: number } | "changed" | null> {
+export async function saveCard(id: string, card: Card, proof: Proof, guests: PublicGuest[] = [], { from, keep = [], who }: { from?: number; keep?: string[]; who?: string } = {}): Promise<{ updatedAt: number } | "changed" | null> {
   const now = await owned(id, proof);
   if (!now) return null;
   if (from !== undefined && now.updatedAt !== from) return "changed";
   const pics = picturesOf(card);
-  await holdImages(id, pics);
+  await holdImages(id, pics, who);
   let changed = false, shown: string[] = [];
   const saved = await update<Stored>(`cards/${id}.json`, (was) => {
     changed = false;
@@ -369,6 +422,7 @@ export async function saveCard(id: string, card: Card, proof: Proof, guests: Pub
     };
   });
   const gone = saved ? shown.filter((n) => !pics.includes(n)) : pics.filter((n) => !(now.pics ?? picturesOf(now.card)).includes(n));
+  if (saved) await handImages(gone.filter((n) => keep.includes(n)), who).catch((e) => console.error("picture not kept", e));
   await dropLater(id, gone).catch((e) => console.error("picture left behind", e));
   if (saved) return { updatedAt: saved.updatedAt };
   if (changed) return "changed";
@@ -391,9 +445,10 @@ async function writeImage(name: string, data: Uint8Array | Blob, contentType: st
 /**
  * Store an image and return a URL usable in <img src>. Names are random, so the URL is the capability.
  * `replaces`: there is already a file with this name (a smaller copy of the same remote picture).
+ * `by`: the browser that uploads it.
  */
-export async function saveImage(name: string, data: Uint8Array | Blob, contentType: string, replaces = false) {
-  await update<Pic>(picRecord(name), (p) => p ?? (replaces ? { letters: [], partial: true } : { letters: [] }));
+export async function saveImage(name: string, data: Uint8Array | Blob, contentType: string, { replaces = false, by }: { replaces?: boolean; by?: string } = {}) {
+  await update<Pic>(picRecord(name), (p) => p ?? (replaces ? { letters: [], partial: true } : { letters: [], by }));
   const at = (Math.floor(Date.now() / DAY) + 1 + DRAFT_DAYS) * DAY;
   await later(at, `unused~${name}`, { kind: "unused", name });
   await writeImage(name, data, contentType, replaces);

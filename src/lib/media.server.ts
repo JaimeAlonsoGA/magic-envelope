@@ -189,7 +189,7 @@ export async function ingestRemoteImage(raw: string): Promise<{ src: string; wid
   const size = imageSize(got.buf);
   if (best && size && Math.max(size.width, size.height) <= best.edge) return { src: `/api/file/${best.name}`, width: best.width, height: best.height };
   const name = `remote-${hash}.${EXT[got.type]}`;
-  const src = await saveImage(name, got.buf, got.type, copies.some((c) => c.name === name));
+  const src = await saveImage(name, got.buf, got.type, { replaces: copies.some((c) => c.name === name) });
   return { src, width: size?.width ?? 0, height: size?.height ?? 0 };
 }
 

@@ -232,7 +232,7 @@ export async function updateLetter(id: string, key: string, raw: unknown) {
     const { guests: list, addGuests, ...fields } = (patch ??= LetterPatch.parse(unwrapPatch(raw)));
     const { card: next, warnings: imageWarnings } = await copyCardImages(fits(build(fields, card), card));
     const guests = mergeGuests((await loadGuests(id)) ?? [], list, addGuests);
-    const saved = await saveCard(id, next, key, guests, version);
+    const saved = await saveCard(id, next, key, guests, { from: version });
     if (!saved) return null;
     if (saved !== "changed") return { card: next, ...links(id, key, guests, saved.updatedAt, next), ...mergeWarnings(guests, imageWarnings) };
     await new Promise((ok) => setTimeout(ok, Math.random() * 100 * (i + 1)));

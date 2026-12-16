@@ -7,9 +7,11 @@
 /** One line, no control or direction-changing characters, nothing a mail app would turn into a link. */
 export function plain(text: string, max: number): string {
   const s = text.normalize("NFKC")
-    .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (c) => (c === "‍" ? c : " ")) // the joiner keeps compound emoji whole
+    .replace(/(?<![\p{Extended_Pictographic}\p{Emoji_Modifier}️])‍|‍(?!\p{Extended_Pictographic})/gu, "") // the joiner keeps compound emoji whole; inside a word it only hides an address
+    .replace(/[\p{Cc}\p{Zl}\p{Zp}]|(?!‍)\p{Cf}/gu, " ")
     .replace(/[a-z][a-z0-9+.-]*:\/\/+/giu, " ") // https://
     .replace(/\b(?:mailto|tel|sms|javascript|data):/giu, " ")
+    .replace(/(?<![\d.])\d{1,3}(?:[.。｡]\d{1,3}){3}(?![\d.]*\d)(?::\d+)?(?:\/\S*)?/gu, " ") // 1.2.3.4/login
     .replace(/[.。｡](?=[\p{L}\p{N}_-]*\p{L})/gu, ". ") // evil.com → evil. com; "Sr.Juan" reads better too
     .replace(/(?<!\d)\+?\d(?:[\s().-]*\d){8,}/gu, " ") // a phone to call
     .replace(/\s+/g, " ").trim();
@@ -31,21 +33,49 @@ const LOOKS: Record<string, string> = Object.fromEntries(Object.entries({
 /** How a word is read at a glance: no accents, no look-alikes, and l the same as i (PayPaI). */
 const read = (s: string) => [...s.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "")].map((c) => LOOKS[c] ?? c).join("").replaceAll("l", "i");
 
-/** Anywhere in the name, also with spaces or signs in between. Nobody's own name contains them. */
-const BRANDS = new RegExp("mag[iy][ck]+env|envelopemag|paypal|amazon|microsoft|netflix|facebook|instagram|whatsapp|mastercard|americanexpress|linkedin|coinbase|binance|revolut|bizum|caixabank|santanderbank|bbva|icloud|appleid|outlook|googlepay|googleteam|mercadopago|mercadolivre|westernunion|poste?italiane|deutschepost|agenciatributaria|hacienda|interpol|europol|tiktok|youtube|spotify|trustwallet|metamask".replaceAll("l", "i"));
-/** As a whole word: a surname could contain them. */
-const WORDS = new Set(("google gmail paypal ebay dhl fedex ups usps klarna stripe telegram resend vercel "
-  + "security seguridad securite seguranca sicurezza sicherheit support soporte suporte supporto assistenza helpdesk kundendienst kundenservice "
-  + "admin administrator administrador administrateur amministratore moderator webmaster postmaster noreply mailer system sistema "
-  + "billing facturacion facturation faturamento fatturazione verification verificacion verificacao verifica verifizierung "
-  + "bank banco banque banca sparkasse police policia polizia polizei official oficial officiel ufficiale offiziell").replaceAll("l", "i").split(" "));
+/*
+ * A name is compared word by word, and as runs of words put together ("Pay Pal", "S e c u r i t y"), never as any
+ * piece of it: Ana Mazón isn't Amazon, and Eric Loud isn't iCloud. What is compared is how it's read at a glance.
+ */
+const list = (s: string) => new Set(s.replaceAll("l", "i").trim().split(/\s+/));
+
+/** Nobody is called this. Wherever it is in the name, also in pieces. */
+const BRANDS = list(`paypal amazon microsoft netflix facebook instagram whatsapp mastercard americanexpress linkedin coinbase binance revolut
+  bizum caixabank lacaixa bbva icloud appleid applepay outlook googlepay googleteam gmail google hotmail mercadopago mercadolivre mercadolibre westernunion posteitaliane
+  deutschepost deutschebank commerzbank postbank unicredit intesasanpaolo bnpparibas creditagricole societegenerale labanquepostale lloydsbank barclays hsbc openbank
+  bancosantander santanderbank bancodobrasil bancosabadell kutxabank unicaja abanca nubank bradesco itau
+  agenciatributaria receitafederal seguridadsocial guardiacivil policianacional policialocal agenziaentrate finanzamt impotsgouv hmrc
+  interpol europol dgt tiktok youtube spotify trustwallet metamask telegram ebay dhl fedex usps klarna stripe resend vercel wallapop vinted aliexpress mercadona
+  correosexpress bancocorreos verizon paysafecard docusign dropbox airbnb`);
+/** Jobs nobody has as a name. Wherever they are too. */
+const ROLES = list(`security seguridad securite seguranca sicurezza sicherheit support soporte suporte supporto assistenza helpdesk kundendienst kundenservice
+  customerservice customercare atencionalcliente atencioncliente servicioalcliente atendimentoaocliente serviceclient servizioclienti serviciotecnico
+  admin administrator administrador administrateur amministratore moderator webmaster postmaster noreply system sistema
+  billing facturacion facturation faturamento fatturazione verification verificacion verificacao verifica verifizierung
+  official oficial officiel ufficiale offiziell`);
+/** What an institution is called and a person can be too (José Banco, Marc Banks, Apple Martin): only as the first word, or on its own. */
+const FIRST = list(`bank banco banque banca sparkasse police policia polizia polizei ministerio ministero ministere ayuntamiento hacienda correos mailer`);
+/** Surnames and ordinary words that are also companies: only as the whole name. */
+const ALONE = list(`apple visa santander chase booking orange vodafone movistar ups post poste laposte amex ing iberia renfe sabadell zara ikea lidl uber bolt signal discord steam twitter zoom`);
+const ARTICLES = list("el la los las le les il lo i der die das the o a os as tu su mi your my our deine ihre votre ton il tuo suo seu sua il");
+/** "Security team": the word after doesn't make it a person. */
+const AROUND = "(?:team|center|centre|centro|desk|service|servicio|servizio|department|dept|equipo|staff|alert|alerts|info|online|help)";
+const OURS = /^mag[iy][ck]+env/;
+const COMPOUND = new RegExp(`^(?:${AROUND})?(?:${[...ROLES, ...BRANDS].join("|")})${AROUND}$|^${AROUND}(?:${[...ROLES].join("|")})$`.replaceAll("l", "i"));
 
 function pretends(name: string): boolean {
   // half Latin, half Cyrillic or Greek inside one word: nobody is called that
   if (name.split(/[^\p{L}\p{M}]+/u).some((w) => [/\p{Script=Latin}/u, /\p{Script=Cyrillic}/u, /\p{Script=Greek}/u, /\p{Script=Armenian}/u, /\p{Script=Cherokee}/u].filter((r) => r.test(w)).length > 1)) return true;
-  const seen = read(name), words = seen.split(/[^a-z]+/).filter(Boolean);
-  // "S e c u r i t y" is one word too
-  return BRANDS.test(words.join("")) || words.some((w) => WORDS.has(w)) || (words.length > 2 && words.every((w) => w.length === 1) && WORDS.has(words.join("")));
+  const words = read(name).split(/[^a-z]+/).filter(Boolean);
+  for (let i = 0; i < words.length; i++) {
+    let run = "";
+    for (let j = i; j < words.length; j++) {
+      run += words[j];
+      if (OURS.test(run) || BRANDS.has(run) || ROLES.has(run) || COMPOUND.test(run)) return true;
+    }
+  }
+  const said = words.length > 1 && ARTICLES.has(words[0]) ? words.slice(1) : words, all = said.join("");
+  return FIRST.has(said[0] ?? "") || FIRST.has(all) || ALONE.has(all);
 }
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

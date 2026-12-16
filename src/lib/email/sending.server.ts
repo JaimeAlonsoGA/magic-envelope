@@ -118,8 +118,11 @@ async function each<T>(list: T[], work: (x: T) => Promise<void>, at = 3) {
 export async function sendCode(address: string, code: string, lang: Lang, ip: string, kind: "send" | "enter" | "known"): Promise<"sent" | "unreachable" | "full" | "failed"> {
   const p = provider(), person = personOf(address);
   if (!p) return "failed";
-  const who: Asker = { kind, ip: ipId(ip) };
-  if (!(await reserve(who, [person]))[0]) return "full";
+  let who: Asker = { kind, ip: ipId(ip) };
+  let place = (await reserve(who, [person]))[0];
+  // the part of browsers that already got in is used up: they can still take one of the others
+  if (!place && kind === "known") place = (await reserve((who = { ...who, kind: "enter" }), [person]))[0];
+  if (!place) return "full";
   const r = await p.send({
     key: `code/${keyed("mail", `${address}:${code}:${Date.now()}`)}`, to: address, from: FROM(),
     ...codeEmail({ code, lang, purpose: kind === "send" ? "send" : "account", stop: stopLink(person, lang) }), headers: headersFor(person),

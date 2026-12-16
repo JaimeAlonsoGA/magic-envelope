@@ -63,8 +63,9 @@ assert.ok(base.id, JSON.stringify(base));
 const whole = (await (await letter.GET(req("GET", undefined, { authorization: `Bearer ${base.editKey}` }), at(base.id))).json()).card;
 const card = (t, ...srcs) => ({ ...whole, blocks: [text(t), ...srcs.map((s, i) => image(s, `i${i}`))] });
 
-const pub = async (c, id, key, guests = []) => (await publish.POST(req("POST", { card: c, id, key, guests }))).json();
-const remove = (id, key, keep) => cardRoute.DELETE(req("DELETE", keep && { keep }, { "x-edit-key": key }), at(id));
+const SAME = { "x-browser": "the-same-browser-0001" };
+const pub = async (c, id, key, guests = []) => (await publish.POST(req("POST", { card: c, id, key, guests }, SAME))).json();
+const remove = (id, key, keep) => cardRoute.DELETE(req("DELETE", keep && { keep }, { "x-edit-key": key, ...SAME }), at(id));
 const open = async (id) => (await store.loadCard(id))?.blocks[0].text ?? null;
 const tool = async (name, args) => {
   const r = await mcp.POST(new Request("http://localhost/api/mcp", {

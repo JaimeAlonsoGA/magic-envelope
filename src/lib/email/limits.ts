@@ -9,13 +9,15 @@ export type Tally = Record<string, number>;
 
 /** One person is never written to more than this in a day, whoever asks: emails from hosts, and codes to send. */
 export const PER_RECIPIENT = 4;
+/** Of the codes kept for browsers that already got in, one address takes this many at most: the rest is for others. */
+export const PER_KNOWN = 3;
 
 /** Everything follows from the provider's daily cap: no single host, invitation or connection can use it all. */
 export function caps(daily: number) {
   const known = Math.max(1, Math.floor(daily * 0.1)), enter = Math.max(1, Math.floor(daily * 0.2));
   const guests = Math.max(1, daily - known - enter);
   const share = Math.max(1, Math.min(300, guests, Math.floor(daily * 0.6)));
-  return { all: daily, known, enter, guests, host: share, card: share, ip: Math.max(1, Math.min(400, guests)), codes: Math.max(1, Math.floor(daily * 0.15)), codeIp: Math.max(3, Math.min(30, Math.floor(enter * 0.3))) };
+  return { all: daily, known, enter, guests, host: share, card: share, ip: Math.max(1, Math.min(400, guests)), codes: Math.max(1, Math.floor(daily * 0.15)), codeIp: Math.max(3, Math.min(30, Math.floor(enter * 0.3))), knownIp: Math.max(3, Math.min(30, Math.floor(known * 0.3))) };
 }
 
 /**
@@ -25,7 +27,7 @@ export function caps(daily: number) {
 export type Asker = { kind: "guest" | "send" | "enter" | "known"; host?: string; card?: string; ip: string };
 function keysOf(who: Asker, daily: number): [string, number][] {
   const c = caps(daily);
-  if (who.kind === "known") return [["all", c.all], ["known", c.known]];
+  if (who.kind === "known") return [["all", c.all], ["known", c.known], [`k:${who.ip}`, c.knownIp]];
   if (who.kind === "enter") return [["all", c.all], ["enter", c.enter], [`e:${who.ip}`, c.codeIp]];
   // inside the part of invitations, and never most of it: hosts already confirmed can go on sending
   if (who.kind === "send") return [["all", c.all], ["guests", c.guests], ["codes", c.codes], [`o:${who.ip}`, c.codeIp]];
@@ -33,7 +35,7 @@ function keysOf(who: Asker, daily: number): [string, number][] {
 }
 /** What a mailbox gets is counted apart too. For codes to sign in, lib/verify.server.ts counts. */
 const boxOf = (who: Asker, r: string): [string, number][] =>
-  who.kind === "guest" ? [[`r:${r}`, PER_RECIPIENT]] : who.kind === "send" ? [[`s:${r}`, PER_RECIPIENT]] : [];
+  who.kind === "guest" ? [[`r:${r}`, PER_RECIPIENT]] : who.kind === "send" ? [[`s:${r}`, PER_RECIPIENT]] : who.kind === "known" ? [[`n:${r}`, PER_KNOWN]] : [];
 
 /** How many more this asker can send today. */
 export const left = (tally: Tally, who: Asker, daily: number) =>

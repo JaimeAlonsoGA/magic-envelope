@@ -1,6 +1,7 @@
 "use client";
 
 import { nanoid } from "nanoid";
+import { browserHeader } from "../browser-id";
 import { allDrafts, getDraft, onDrafts, putDrafts } from "../drafts";
 import { Card, type Draft } from "../model";
 import { activeTag, forgot, forgotten, getMe, setMe } from "./here";
@@ -33,7 +34,7 @@ async function call(path: string, method: string, body?: object): Promise<{ stat
   if (!navigator.onLine) throw new Stop("offline");
   const text = body && JSON.stringify(body);
   // small enough, it goes out even if the page is closing
-  const r = await fetch(`/api/account/${path}`, { method, cache: "no-store", headers: { "content-type": "application/json" }, body: text, keepalive: (text?.length ?? 0) < 30_000 })
+  const r = await fetch(`/api/account/${path}`, { method, cache: "no-store", headers: { "content-type": "application/json", ...browserHeader() }, body: text, keepalive: (text?.length ?? 0) < 30_000 })
     .catch(() => { throw new Stop(navigator.onLine ? "failed" : "offline"); });
   if (r.status === 401) throw new Stop("out");
   if (r.status === 429 || r.status >= 500) throw new Stop("failed");

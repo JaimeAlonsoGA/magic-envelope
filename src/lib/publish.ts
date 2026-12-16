@@ -2,8 +2,9 @@
 
 import { useCallback, useState } from "react";
 import { activeTag } from "./account/here";
+import { browserHeader } from "./browser-id";
 import { changes, fingerprint, linked, namesOf } from "./changes";
-import { getDraft, patchDraft } from "./drafts";
+import { getDraft, patchDraft, picturesHere } from "./drafts";
 import { haptic } from "./native";
 import type { Card } from "./model";
 
@@ -26,8 +27,9 @@ async function send(draftId: string): Promise<string> {
   const guests = linked(d.guests, d.publishedGuests).map(({ id, name }) => ({ id, name: name.trim() }));
   const r = await fetch("/api/publish", {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ card: d.card, id: d.publishedId, key: d.editKey, guests }),
+    headers: { "content-type": "application/json", ...browserHeader() },
+    // a picture this letter stops showing stays if another draft here has it
+    body: JSON.stringify({ card: d.card, id: d.publishedId, key: d.editKey, guests, ...(d.publishedId ? { keep: [...picturesHere((x) => x.id !== draftId)].slice(0, 500) } : {}) }),
   }).catch(() => { throw new PublishFailure(navigator.onLine ? "failed" : "offline"); });
   if (!r.ok) {
     const why = r.status === 400 ? ((await r.json().catch(() => null)) as { error?: string } | null)?.error : "";
