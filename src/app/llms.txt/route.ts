@@ -21,7 +21,7 @@ Agents can do everything through the API, without a browser.
 - [MCP server](${SITE_URL}/api/mcp): tools get_catalog, create_letter, get_letter, update_letter, delete_letter, rate_app (Streamable HTTP)
 - [REST API](${SITE_URL}/api/v1): POST /api/v1/letters to create and publish; GET/PATCH /api/v1/letters/{id} with "Authorization: Bearer <editKey>"
 - [OpenAPI](${SITE_URL}/api/v1/openapi.json): full schema
-- [Catalog](${SITE_URL}/api/v1/catalog): styles, presets, block types with examples, envelope slots, stamps, seals
+- [Catalog](${SITE_URL}/api/v1/catalog): styles, presets, block types with examples, envelope slots, stamps, closures
 - [All occasions](${SITE_URL}${indexPath("en")}) and [all styles](${SITE_URL}${galleryPath("en")}): the pages for people
 - [Developer docs with copy-ready examples](${SITE_URL}/developers): Claude, ChatGPT, Cursor, VS Code, n8n, Zapier, Google Sheets, curl, JS, Python
 - [MCP Server Card](${SITE_URL}/api/mcp/server-card) and [AI Catalog](${SITE_URL}/.well-known/ai-catalog.json)
@@ -73,7 +73,8 @@ An activity, a film club or a cineforum is preset \`event\`. A product launch, a
 
 - ${c.personalization}
 - Blocks may be partial: missing fields take the editor's defaults. \`id\` is one of those: omit it and the server generates one. Stored blocks always have an id, which is why a schema lists it; a request does not have to.
-- \`envelope.blocks\` is an object keyed by slot (\`front-center\` recipient, \`front-tl\` sender, \`front-tr\` stamp, \`front-bl\` note, \`back-center\` under the seal). Each value is a block object (\`{ "type", ... }\`), not an array of blocks.
+- \`envelope.blocks\` is an object keyed by slot (\`front-center\` recipient, \`front-tl\` sender, \`front-tr\` stamp, \`front-bl\` note, \`back-center\` under the closure). Each value is a block object (\`{ "type", ... }\`), not an array of blocks.
+- \`closure\` is what closes the envelope and comes off to open it. Omit it: the preset brings one that fits. \`{ "type": "ticket" }\` prints the letter's own title, date, time and place; \`{ "type": "sticker", "art": { "type": "emoji", "emoji": "🚀" }, "finish": "holo" }\` is a sticker (art: emoji, text up to 5 characters, image with an https src, or drawing; finish: vinyl, holo, metal, wax); \`{ "type": "none" }\` leaves it open. \`seal\` and \`sealShape\`, the earlier wax seal, still work.
 - \`recipient\` is who the envelope is for when the link is for everybody, e.g. "To: the team". Each preset brings its own. A guest's personal link shows their name there instead.
 - Dates are the local time at the venue, without a timezone: "2026-11-14T18:00", or "2026-11-14" for a whole day. Anything else is a 400. Tonight is today's date in that same shape.
 - PATCH changes only the fields you send. You can also send the object GET returns (\`{ "card": { … }, "guests": […] }\`): that wrapper is applied. A body with no letter fields is a 400, not an empty 200. \`guests\` replaces the list but keeps every existing guest's id and link (matched by id, then name); \`addGuests\` appends.

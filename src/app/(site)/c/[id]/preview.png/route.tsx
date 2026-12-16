@@ -88,7 +88,7 @@ export async function GET(req: Request, ctx: RouteContext<"/c/[id]/preview.png">
           </svg>
           {name && (
             <div style={{ position: "absolute", left: EW * 0.05, width: EW * 0.9, bottom: 8 * K, height: 34 * K, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-              <div style={{ display: "block", maxWidth: EW * 0.9, fontFamily: font ? style.sign : undefined, fontSize: size, lineHeight: 1.15, textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</div>
+              <div style={{ display: "block", maxWidth: EW * 0.9, ...(font ? { fontFamily: style.sign } : {}), fontSize: size, lineHeight: 1.15, textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</div>
             </div>
           )}
           {/* eslint-disable @next/next/no-img-element, jsx-a11y/alt-text -- drawn by next/og, not a page */}

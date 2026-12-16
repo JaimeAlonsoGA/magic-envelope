@@ -31,11 +31,11 @@ const DOODLE: Stroke[] = [
   [[0.38, 0.38], [0.38, 0.45]], [[0.62, 0.38], [0.62, 0.45]], Array.from({ length: 9 }, (_, i) => [+(0.38 + i * 0.03).toFixed(3), +(0.56 + 0.07 * Math.sin((i / 8) * Math.PI)).toFixed(3)]),
 ];
 
-/** Who signs, in one to three capitals: "Marta y Luis" → ML. */
+/** Who signs, in one to three capitals: "Marta y Luis" → ML. A farewell ("Con cariño") isn't a name: a heart. */
 function initials(card: Card) {
-  const sign = card.blocks.find((b) => b.type === "signature")?.text.trim() || "";
-  const words = sign.match(/\p{L}[\p{L}\p{M}'’]*/gu)?.filter((w) => /^\p{Lu}/u.test(w)) ?? [];
-  return words.slice(-3).map((w) => [...w][0]).join("").toUpperCase() || "♥";
+  const sign = card.blocks.find((b) => b.type === "signature")?.text.trim().split(/[,\n]/).pop() ?? "";
+  const words = (sign.match(/\p{L}[\p{L}\p{M}'’]*/gu) ?? []).filter((w) => !/^(y|e|i|and|et|und|de|del|la|von|van|da|do|di)$/.test(w));
+  return words.length && words.every((w) => /^\p{Lu}/u.test(w)) ? words.slice(-3).map((w) => [...w][0]).join("") : "♥";
 }
 
 /** A look as a picture. Small ones are drawn small, so a row of them is ready at once. */
@@ -83,8 +83,8 @@ function Pad({ strokes, color, set }: { strokes: Stroke[]; color: string; set: (
   const end = () => { if (line) { setLine(null); set([...mine, line]); } };
   return (
     <div className="flex items-end justify-center gap-1">
-      <svg viewBox="0 0 1 1" role="img" aria-label={ui.closure.drawHere} className="h-44 w-44 cursor-crosshair touch-none rounded-xl border-2 border-dashed border-ink/25 bg-bg"
-        onPointerDown={(e) => { if (full || e.button) return; e.currentTarget.setPointerCapture(e.pointerId); setLine([at(e)]); }}
+      <svg viewBox="0 0 1 1" role="img" aria-label={ui.closure.drawHere} className="h-44 w-44 cursor-crosshair touch-none select-none rounded-xl border-2 border-dashed border-ink/25 bg-bg"
+        onPointerDown={(e) => { if (full || e.button) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); setLine([at(e)]); }}
         onPointerMove={(e) => {
           const p = at(e);
           setLine((s) => (s && s.length < 60 && Math.hypot(p[0] - s[s.length - 1][0], p[1] - s[s.length - 1][1]) > 0.018 ? [...s, p] : s));

@@ -189,11 +189,11 @@ test("the envelope is edited the same way", async ({ page }) => {
   await panel(page).getByRole("textbox").fill("Casa de Vera");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Girar" }).click();
-  await page.getByRole("button", { name: "Lacre", exact: true }).click();
-  await panel(page).getByRole("button", { name: "Corona" }).click();
+  await page.locator("main").getByRole("button", { name: "Cierre", exact: true }).first().click();
+  await panel(page).getByRole("button", { name: "Letras", exact: true }).click();
   await page.keyboard.press("Escape");
   const [d] = await drafts(page);
-  expect(d.card).toMatchObject({ seal: "icon:crown" });
+  expect(d.card).toMatchObject({ closure: { type: "sticker", art: { type: "text", text: "V" } } });
   expect(JSON.stringify(d.card)).toContain("Casa de Vera");
 });
 

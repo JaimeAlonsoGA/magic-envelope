@@ -30,7 +30,7 @@ test("each occasion starts with what it needs, and a letter never starts with an
     await page.getByRole("button", { name: "Crear invitación" }).click();
     await page.waitForURL(/\/edit\//);
     const d = (await drafts(page)).sort((a, b) => Number(b.updatedAt) - Number(a.updatedAt))[0];
-    return { types: d.card.blocks.map((b) => b.type), card: d.card as unknown as { style: string; seal: string; kind: string } };
+    return { types: d.card.blocks.map((b) => b.type), card: d.card as unknown as { style: string; closure: object; kind: string } };
   };
   for (const kind of ["loveletter", "thanks", "apology", "santa", "ask"]) {
     const { types } = await start(kind);
@@ -40,7 +40,7 @@ test("each occasion starts with what it needs, and a letter never starts with an
   expect(future.types).toContain("date");
   expect(future.types).not.toContain("rsvp");
   const hack = await start("hackathon");
-  expect(hack.card).toMatchObject({ kind: "hackathon", style: "terminal", seal: "icon:code" });
+  expect(hack.card).toMatchObject({ kind: "hackathon", style: "terminal", closure: { type: "ticket" } });
   expect(hack.types).toEqual(expect.arrayContaining(["date", "place", "agenda", "link", "rsvp"]));
   const web = await start("webinar");
   expect(web.types).toContain("link");

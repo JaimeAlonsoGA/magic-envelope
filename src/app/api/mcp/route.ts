@@ -13,7 +13,7 @@ const json = (v: unknown) => ({ content: [{ type: "text" as const, text: JSON.st
 const handler = createMcpHandler((server) => {
   server.registerTool("get_catalog", {
     title: "Magic Envelope catalog",
-    description: "Styles, occasion presets, block types (with examples), envelope slots, stamps and seal options. Call this first. Each preset has a for list: match the person's words to it (conference, talk, networking → the event family; beta, release → launch; carta → letter; house party, fiesta, quedada → party) and use that preset.",
+    description: "Styles, occasion presets, block types (with examples), envelope slots, stamps and what can close the envelope. Call this first. Each preset has a for list: match the person's words to it (conference, talk, networking → the event family; beta, release → launch; carta → letter; house party, fiesta, quedada → party) and use that preset.",
     inputSchema: z.object({}),
   }, async () => json(catalog()));
 

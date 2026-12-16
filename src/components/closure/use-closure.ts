@@ -90,7 +90,9 @@ export function useClosure(envelope: HTMLElement | null, closure: ClosureModel, 
         }
         const [dx, dy] = [e.clientX - d.x, e.clientY - d.y], [a, b] = motion.pull;
         if (!d.moved) { if (Math.hypot(dx, dy) < 6) return; d.moved = true; clearTimeout(at.current.timer); cancelAnimationFrame(at.current.raf); at.current.asked = true; d.p = at.current.p; }
-        if (!still()) show(motion, Math.min(motion.lead - 0.01, d.p + Math.max(0, (dx * a + dy * b) / d.k / (a * a + b * b)) * 0.8));
+        // it comes off its own way, and whichever way it is pulled: nobody has to find out which
+        const l = Math.hypot(a, b), by = Math.max((dx * a + dy * b) / l, Math.hypot(dx, dy) * 0.75) / d.k / l;
+        if (!still()) show(motion, Math.min(motion.lead - 0.01, d.p + by * 0.8));
       },
       onPointerUp: () => {
         const d = drag.current;

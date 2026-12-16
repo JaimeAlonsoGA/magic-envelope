@@ -263,17 +263,19 @@ export function EnvelopeBack({ env, opener = false, ref, className = "" }: {
 /* ───────────── Both faces ───────────── */
 
 /** The envelope with both faces; `side` turns it over with a 3D flip. */
+const FACE = "absolute inset-0 [backface-visibility:hidden] transition-[visibility] duration-0 delay-[228ms] motion-reduce:delay-0";
 export function EnvelopeFlip({ env, side, className = "", overlay }: { env: EnvModel; side: "front" | "back"; className?: string; overlay?: { front?: ReactNode; back?: ReactNode } }) {
   return (
     <div className={`relative aspect-[3/2] w-full ${className}`} style={{ perspective: 1600 }}>
       <div className="absolute inset-0 transition-transform duration-[650ms] ease-[cubic-bezier(.4,0,.2,1)]"
         style={{ transformStyle: "preserve-3d", transform: side === "back" ? "rotateY(180deg)" : "none" }}>
-        {/* a turned-away face is hidden *and* inert: backface-visibility alone still lets it catch taps */}
-        <div className="absolute inset-0 [backface-visibility:hidden]" inert={side === "back"}>
+        {/* a turned-away face is hidden *and* inert: backface-visibility alone still lets it catch taps, and not every engine
+            honours it, so each face also goes by name as the envelope is edge-on */}
+        <div className={FACE} style={{ visibility: side === "back" ? "hidden" : "visible" }} inert={side === "back"}>
           <EnvelopeFront env={env} />
           {overlay?.front}
         </div>
-        <div className="absolute inset-0 [backface-visibility:hidden]" style={{ transform: "rotateY(180deg)" }} inert={side === "front"}>
+        <div className={FACE} style={{ transform: "rotateY(180deg)", visibility: side === "front" ? "hidden" : "visible" }} inert={side === "front"}>
           <EnvelopeBack env={env} />
           {overlay?.back}
         </div>

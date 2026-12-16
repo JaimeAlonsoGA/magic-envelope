@@ -14,8 +14,9 @@ const FAMILY: Record<FontId, string> = {
  * don't ask for WOFF2). Cached by fetch; null when unavailable so the image still renders.
  */
 export async function ogFont(font: FontId, text: string, weight: 400 | 600 = 400) {
+  const asked = font === "fraktur" ? 700 : weight; // it only comes in bold
   try {
-    const css = await (await fetch(`https://fonts.googleapis.com/css2?family=${encodeURIComponent(FAMILY[font])}${weight === 400 ? "" : `:wght@${weight}`}&text=${encodeURIComponent(text)}`, { cache: "force-cache" })).text();
+    const css = await (await fetch(`https://fonts.googleapis.com/css2?family=${encodeURIComponent(FAMILY[font])}${asked === 400 ? "" : `:wght@${asked}`}&text=${encodeURIComponent(text)}`, { cache: "force-cache" })).text();
     const url = css.match(/src: url\((.+?)\) format\('(?:opentype|truetype)'\)/)?.[1];
     if (!url) return null;
     return { name: font, data: await (await fetch(url, { cache: "force-cache" })).arrayBuffer(), style: "normal" as const, weight };

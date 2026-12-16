@@ -19,7 +19,7 @@ export function Keepsake({ card, src, land = false, inside = false }: {
   return (
     <div className="pointer-events-none absolute inset-x-0 top-0 z-10 mx-auto max-w-[36rem]">
       {/* eslint-disable-next-line @next/next/no-img-element -- already the size it's shown at */}
-      <img data-keepsake src={src} alt="" width={96} height={96}
+      <img data-keepsake src={src} onError={(e) => { e.currentTarget.hidden = true; }} alt="" width={96} height={96}
         className={`absolute h-auto rotate-[9deg] ${inside ? "right-1.5 top-1.5 w-[4.75rem]" : "-right-2 -top-5 w-[5.25rem] drop-shadow-[0_2px_3px_rgb(0_0_0/.28)] sm:-right-6 sm:-top-7 sm:w-28"} ${land ? "keepsake-land" : ""}`} />
     </div>
   );

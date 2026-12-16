@@ -98,7 +98,7 @@ export function EnvelopeTargetEditor({ target, card, setCard }: { target: EnvTar
   if (target === "seal") {
     return (
       <>
-        <p className="mb-3 font-hand text-lg text-muted">{ui.seal}</p>
+        <p className="mb-3 font-hand text-lg text-muted [[role=dialog]_&]:hidden">{ui.seal}</p>
         <ClosureEditor card={card} set={(closure, key = "") => setCard({ closure }, key)} />
       </>
     );
