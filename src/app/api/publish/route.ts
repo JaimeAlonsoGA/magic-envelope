@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { proofOf } from "@/lib/account/access.server";
 import { cleanSoon } from "@/lib/cleanup.server";
+import { refusal } from "@/lib/letter-size";
 import { copyCardImages } from "@/lib/media.server";
 import { Card, PublicGuest } from "@/lib/model";
 import { limited } from "@/lib/ratelimit.server";
-import { OWNER, createCard, isLocked, saveCard } from "@/lib/store.server";
+import { OWNER, createCard, isLocked, loadCardForEdit, saveCard } from "@/lib/store.server";
 
 const Body = z.object({
   card: Card,
@@ -25,9 +26,14 @@ export async function POST(req: Request) {
   // its link is there and nothing here opens it: say so, instead of making another one behind their back
   const signIn = () => Response.json({ error: "signin" }, { status: 401 });
   if (id && proof !== OWNER && (!key || (await isLocked(id)))) return signIn();
+  // before anything is copied or written
+  const tooBig = refusal(parsed.data.card);
+  const error = tooBig && refusal(parsed.data.card, id ? await loadCardForEdit(id, proof) : null);
+  if (error) return Response.json({ error }, { status: 400 });
   const { card } = await copyCardImages(parsed.data.card);
   if (id && (await saveCard(id, card, proof, guests))) return Response.json({ id, key, card });
   if (id && proof !== OWNER && (await isLocked(id))) return signIn(); // its links were turned off this very moment
+  if (tooBig) return Response.json({ error: tooBig }, { status: 400 }); // deleted meanwhile
   // New, or the letter is gone, or the key isn't its own: a brand-new letter, with a new link.
   const made = await createCard(card, guests, "app");
   return Response.json({ id: made.id, key: made.key, card });

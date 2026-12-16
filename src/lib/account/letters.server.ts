@@ -1,5 +1,6 @@
 import "server-only";
-import { copiesOf, copyHolder, deleteCard, dropCopies, dropLater, handImages, holdImages, imagesOf, letterVersion, loadCardForEdit, lockCard, OWNER, readCopy, releaseImage, saveCopy } from "../store.server";
+import { picturesOf } from "../pictures";
+import { copiesOf, copyHolder, deleteCard, dropCopies, dropLater, handImages, holdImages, letterVersion, loadCardForEdit, lockCard, OWNER, readCopy, releaseImage, saveCopy } from "../store.server";
 import { seal, unseal } from "./crypto.server";
 import { db } from "./db.server";
 import { complain } from "./http.server";
@@ -68,7 +69,7 @@ export async function save(account: string, id: string, base: number, c: Content
     }
     if (!owner && !(await loadCardForEdit(c.publishedId, key))) return { error: (await letterVersion(c.publishedId)) === null ? "dead" : "other" };
   }
-  const images = imagesOf(c.card), people = seal(JSON.stringify(People.parse(c)), seat(account, id));
+  const images = picturesOf(c.card), people = seal(JSON.stringify(People.parse(c)), seat(account, id));
   const holder = copyHolder(account, id);
   await holdImages(holder, images);
   const doc = await saveCopy(account, id, Doc.parse(c));

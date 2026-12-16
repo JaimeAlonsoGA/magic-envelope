@@ -45,6 +45,8 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: [...policy("object-src 'none'; base-uri 'self'; form-action 'self'"), { key: "X-Content-Type-Options", value: "nosniff" }] },
       // nobody can put our buttons (delete everything, send) under theirs. A letter can be shown inside another site.
       { source: "/:path((?!c/).*)", headers: policy("object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'") },
+      // pictures of letters are as private as the letters: search engines don't list them
+      ...["/api/file/:name", "/api/media", "/api/v1/letters/:id/image", "/c/:id/preview.png"].map((source) => ({ source, headers: [{ key: "X-Robots-Tag", value: "noindex" }] })),
     ];
   },
   async redirects() {

@@ -4,7 +4,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { get, put } from "@vercel/blob";
 import { nanoid } from "nanoid";
-import { Card, PublicGuest, RSVP_ANSWERS, type RsvpAnswer } from "./model";
+import { Card, forGuests, PublicGuest, RSVP_ANSWERS, type RsvpAnswer } from "./model";
+import { picturesOf } from "./pictures";
 import { names as listNames, read, remove as removePaths, take, update } from "./records.server";
 
 export { RSVP_ANSWERS, type RsvpAnswer };
@@ -42,7 +43,7 @@ export async function loadCard(id: string): Promise<Card | null> {
 
 /**
  * A published letter as one guest sees it: the card plus *only* that guest's name.
- * The guest list itself never leaves the server. `guestId`: the link is a guest's own, even if the host only
+ * The guest list itself never leaves the server, and neither do contacts the host typed but isn't using. `guestId`: the link is a guest's own, even if the host only
  * had their phone or email and no name.
  */
 export async function loadPublished(id: string, guestId?: string): Promise<{ card: Card; guestName?: string; guestId?: string; updatedAt?: number } | null> {
@@ -51,7 +52,7 @@ export async function loadPublished(id: string, guestId?: string): Promise<{ car
   const parsed = Card.safeParse(raw?.card);
   if (!raw || raw.blocked || !parsed.success) return null;
   const guest = guestId ? raw.guests?.find((g) => g.id === guestId) : undefined;
-  return { card: parsed.data, guestName: guest?.name || undefined, guestId: guest?.id, updatedAt: raw.updatedAt };
+  return { card: forGuests(parsed.data), guestName: guest?.name || undefined, guestId: guest?.id, updatedAt: raw.updatedAt };
 }
 
 /**
@@ -129,16 +130,6 @@ type Pic = {
 const picRecord = (name: string) => `pics/${name}.json`;
 const isPicName = (name: string) => /^[\w-]{1,80}\.\w{1,5}$/.test(name);
 
-/** Pictures of ours anywhere in a letter, however their address is written. */
-export function imagesOf(card: unknown): string[] {
-  const names = new Set<string>();
-  JSON.stringify(card ?? {}, (_k, v) => {
-    if (typeof v === "string") for (const m of v.matchAll(/\/api\/file\/([\w-]+\.\w+)/g)) if (isPicName(m[1])) names.add(m[1]);
-    return v;
-  });
-  return [...names];
-}
-
 const FRESH = 10 * 60_000;
 /** Before storing a letter that shows them. */
 export const holdImages = (holder: string, names: string[]) => Promise.all(names.map((name) =>
@@ -201,7 +192,7 @@ async function dropNow({ holder, name }: { holder: string; name: string }, shows
 export async function doTodo(path: string, copyShows: (copy: { account: string; id: string }, name: string) => Promise<boolean>) {
   const t = await read<Todo>(path);
   if (t?.kind === "letter") await finishDeleting(t.id, t.pics, t.keep);
-  if (t?.kind === "drop") await dropNow(t, async () => (t.copy ? copyShows(t.copy, t.name) : imagesOf(((await readJson(`cards/${t.holder}.json`)) as Stored | null)?.card).includes(t.name)));
+  if (t?.kind === "drop") await dropNow(t, async () => (t.copy ? copyShows(t.copy, t.name) : picturesOf(((await readJson(`cards/${t.holder}.json`)) as Stored | null)?.card).includes(t.name)));
   if (t?.kind === "unused") {
     const p = await read<Pic>(picRecord(t.name));
     if (p && unused(p)) await dropImage(t.name);
@@ -220,7 +211,7 @@ export async function settlePictures(): Promise<{ letters: number; pictures: num
     const id = pathname.slice("cards/".length, -".json".length);
     const raw = (await readJson(pathname)) as Stored | null;
     if (!raw) continue;
-    const names = imagesOf(raw.card);
+    const names = picturesOf(raw.card);
     await holdImages(id, names);
     // deleted while we were at it: it must not hold its pictures for ever
     if (!(await readJson(pathname))) for (const name of names) await releaseImage(id, name);
@@ -252,7 +243,7 @@ async function finishDeleting(id: string, pics: string[], keep: string[], ok: (n
   if (!raw && (await exists(id))) return false;
   await removeTraces(id);
   if (keep.length) await handImages(keep);
-  for (const name of new Set([...pics, ...(raw?.pics ?? []), ...imagesOf(raw?.card)])) await releaseImage(id, name);
+  for (const name of new Set([...pics, ...(raw?.pics ?? []), ...picturesOf(raw?.card)])) await releaseImage(id, name);
   return true;
 }
 
@@ -265,7 +256,7 @@ async function finishDeleting(id: string, pics: string[], keep: string[], ok: (n
 export async function deleteCard(id: string, proof: Proof, keep: string[] = []): Promise<boolean> {
   const was = await owned(id, proof);
   if (!was) return false;
-  const pics = [...new Set([...(was.pics ?? []), ...imagesOf(was.card)])];
+  const pics = [...new Set([...(was.pics ?? []), ...picturesOf(was.card)])];
   const mine = keep.filter((n) => pics.includes(n));
   const todo = await later(Date.now() + 2 * 60_000, `letter~${id}`, { kind: "letter", id, pics, keep: mine });
   try {
@@ -348,7 +339,7 @@ export const isBlocked = async (id: string) => !!((await readJson(`cards/${id}.j
 /** Publish a new letter, always at a new id. */
 export async function createCard(card: Card, guests: PublicGuest[] = [], via?: Via): Promise<{ id: string; key: string; updatedAt: number }> {
   const id = nanoid(10), key = nanoid(32), now = Date.now();
-  const pics = imagesOf(card);
+  const pics = picturesOf(card);
   await holdImages(id, pics);
   const made = await update<Stored>(`cards/${id}.json`, (was) => (was ? null : { card, guests, key: hashKey(key), createdAt: now, updatedAt: now, via, pics }));
   if (!made) throw new Error("id taken");
@@ -363,21 +354,21 @@ export async function saveCard(id: string, card: Card, proof: Proof, guests: Pub
   const now = await owned(id, proof);
   if (!now) return null;
   if (from !== undefined && now.updatedAt !== from) return "changed";
-  const pics = imagesOf(card);
+  const pics = picturesOf(card);
   await holdImages(id, pics);
   let changed = false, shown: string[] = [];
   const saved = await update<Stored>(`cards/${id}.json`, (was) => {
     changed = false;
     if (!was || !opens(was, proof)) return null;
-    shown = imagesOf(was.card);
+    shown = picturesOf(was.card);
     if (from !== undefined && was.updatedAt !== from) { changed = true; return null; }
     return {
       ...was, card, guests,
       updatedAt: Math.max(Date.now(), was.updatedAt + 1), // always later: it tells versions apart
-      pics: [...new Set([...(was.pics ?? imagesOf(was.card)), ...pics])],
+      pics: [...new Set([...(was.pics ?? picturesOf(was.card)), ...pics])],
     };
   });
-  const gone = saved ? shown.filter((n) => !pics.includes(n)) : pics.filter((n) => !(now.pics ?? imagesOf(now.card)).includes(n));
+  const gone = saved ? shown.filter((n) => !pics.includes(n)) : pics.filter((n) => !(now.pics ?? picturesOf(now.card)).includes(n));
   await dropLater(id, gone).catch((e) => console.error("picture left behind", e));
   if (saved) return { updatedAt: saved.updatedAt };
   if (changed) return "changed";

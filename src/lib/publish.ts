@@ -8,7 +8,8 @@ import { haptic } from "./native";
 import type { Card } from "./model";
 
 /** signin: only its account opens it, and nobody is signed in. changed: another device changed it too; look first. */
-export type PublishError = "offline" | "limit" | "failed" | "signin" | "changed";
+/** pictures, long: the letter doesn't fit (lib/letter-size.ts). */
+export type PublishError = "offline" | "limit" | "failed" | "signin" | "changed" | "pictures" | "long";
 class PublishFailure extends Error {
   constructor(readonly why: PublishError) { super(why); }
 }
@@ -28,7 +29,10 @@ async function send(draftId: string): Promise<string> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ card: d.card, id: d.publishedId, key: d.editKey, guests }),
   }).catch(() => { throw new PublishFailure(navigator.onLine ? "failed" : "offline"); });
-  if (!r.ok) throw new PublishFailure(r.status === 429 ? "limit" : r.status === 401 ? "signin" : "failed");
+  if (!r.ok) {
+    const why = r.status === 400 ? ((await r.json().catch(() => null)) as { error?: string } | null)?.error : "";
+    throw new PublishFailure(r.status === 429 ? "limit" : r.status === 401 ? "signin" : why === "pictures" || why === "long" ? why : "failed");
+  }
   const { id, key, card } = (await r.json()) as { id: string; key?: string; card?: Card };
   // the server may have stored its own copy of the pictures; take it unless the host kept editing meanwhile
   const same = getDraft(draftId)?.card === d.card;
