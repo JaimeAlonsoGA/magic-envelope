@@ -2,7 +2,7 @@
 import type { Lang } from "./model";
 
 const en = {
-  newLink: "Make a new edit link", newLinkSure: "It will stop working for whoever has it, also on your other devices. Keep the new one: it opens this invitation anywhere.", newLinkYes: "Make it", newLinkReady: "Your new edit link is ready. Copy it above.",
+  newLink: "Make a new edit link", newLinkSure: "The one you have now will stop working, also for anyone it was sent to and on your other devices. Keep the new one: it opens this invitation anywhere.", newLinkYes: "Make it", newLinkReady: "Your new edit link is ready. Copy it above.",
   clear: "Delete the answers from the link for everyone", clearSure: (n: number) => (n === 1 ? "Delete the answer from the link for everyone?" : `Delete the ${n} answers from the link for everyone?`), clearStay: "Those from each guest's own link stay.", clearYes: "Delete",
   wa: "Send on WhatsApp",
   phone: "From my phone",
@@ -45,7 +45,7 @@ const en = {
 export type InviteText = typeof en;
 
 const es: InviteText = {
-  newLink: "Hacer un enlace de edición nuevo", newLinkSure: "Dejará de funcionar para quien lo tenga, también en tus otros dispositivos. Guarda el nuevo: abre esta invitación en cualquier sitio.", newLinkYes: "Hacerlo", newLinkReady: "Tu enlace de edición nuevo está listo. Cópialo arriba.",
+  newLink: "Hacer un enlace de edición nuevo", newLinkSure: "El de ahora dejará de funcionar para quien lo tenga, también en tus otros dispositivos. Guarda el nuevo: abre esta invitación en cualquier sitio.", newLinkYes: "Hacerlo", newLinkReady: "Tu enlace de edición nuevo está listo. Cópialo arriba.",
   clear: "Borrar las respuestas del enlace para todos", clearSure: (n) => (n === 1 ? "¿Borrar la respuesta del enlace para todos?" : `¿Borrar las ${n} respuestas del enlace para todos?`), clearStay: "Las del enlace propio de cada invitado se quedan.", clearYes: "Borrar",
   wa: "Enviar por WhatsApp",
   phone: "Desde el móvil",
@@ -87,7 +87,7 @@ const es: InviteText = {
 };
 
 const fr: InviteText = {
-  newLink: "Créer un nouveau lien de modification", newLinkSure: "Il ne fonctionnera plus pour les personnes qui l'ont, ni sur vos autres appareils. Gardez le nouveau : il ouvre cette invitation partout.", newLinkYes: "Le créer", newLinkReady: "Votre nouveau lien de modification est prêt. Copiez-le ci-dessus.",
+  newLink: "Créer un nouveau lien de modification", newLinkSure: "L'actuel ne fonctionnera plus pour les personnes qui l'ont, ni sur vos autres appareils. Gardez le nouveau : il ouvre cette invitation partout.", newLinkYes: "Le créer", newLinkReady: "Votre nouveau lien de modification est prêt. Copiez-le ci-dessus.",
   clear: "Effacer les réponses du lien pour tous", clearSure: (n) => (n === 1 ? "Effacer la réponse du lien pour tous ?" : `Effacer les ${n} réponses du lien pour tous ?`), clearStay: "Celles du lien personnel de chaque invité restent.", clearYes: "Effacer",
   wa: "Envoyer par WhatsApp",
   phone: "Depuis mon téléphone",
@@ -129,7 +129,7 @@ const fr: InviteText = {
 };
 
 const pt: InviteText = {
-  newLink: "Criar um novo link de edição", newLinkSure: "Vai parar de funcionar para quem o tem, e também nos seus outros aparelhos. Guarde o novo: ele abre este convite em qualquer lugar.", newLinkYes: "Criar", newLinkReady: "Seu novo link de edição está pronto. Copie acima.",
+  newLink: "Criar um novo link de edição", newLinkSure: "O atual vai parar de funcionar para quem o tem, e também nos seus outros aparelhos. Guarde o novo: ele abre este convite em qualquer lugar.", newLinkYes: "Criar", newLinkReady: "Seu novo link de edição está pronto. Copie acima.",
   clear: "Apagar as respostas do link para todos", clearSure: (n) => (n === 1 ? "Apagar a resposta do link para todos?" : `Apagar as ${n} respostas do link para todos?`), clearStay: "As do link próprio de cada convidado ficam.", clearYes: "Apagar",
   wa: "Enviar pelo WhatsApp",
   phone: "Pelo celular",
@@ -171,7 +171,7 @@ const pt: InviteText = {
 };
 
 const it: InviteText = {
-  newLink: "Crea un nuovo link di modifica", newLinkSure: "Smetterà di funzionare per chi ce l'ha, anche sui tuoi altri dispositivi. Conserva quello nuovo: apre questo invito ovunque.", newLinkYes: "Crealo", newLinkReady: "Il tuo nuovo link di modifica è pronto. Copialo qui sopra.",
+  newLink: "Crea un nuovo link di modifica", newLinkSure: "Quello attuale smetterà di funzionare per chi ce l'ha, anche sui tuoi altri dispositivi. Conserva quello nuovo: apre questo invito ovunque.", newLinkYes: "Crealo", newLinkReady: "Il tuo nuovo link di modifica è pronto. Copialo qui sopra.",
   clear: "Cancella le risposte del link per tutti", clearSure: (n) => (n === 1 ? "Cancellare la risposta del link per tutti?" : `Cancellare le ${n} risposte del link per tutti?`), clearStay: "Quelle del link personale di ogni ospite restano.", clearYes: "Cancella",
   wa: "Invia su WhatsApp",
   phone: "Dal telefono",
@@ -213,7 +213,7 @@ const it: InviteText = {
 };
 
 const de: InviteText = {
-  newLink: "Neuen Bearbeitungslink erstellen", newLinkSure: "Er funktioniert dann bei niemandem mehr, auch nicht auf deinen anderen Geräten. Bewahre den neuen auf: Er öffnet diese Einladung überall.", newLinkYes: "Erstellen", newLinkReady: "Dein neuer Bearbeitungslink ist fertig. Kopiere ihn oben.",
+  newLink: "Neuen Bearbeitungslink erstellen", newLinkSure: "Der jetzige funktioniert dann bei niemandem mehr, auch nicht auf deinen anderen Geräten. Bewahre den neuen auf: Er öffnet diese Einladung überall.", newLinkYes: "Erstellen", newLinkReady: "Dein neuer Bearbeitungslink ist fertig. Kopiere ihn oben.",
   clear: "Antworten über den Link für alle löschen", clearSure: (n) => (n === 1 ? "Die Antwort über den Link für alle löschen?" : `Die ${n} Antworten über den Link für alle löschen?`), clearStay: "Die Antworten über die eigenen Links der Gäste bleiben.", clearYes: "Löschen",
   wa: "Per WhatsApp senden",
   phone: "Mit dem Handy",

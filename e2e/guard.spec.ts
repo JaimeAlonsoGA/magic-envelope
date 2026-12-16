@@ -33,7 +33,7 @@ test("a new edit link: asked for twice, the old one stops working, and the devic
   const before = (await drafts(page))[0];
   await more(page);
   await panel(page).getByRole("button", { name: "Hacer un enlace de edición nuevo" }).click();
-  await expect(panel(page).getByText(/Dejará de funcionar para quien lo tenga/)).toBeVisible();
+  await expect(panel(page).getByText(/dejará de funcionar para quien lo tenga/)).toBeVisible();
   expect((await drafts(page))[0].editKey, "nothing yet").toBe(before.editKey);
   await axe(page);
   await noSideScroll(page);
