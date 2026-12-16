@@ -45,7 +45,9 @@ export async function copy(text: string) {
 export async function copyLater(text: Promise<string>) {
   if (!isNative() && typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
     try {
-      await navigator.clipboard.write([new ClipboardItem({ "text/plain": text.then((t) => new Blob([t], { type: "text/plain" })) })]);
+      const blob = text.then((t) => new Blob([t], { type: "text/plain" }));
+      blob.catch(() => {}); // if there is no link to copy, the browser may have stopped listening; the caller says so
+      await navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]);
       haptic("success");
       return true;
     } catch { /* not supported here: try the plain way */ }

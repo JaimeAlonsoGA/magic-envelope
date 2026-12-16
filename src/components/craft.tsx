@@ -200,11 +200,18 @@ function TrimLayer({ trim, paper, ink }: { trim: Trim; paper: string; ink: strin
   }
 }
 
+/**
+ * Round each face: a hairline of light if the envelope is too dark for what is behind it (backdrop.ts), and its
+ * shadow. Nothing, unless the page sets them. On the faces and not as a filter around them: they turn with the
+ * envelope, look the same on the layered back, and Safari's engine loses a hairline inside a filter.
+ */
+const AROUND = "0 0 0 1px var(--rim-envelope, transparent), var(--env-shadow, 0 0 transparent)";
+
 export function EnvelopeFront({ env, className = "" }: { env: EnvModel; className?: string }) {
   const c = envelopePalette(env.paper);
   const stamp = env.slots["front-tr"]?.kind === "stamp";
   return (
-    <div className={`relative aspect-[3/2] w-full overflow-hidden rounded-[6px] ${className}`} style={{ background: env.paper, boxShadow: `inset 0 0 0 .8px ${c.edge}` }}>
+    <div data-face className={`relative aspect-[3/2] w-full overflow-hidden rounded-[6px] ${className}`} style={{ background: env.paper, boxShadow: `inset 0 0 0 .8px ${c.edge}, ${AROUND}` }}>
       <TrimLayer trim={env.trim} paper={env.paper} ink={env.ink} />
       {(Object.keys(env.slots) as EnvSlot[]).filter((s) => s.startsWith("front")).map((s) => (
         <SlotItem key={s} slot={s} item={env.slots[s]!} env={env} />
@@ -249,7 +256,8 @@ export function EnvelopeBack({ env, opener = false, ref, className = "" }: {
 
   return (
     <div ref={ref} className={`relative aspect-[3/2] w-full ${opener ? "" : "isolate"} ${className}`}>
-      {opener && <div data-env-piece className={piece} style={{ zIndex: LAYER.shadow, borderRadius: ENV_RADIUS, boxShadow: "0 6px 10px rgb(0 0 0 / .14)" }} aria-hidden />}
+      {opener && <div data-env-piece className={piece} style={{ zIndex: LAYER.shadow, borderRadius: ENV_RADIUS, boxShadow: AROUND }} aria-hidden />}
+      {!opener && <div className={piece} style={{ borderRadius: ENV_RADIUS, boxShadow: AROUND }} aria-hidden />}
 
       {/* inside of the envelope: light falls in from the opening, the bottom of the pocket is in shade */}
       <svg data-env-piece viewBox="0 0 300 200" className={`${piece} h-full w-full`} style={{ zIndex: LAYER.inside }} aria-hidden>
@@ -330,8 +338,8 @@ export function EnvelopeFlip({ env, side, className = "", overlay }: { env: EnvM
 }
 
 const FLIP_MS = 700;
-/** The envelope's resting shadow (same as the CTA's, without the hover). */
-const ENV_SHADOW = "[filter:drop-shadow(0_6px_10px_rgb(0_0_0/.14))]";
+/** The shadow it casts on what is behind. */
+const ENV_SHADOW = "0 14px 32px rgb(0 0 0 / .42)";
 
 /**
  * Guest-facing envelope, centred in its box. Like real mail, in two gestures: the first tap turns the
@@ -398,7 +406,7 @@ export function EnvelopeOpener({ env, startFront, words, onReady, onOpen, onHint
   return (
     // no transform / opacity / filter around this box: any of those would trap the flap's layers,
     // and the letter (a higher layer on the page) would paint on top of the sealed envelope.
-    <div className="flex h-full flex-col items-center justify-center px-6">
+    <div className="flex h-full flex-col items-center justify-center px-6" style={{ "--env-shadow": ENV_SHADOW } as React.CSSProperties}>
       <div role="button" tabIndex={0} onClick={go} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), go())}
         onPointerEnter={lift} onFocus={lift}
         // named by what to do, then what it says (the guest's name on it), so the name matches what's seen
@@ -409,7 +417,7 @@ export function EnvelopeOpener({ env, startFront, words, onReady, onOpen, onHint
         <div id={`${uid}-env`}>
           {back
             ? <EnvelopeBack ref={backRef} env={env} opener />
-            : <div ref={frontRef} data-tilt className={ENV_SHADOW}>
+            : <div ref={frontRef} data-tilt>
                 <div className="transition-transform duration-200 ease-out group-hover/env:-translate-y-1 group-active/env:scale-[.985]">
                   <EnvelopeFlip env={env} side={phase === "flipping" ? "back" : "front"} />
                 </div>

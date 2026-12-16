@@ -102,7 +102,7 @@ function playOpening(envelope: HTMLElement, sheet: HTMLElement): Animation[] {
 
   // the shadow: the paper's in the envelope, the letter's own once it's out
   const own = getComputedStyle(sheet).boxShadow;
-  const small = "0 1px 2px 0 rgb(0 0 0 / .14), 0 1px 2px -2px rgb(0 0 0 / 0), 0 2px 4px -4px rgb(0 0 0 / 0)";
+  const small = "0 0 0 1px var(--rim-letter, transparent), 0 1px 2px 0 rgb(0 0 0 / .14), 0 1px 2px -2px rgb(0 0 0 / 0), 0 2px 4px -4px rgb(0 0 0 / 0)";
 
   sheet.style.transformOrigin = "0 0";
   return [
@@ -255,7 +255,7 @@ export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, ba
   };
 
   return (
-    <main className="reveal relative isolate min-h-dvh" style={{ "--over": behind.ink } as React.CSSProperties}>
+    <main className="reveal relative isolate min-h-dvh" style={{ "--over": behind.ink, "--rim-envelope": behind.rim.envelope, "--rim-letter": behind.rim.letter } as React.CSSProperties}>
       {/* One picture from the sealed envelope to the open letter: it stays with the screen, so a long letter
           scrolls over it. The page itself takes the same colour, for where a phone bounces past the edges. */}
       <div aria-hidden data-backdrop className="no-print pointer-events-none fixed inset-x-0 top-0 -z-10 h-[100lvh]" style={{ background: behind.background }} />
