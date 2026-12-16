@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
-import { KINDS, LANGS, type Lang } from "@/lib/model";
-import { faqPath, homePath, occasionPath } from "@/lib/seo";
+import { LANGS, type Lang } from "@/lib/model";
+import { PAGED, faqPath, homePath, occasionPath } from "@/lib/paths";
 import { SITE_URL } from "@/lib/site";
 
 /**
@@ -19,7 +19,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     ...everyLang(homePath, 1),
     ...everyLang(faqPath, 0.8),
-    ...KINDS.flatMap((k) => everyLang((l) => occasionPath(l, k), 0.9)),
+    ...PAGED.flatMap((k) => everyLang((l) => occasionPath(l, k), 0.9)),
     { url: `${SITE_URL}/developers`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${SITE_URL}/llms.txt`, changeFrequency: "weekly", priority: 0.5 },
     { url: `${SITE_URL}/api/v1/openapi.json`, changeFrequency: "weekly", priority: 0.5 },

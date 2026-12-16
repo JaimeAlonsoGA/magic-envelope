@@ -1,16 +1,17 @@
 "use client";
 
-import { Check, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
+import { useId, useState } from "react";
 import { cardStyle } from "@/lib/envelope";
 import { FLAGS, t } from "@/lib/i18n";
-import { useLang, useUI } from "@/lib/locale";
+import { useUI } from "@/lib/locale";
 import { ENVELOPE_PAPERS } from "@/lib/mail";
 import { LANGS, type Card } from "@/lib/model";
-import { FONTS, FONT_IDS, STYLES, STYLE_IDS, resolveStyle, styleName, type Custom, type FontId } from "@/lib/styles";
-import { Expand } from "../expand";
-import { StyleSwatch } from "../style-swatch";
+import { OCCASION } from "@/lib/occasions";
+import { FONTS, FONT_IDS, STYLES, type Custom, type FontId } from "@/lib/styles";
+import { Expand, MoreButton } from "../expand";
+import { StylePicker } from "../style-picker";
 import { Choice } from "./field";
-
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <section className="space-y-2.5">
@@ -29,18 +30,26 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
   );
 }
 
+/** A few faces that differ most, the one in use, and the rest behind More. */
+const FONTS_FIRST: FontId[] = ["playfair", "inter", "kalam", "courier", "cinzel", "fredoka", "jost", "caveat"];
 function FontPicker({ label, value, onChange }: { label: string; value: FontId; onChange: (f: FontId) => void }) {
+  const [open, setOpen] = useState(false);
+  const [first] = useState(() => (FONTS_FIRST.includes(value) ? FONTS_FIRST : [value, ...FONTS_FIRST]));
+  const id = useId();
+  const face = (f: FontId) => (
+    <button key={f} type="button" role="radio" aria-checked={value === f} aria-label={FONTS[f].label} title={FONTS[f].label} onClick={() => onChange(f)}
+      className={`rounded-md border min-h-10 min-w-11 px-2 text-lg leading-none transition-colors ${value === f ? "border-violet bg-violet-soft/40" : "border-ink/15 hover:bg-ink/5"}`}
+      style={{ fontFamily: FONTS[f].css, fontSize: `calc(1.1rem * ${FONTS[f].body})` }}>
+      Aa
+    </button>
+  );
   return (
     <div className="space-y-1.5">
       <span className="text-sm text-muted">{label}</span>
-      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={label}>
-        {FONT_IDS.map((f) => (
-          <button key={f} type="button" role="radio" aria-checked={value === f} aria-label={FONTS[f].label} title={FONTS[f].label} onClick={() => onChange(f)}
-            className={`rounded-md border min-h-10 min-w-11 px-2 text-lg leading-none transition-colors ${value === f ? "border-violet bg-violet-soft/40" : "border-ink/15 hover:bg-ink/5"}`}
-            style={{ fontFamily: FONTS[f].css, fontSize: `calc(1.1rem * ${FONTS[f].body})` }}>
-            Aa
-          </button>
-        ))}
+      <div role="radiogroup" aria-label={label}>
+        <div className="flex flex-wrap gap-1.5">{first.map(face)}</div>
+        <MoreButton open={open} onClick={() => setOpen(!open)} controls={id} className="text-base text-muted" />
+        <div id={id} className={open ? "flex flex-wrap gap-1.5" : "hidden"}>{FONT_IDS.filter((f) => !first.includes(f)).map(face)}</div>
       </div>
     </div>
   );
@@ -49,7 +58,6 @@ function FontPicker({ label, value, onChange }: { label: string; value: FontId; 
 /** How it looks. Choosing a style comes first and is usually all; border, colours and fonts wait under "More". */
 export function StylePanel({ card, setCard, envelope }: { card: Card; setCard: (p: Partial<Card>) => void; envelope: boolean }) {
   const ui = useUI();
-  const appLang = useLang();
   const s = cardStyle(card);
   const custom = card.custom ?? {};
   const setCustom = (patch: Custom) => {
@@ -60,21 +68,8 @@ export function StylePanel({ card, setCard, envelope }: { card: Card; setCard: (
 
   return (
     <div className="space-y-6">
-        {/* each one is drawn as it looks, so its name waits in the tooltip */}
-        <div role="group" aria-label={ui.theme} className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,4.25rem),1fr))] gap-2.5">
-          {STYLE_IDS.map((id) => {
-            const on = card.style === id;
-            return (
-              <button key={id} type="button" aria-pressed={on} aria-label={styleName(id, appLang)} title={styleName(id, appLang)} onClick={() => setCard({ style: id, custom: undefined })}
-                className="group relative rounded-[6px] focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-4 focus-visible:outline-violet">
-                <span className={`block rounded-[6px] outline-2 outline-offset-2 transition ${on ? "outline outline-violet" : "outline-transparent group-hover:outline-ink/20 group-hover:outline"}`}>
-                  <StyleSwatch s={resolveStyle(id)} className="aspect-[4/3] text-base" />
-                </span>
-                {on && <span className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-violet text-on-violet"><Check size={13} aria-hidden /></span>}
-              </button>
-            );
-          })}
-        </div>
+      <StylePicker suggested={OCCASION[card.kind].styles} value={card.style} onPick={(id) => setCard({ style: id, custom: undefined })}
+        grid="grid grid-cols-[repeat(auto-fill,minmax(min(100%,4.25rem),1fr))] gap-2.5" />
 
       {/* on the envelope, its paper: from a curated set, so it always looks right */}
       {envelope && (

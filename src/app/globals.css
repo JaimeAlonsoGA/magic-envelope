@@ -104,6 +104,8 @@ html:has(.reveal) { scrollbar-gutter: stable; }
 @media print {
   body { background: none !important; }
   .no-print { display: none !important; }
+  /* the paper, its frame and its pattern are the invitation: browsers leave backgrounds out unless told */
+  .print-card, .print-card * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .print-card { box-shadow: none !important; margin: 0 auto !important; }
 }
 

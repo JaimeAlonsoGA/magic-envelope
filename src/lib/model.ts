@@ -12,9 +12,16 @@ export type Lang = (typeof LANGS)[number];
 
 /* ───────────── Kinds of letter ───────────── */
 
-// Order is the order people see (home, wizard, footer): what people here actually send first (letters,
-// birthdays, parties, launches), the formal occasions last.
-export const KINDS = ["letter", "birthday", "party", "launch", "dinner", "event", "wedding", "graduation", "baby"] as const;
+// Order is the order people see everywhere: the four leads, then the rest by group (lib/occasions.ts).
+// Ids are stored in published letters: add, never rename.
+export const KINDS = [
+  "event", "launch", "letter", "party",
+  "meetup", "hackathon", "demoday", "workshop", "webinar", "conference", "offsite", "farewell", "retirement",
+  "opening", "exhibition", "concert", "booklaunch", "movienight",
+  "loveletter", "thanks", "apology", "futureself", "santa", "ask",
+  "housewarming", "dinner", "gamenight", "barbecue", "christmas", "halloween", "tournament",
+  "birthday", "wedding", "savethedate", "bachelor", "anniversary", "baby", "genderreveal", "baptism", "communion", "quinceanera", "graduation", "reunion", "petbirthday",
+] as const;
 export type Kind = (typeof KINDS)[number];
 
 /* ───────────── Styles (design systems live in lib/styles.ts) ───────────── */

@@ -111,7 +111,7 @@ test("downloading gives a picture and publishes nothing", async ({ page }) => {
   const png = readFileSync(await (await file).path());
   expect(png.subarray(1, 4).toString()).toBe("PNG");
   expect(png.length).toBeGreaterThan(20_000);
-  await page.getByText("Más", { exact: true }).click();
+  await page.getByRole("button", { name: "Más", exact: true }).click();
   file = page.waitForEvent("download");
   await page.getByRole("button", { name: "Una por invitado" }).click();
   expect((await file).suggestedFilename()).toMatch(/\.zip$/);

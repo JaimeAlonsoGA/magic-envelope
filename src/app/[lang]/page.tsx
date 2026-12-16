@@ -4,7 +4,8 @@ import { Home } from "@/components/home";
 import { HomeExamples } from "@/components/home-examples";
 import { LangProvider } from "@/lib/locale";
 import { LANGS, type Lang } from "@/lib/model";
-import { homePath, languageAlternates, ogImage, siteCopy, siteJsonLd } from "@/lib/seo";
+import { homePath } from "@/lib/paths";
+import { languageAlternates, ogImage, siteCopy, siteJsonLd } from "@/lib/seo";
 import { ratingSummary } from "@/lib/store.server";
 
 type Local = Exclude<Lang, "en">;

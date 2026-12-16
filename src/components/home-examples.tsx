@@ -1,12 +1,12 @@
 import { Examples } from "@/components/examples";
 import { Questions } from "@/components/questions";
 import { brief } from "@/lib/faq";
-import type { Kind, Lang } from "@/lib/model";
+import type { Lang } from "@/lib/model";
+import { occasionPath, type PagedKind } from "@/lib/paths";
 import { sampleCard } from "@/lib/samples";
-import { occasionPath } from "@/lib/seo";
 import { UI_TEXT } from "@/lib/ui";
 
-const SHOWN: [Kind, 0 | 1 | 2][] = [["birthday", 2], ["wedding", 0], ["party", 0]];
+const SHOWN: [PagedKind, 0 | 1 | 2][] = [["birthday", 2], ["wedding", 0], ["party", 0]];
 
 /** Below the one thing to do on the home page: what people make here, and what they ask. */
 export function HomeExamples({ lang }: { lang: Lang }) {

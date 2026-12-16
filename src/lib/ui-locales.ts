@@ -9,6 +9,7 @@ export const es: BaseText = {
   kinds: t("es").kinds,
   more: "Más",
   less: "Menos",
+  moreStyles: "Más estilos",
   blocks: {
     heading: "Título", text: "Texto", image: "Imagen", date: "Fecha", place: "Lugar",
     countdown: "Cuenta atrás", link: "Enlace", qr: "QR", rsvp: "Confirmación", agenda: "Programa",
@@ -129,6 +130,7 @@ export const fr: BaseText = {
   kinds: t("fr").kinds,
   more: "Plus",
   less: "Moins",
+  moreStyles: "Plus de styles",
   blocks: {
     heading: "Titre", text: "Texte", image: "Image", date: "Date", place: "Lieu",
     countdown: "Compte à rebours", link: "Lien", qr: "QR", rsvp: "Réponse", agenda: "Programme",
@@ -249,6 +251,7 @@ export const pt: BaseText = {
   kinds: t("pt").kinds,
   more: "Mais",
   less: "Menos",
+  moreStyles: "Mais estilos",
   blocks: {
     heading: "Título", text: "Texto", image: "Imagem", date: "Data", place: "Local",
     countdown: "Contagem regressiva", link: "Link", qr: "QR", rsvp: "Confirmação", agenda: "Programa",
@@ -369,6 +372,7 @@ export const it: BaseText = {
   kinds: t("it").kinds,
   more: "Altro",
   less: "Meno",
+  moreStyles: "Altri stili",
   blocks: {
     heading: "Titolo", text: "Testo", image: "Immagine", date: "Data", place: "Luogo",
     countdown: "Conto alla rovescia", link: "Link", qr: "QR", rsvp: "Conferma", agenda: "Programma",
@@ -489,6 +493,7 @@ export const de: BaseText = {
   kinds: t("de").kinds,
   more: "Mehr",
   less: "Weniger",
+  moreStyles: "Weitere Stile",
   blocks: {
     heading: "Titel", text: "Text", image: "Bild", date: "Datum", place: "Ort",
     countdown: "Countdown", link: "Link", qr: "QR", rsvp: "Zusage", agenda: "Ablauf",

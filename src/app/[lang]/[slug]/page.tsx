@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { OccasionLanding } from "@/components/occasion-landing";
-import { KINDS, LANGS, type Lang } from "@/lib/model";
-import { SITE_NAME, kindFromSlug, languageAlternates, occasionCopy, occasionPath, ogImage } from "@/lib/seo";
-import { LOCALIZED } from "@/lib/seo-locales";
+import { LANGS, type Lang } from "@/lib/model";
+import { PAGED, kindFromSlug, occasionPath } from "@/lib/paths";
+import { SITE_NAME, languageAlternates, occasionCopy, ogImage } from "@/lib/seo";
 
 type Local = Exclude<Lang, "en">;
 const LOCAL = LANGS.filter((l): l is Local => l !== "en");
 
 export const dynamicParams = false;
 export const revalidate = 86400; // the examples' dates stay in the future
-export const generateStaticParams = () => LOCAL.flatMap((lang) => KINDS.map((k) => ({ lang, slug: LOCALIZED[lang].slugs[k] })));
+export const generateStaticParams = () => LOCAL.flatMap((lang) => PAGED.map((k) => ({ lang, slug: occasionPath(lang, k).split("/")[2] })));
 
 async function resolve(params: Promise<{ lang: string; slug: string }>) {
   const { lang, slug } = await params;

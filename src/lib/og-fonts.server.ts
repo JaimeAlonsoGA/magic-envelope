@@ -6,6 +6,7 @@ const FAMILY: Record<FontId, string> = {
   medieval: "MedievalSharp", fell: "IM Fell English", playfair: "Playfair Display", kalam: "Kalam", inter: "Inter",
   grotesk: "Space Grotesk", monoton: "Monoton", righteous: "Righteous", pixel: "Press Start 2P", vt323: "VT323",
   cinzel: "Cinzel", fredoka: "Fredoka", courier: "Courier Prime", bebas: "Bebas Neue",
+  mono: "JetBrains Mono", unbounded: "Unbounded", syne: "Syne", orbitron: "Orbitron", bungee: "Bungee", jost: "Jost", caveat: "Caveat", aurore: "La Belle Aurore", patrick: "Patrick Hand", pinyon: "Pinyon Script", cormorant: "Cormorant Garamond", fraktur: "UnifrakturCook", pacifico: "Pacifico", lobster: "Lobster", rye: "Rye", limelight: "Limelight", creepster: "Creepster", xmas: "Mountains of Christmas", bangers: "Bangers", shrikhand: "Shrikhand", bodoni: "Bodoni Moda", dmserif: "DM Serif Display",
 };
 
 /**

@@ -95,7 +95,7 @@ test("side by side: nothing covers the invitation, and switching keeps the place
   await expect(page.locator("main").getByText("Martina")).toBeVisible();
 
   // Tab walks out of the panel: nothing holds it
-  await panel(page).locator("summary").focus();
+  await panel(page).getByRole("button", { name: "Más", exact: true }).focus();
   await page.keyboard.press("Tab");
   expect(await page.evaluate(() => !!document.activeElement?.closest("[data-panel]"))).toBe(false);
 
@@ -153,8 +153,9 @@ test("style first; colours, fonts and borders under More", async ({ page }) => {
   await page.getByRole("button", { name: "Estilo", exact: true }).click();
   const sheet = page.locator("[data-panel][aria-label=Estilo]");
   await expect(sheet.getByText("Acento")).toBeHidden();
+  await sheet.getByRole("button", { name: "Más estilos" }).click();
   await sheet.getByRole("button", { name: "Pergamino" }).click();
-  await sheet.getByText("Más").click();
+  await sheet.getByRole("button", { name: "Más", exact: true }).click();
   await expect(sheet.getByText("Acento")).toBeVisible();
   expect((await drafts(page))[0].card).toMatchObject({ style: "parchment" });
 });

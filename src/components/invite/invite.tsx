@@ -10,6 +10,7 @@ import { contactOf } from "@/lib/guests";
 import { useUI } from "@/lib/locale";
 import { envelopeBlocks } from "@/lib/mail";
 import type { Draft, Guest, RsvpAnswer } from "@/lib/model";
+import { gathers } from "@/lib/occasions";
 import { hasShareSheet, saveFile, shareFile } from "@/lib/native";
 import { fallbackName, hasName, usesName } from "@/lib/personalize";
 import type { usePublish } from "@/lib/publish";
@@ -51,7 +52,7 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
   const can = hasContent(card);
   const replies = useReplies(draft);
   const asks = asksRsvp(card);
-  const event = card.kind !== "letter" && card.kind !== "launch";
+  const event = gathers(card.kind);
 
   const setGuests = (next: Guest[]) => save({ guests: next });
   const patch = (g: Guest) => setGuests((getDraft(id)?.guests ?? []).map((x) => (x.id === g.id ? g : x)));

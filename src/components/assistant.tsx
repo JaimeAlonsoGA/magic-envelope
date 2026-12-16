@@ -4,11 +4,11 @@ import { Loader2, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { KIND_EMOJI } from "@/lib/blocks";
 import { createDraft, setLastLang } from "@/lib/drafts";
 import { useLang, useUI } from "@/lib/locale";
-import type { Card, Kind } from "@/lib/model";
-import { OCCASIONS_FIRST } from "./occasion-tiles";
+import { KINDS, type Card, type Kind } from "@/lib/model";
+import { OCCASION, isLetterKind } from "@/lib/occasions";
+import { OccasionPicker } from "./occasion-picker";
 import { SketchButton } from "./sketch";
 
 /** The assistant's note travels with the new draft to the editor (this tab only). */
@@ -17,6 +17,9 @@ export const noteKey = (draftId: string) => `me:note:${draftId}`;
 export const imagePromptKey = (blockId: string) => `me:imgprompt:${blockId}`;
 /** What was being written survives a reload or a detour (this tab only). */
 const TEXT_KEY = "me:describe";
+
+/** Ideas in sight before More: the four leads and the two people write most. */
+const FIRST: Kind[] = ["event", "launch", "letter", "party", "birthday", "wedding"];
 
 const GAP = /\[[^\][\n]{1,40}\]/g;
 type State = "idle" | "busy" | "failed" | "limited" | "offline" | "short" | "gaps";
@@ -46,7 +49,8 @@ export function Assistant() {
   }, []);
 
   /** An idea nobody has filled in yet: nothing to keep, and nothing to send. */
-  const isIdea = (s: string) => Object.values(t.idea).includes(s.trim());
+  const ideaOf = (k: Kind) => t.idea[k] ?? t.ideaFor[isLetterKind(k) ? "letter" : k === "webinar" ? "online" : "gather"].replace("{k}", ui.kinds[k]);
+  const isIdea = (s: string) => KINDS.some((k) => ideaOf(k) === s.trim());
   const write = (next: string) => {
     setText(next);
     setState((s) => (s === "busy" ? s : "idle"));
@@ -62,8 +66,8 @@ export function Assistant() {
   const pickIdea = (k: Kind) => {
     setBefore(text.trim() && !isIdea(text) ? text : "");
     setIdea(k);
-    write(t.idea[k]);
-    selectGap(t.idea[k]);
+    write(ideaOf(k));
+    selectGap(ideaOf(k));
   };
   /** Tapping inside "[day]" takes all of it, so typing replaces it. */
   const onTap = () => {
@@ -130,16 +134,15 @@ export function Assistant() {
       </form>
 
       <section aria-label={t.ideas} className="mt-5">
-        <ul className="flex flex-wrap justify-center gap-2 lg:relative lg:left-1/2 lg:w-[46rem] lg:max-w-[calc(100vw-2.5rem)] lg:-translate-x-1/2">
-          {OCCASIONS_FIRST.slice(0, 6).map((k) => (
-            <li key={k}>
+        <div className="lg:relative lg:left-1/2 lg:w-[46rem] lg:max-w-[calc(100vw-2.5rem)] lg:-translate-x-1/2">
+          <OccasionPicker center first={FIRST} list="flex flex-wrap justify-center gap-2"
+            item={(k) => (
               <button type="button" disabled={busy} aria-pressed={idea === k && isIdea(text)} onClick={() => pickIdea(k)}
                 className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-dashed border-ink/30 px-3.5 text-base transition-colors hover:border-solid hover:border-ink/60 hover:bg-ink/[.03] disabled:opacity-40 aria-pressed:border-solid aria-pressed:border-violet aria-pressed:bg-violet-soft/40 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-2 focus-visible:outline-violet">
-                <span aria-hidden>{KIND_EMOJI[k]}</span> {ui.kinds[k]}
+                <span aria-hidden>{OCCASION[k].emoji}</span> {ui.kinds[k]}
               </button>
-            </li>
-          ))}
-        </ul>
+            )} />
+        </div>
       </section>
       <p className="mt-4 text-center">
         <Link href={manual} className={`inline-flex min-h-11 items-center rounded-md px-3 text-lg underline decoration-dotted underline-offset-4 hover:decoration-solid focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-violet ${state === "failed" || state === "limited" ? "font-bold text-violet" : "text-muted hover:text-ink"}`}>{t.noAI}</Link>

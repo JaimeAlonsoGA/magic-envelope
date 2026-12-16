@@ -11,6 +11,7 @@ import { de, es, fr, it, pt } from "./ui-locales";
 export const KIND_LABEL: Record<Kind, string> = {
   birthday: "Birthday", wedding: "Wedding", party: "Party", baby: "Baby shower",
   dinner: "Dinner", graduation: "Graduation", event: "Event", letter: "Letter", launch: "Launch",
+  meetup: "Meetup", hackathon: "Hackathon", demoday: "Demo day", workshop: "Workshop", webinar: "Webinar", conference: "Conference", offsite: "Company offsite", farewell: "Farewell", retirement: "Retirement", opening: "Grand opening", exhibition: "Exhibition", concert: "Concert", booklaunch: "Book launch", movienight: "Movie night", loveletter: "Love letter", thanks: "Thank-you letter", apology: "Apology", futureself: "Letter to your future self", santa: "Letter to Santa", ask: "Will you be…?", housewarming: "Housewarming", gamenight: "Game night", barbecue: "Barbecue", christmas: "Christmas dinner", halloween: "Halloween", tournament: "Tournament", savethedate: "Save the date", bachelor: "Bachelor(ette) party", anniversary: "Anniversary", genderreveal: "Gender reveal", baptism: "Baptism", communion: "First Communion", quinceanera: "Quinceañera", reunion: "Reunion", petbirthday: "Pet birthday",
 };
 
 export const BLOCK_LABEL: Record<BlockType, string> = {
@@ -23,6 +24,7 @@ const en = {
   kinds: KIND_LABEL,
   more: "More",
   less: "Less",
+  moreStyles: "More styles",
   blocks: BLOCK_LABEL,
   blank: "Blank",
   send: "Send",

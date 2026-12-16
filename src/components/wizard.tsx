@@ -1,24 +1,27 @@
 "use client";
 
-import { ArrowLeft, Check, Languages } from "lucide-react";
+import { ArrowLeft, Languages } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { blankCard, fromPreset, toFill } from "@/lib/blocks";
+import { blankCard, toFill } from "@/lib/blocks";
 import { createDraft, getLastLang, setLastLang } from "@/lib/drafts";
 import { useHydrated, usePageMeta } from "@/lib/hooks";
 import { t as letterText } from "@/lib/i18n";
 import { useLang, useUI } from "@/lib/locale";
 import { LANGS, type Card, type Kind, type Lang } from "@/lib/model";
-import { homePath, occasionCopy } from "@/lib/seo";
-import { STYLES, STYLE_GROUPS, STYLE_IDS, resolveStyle, styleName, type StyleId } from "@/lib/styles";
+import { OCCASION } from "@/lib/occasions";
+import { homePath } from "@/lib/paths";
+import { fromPreset } from "@/lib/presets";
+import { styleName, type StyleId } from "@/lib/styles";
 import { CardView } from "./card/card-view";
 import { OccasionTiles } from "./occasion-tiles";
 import { SketchButton, SketchLink } from "./sketch";
-import { StyleSwatch } from "./style-swatch";
+import { StylePicker } from "./style-picker";
 
 export type Start = Kind | "blank";
 type Props = { initialStyle?: StyleId; initialKind?: Start; initialLang?: Lang };
 
+const BLANK: StyleId[] = ["parchment", "minimal", "notebook", "airmail", "swiss", "watercolor"];
 const cardFor = (kind: Start, style: StyleId, lang: Lang): Card => (kind === "blank" ? blankCard(style, lang) : fromPreset(kind, style, lang));
 
 /**
@@ -91,21 +94,13 @@ function PickStyle({ kind, lang }: { kind: Start; lang: Lang }) {
   const ui = useUI();
   const appLang = useLang();
   const router = useRouter();
-  const suggested = kind === "blank" ? (["parchment", "minimal", "notebook"] as StyleId[]) : occasionCopy(lang, kind).styles;
+  const suggested = kind === "blank" ? BLANK : OCCASION[kind].styles;
   const [style, setStyle] = useState<StyleId>(suggested[0]);
   const card = useMemo(() => cardFor(kind, style, lang), [kind, style, lang]);
   const start = () => {
     setLastLang(lang);
     router.push(`/edit/${createDraft(toFill(card))}`);
   };
-  const option = (id: StyleId) => (
-    <button key={id} type="button" aria-pressed={style === id} aria-label={styleName(id, appLang)} title={styleName(id, appLang)} onClick={() => setStyle(id)} className="group relative min-w-0 rounded-md focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-4 focus-visible:outline-violet">
-      <span className={`block rounded-[6px] outline-2 outline-offset-2 ${style === id ? "outline outline-violet" : "outline-transparent group-hover:outline group-hover:outline-ink/25"}`}>
-        <StyleSwatch s={resolveStyle(id)} className="aspect-[4/3] text-base" />
-      </span>
-      {style === id && <span className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-violet text-on-violet"><Check size={15} aria-hidden /></span>}
-    </button>
-  );
   return (
     <div className="grid grid-cols-1 gap-8 pb-24 sm:grid-cols-[minmax(0,1fr)_18rem] sm:items-start">
       <div className="sm:order-last sm:sticky sm:top-4">
@@ -115,15 +110,8 @@ function PickStyle({ kind, lang }: { kind: Start; lang: Lang }) {
           <div inert className="pointer-events-none w-[35rem] p-3 [zoom:0.5]"><CardView card={card} shareUrl="https://magic-envelope.com" ghosts /></div>
         </div>
       </div>
-      <div className="space-y-7">
-        <section aria-label={ui.theme}>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,5.25rem),1fr))] gap-3 sm:grid-cols-3 sm:gap-4">{suggested.map(option)}</div>
-        </section>
-        {/* the ones that suit the occasion first, then the rest, kept together by mood */}
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,5.25rem),1fr))] gap-3 sm:grid-cols-4 sm:gap-4">
-          {STYLE_GROUPS.flatMap((g) => STYLE_IDS.filter((id) => STYLES[id].group === g && !suggested.includes(id))).map(option)}
-        </div>
-      </div>
+      {/* the ones that suit the occasion; the rest wait behind More */}
+      <StylePicker suggested={suggested} value={style} onPick={setStyle} grid="grid grid-cols-[repeat(auto-fill,minmax(min(100%,5.25rem),1fr))] gap-3 sm:grid-cols-3 sm:gap-4" />
       <div className="fixed inset-x-0 bottom-0 z-20 flex justify-center bg-gradient-to-t from-bg from-60% to-transparent px-4 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-8">
         <SketchButton tone="wax" size="lg" seed="create" className="w-full max-w-md !bg-bg" onClick={start}>{ui.landing.go}</SketchButton>
       </div>

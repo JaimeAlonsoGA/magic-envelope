@@ -7,50 +7,10 @@ import { cardStyle } from "@/lib/envelope";
 import { useUI } from "@/lib/locale";
 import type { Card } from "@/lib/model";
 import type { Focus, Suggestion } from "@/lib/suggest";
-import { RADIUS, styleVars, type Frame, type Resolved, type Texture } from "@/lib/styles";
+import { RADIUS, styleVars, type Resolved } from "@/lib/styles";
 import { selectableClass, selectableStyle } from "../selectable";
 import { RenderBlock, type Ctx } from "./blocks";
-
-/** Paper texture overlays. Static, subtle, and never interactive. */
-function TextureLayer({ texture }: { texture: Texture }) {
-  if (texture === "none") return null;
-  const cls = { parchment: "tex-parchment", dots: "tex-dots opacity-[.06]", grain: "tex-grain opacity-[.08]", scanlines: "tex-scanlines opacity-[.18]" }[texture];
-  return <div className={`pointer-events-none absolute inset-0 rounded-[inherit] ${cls}`} aria-hidden />;
-}
-
-/** The letter's frame, drawn from style tokens. Letters never use the app's hand-drawn outline. */
-function FrameLayer({ frame }: { frame: Frame }) {
-  const inset = "pointer-events-none absolute inset-3 sm:inset-4";
-  switch (frame) {
-    case "ornate": {
-      const lozenge = "absolute h-[7px] w-[7px] rotate-45 -translate-x-1/2 -translate-y-1/2 bg-[var(--c-accent)]";
-      return (
-        <div className={inset} aria-hidden>
-          <div className="absolute inset-0 rounded-[2px] border border-[var(--c-accent)] opacity-80" />
-          <div className="absolute inset-[4px] rounded-[1px] border-[0.5px] border-[var(--c-accent)] opacity-50" />
-          <span className={`${lozenge} left-0 top-0`} /><span className={`${lozenge} left-full top-0`} />
-          <span className={`${lozenge} left-0 top-full`} /><span className={`${lozenge} left-full top-full`} />
-        </div>
-      );
-    }
-    case "rule":
-      return <div className={`${inset} rounded-[2px] border border-[var(--c-accent)] opacity-60`} aria-hidden />;
-    case "glow":
-      return <div className="pointer-events-none absolute inset-0 rounded-[inherit] shadow-[inset_0_1px_0_rgb(255_255_255/.08)] ring-1 ring-inset ring-white/10" aria-hidden />;
-    case "pixel":
-      return <div className={`${inset} rounded-[4px] border-4 border-[var(--c-ink)] shadow-[inset_0_0_0_4px_var(--c-paper),inset_0_0_0_6px_var(--c-accent)]`} aria-hidden />;
-    case "groovy":
-      return (
-        <div className={inset} aria-hidden>
-          <div className="absolute inset-0 rounded-[30px] border-4 border-[var(--c-accent)]" />
-          <div className="absolute inset-[9px] rounded-[22px] border-2 border-[var(--c-wax)]" />
-        </div>
-      );
-    case "none":
-    case "soft": // shape only (rounded corners), no lines
-      return null;
-  }
-}
+import { FrameLayer, TextureLayer } from "./frame";
 
 type Props = {
   card: Card;

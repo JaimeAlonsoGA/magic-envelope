@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { FaqPage } from "@/components/faq-page";
 import { FAQ } from "@/lib/faq";
 import { LANGS, type Lang } from "@/lib/model";
-import { faqPath, languageAlternates, ogImage } from "@/lib/seo";
+import { faqPath } from "@/lib/paths";
+import { languageAlternates, ogImage } from "@/lib/seo";
 
 type Local = Exclude<Lang, "en">;
 const LOCAL = LANGS.filter((l): l is Local => l !== "en");

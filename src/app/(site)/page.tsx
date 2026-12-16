@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Home } from "@/components/home";
 import { HomeExamples } from "@/components/home-examples";
 import { LangProvider } from "@/lib/locale";
-import { homePath, languageAlternates, siteJsonLd } from "@/lib/seo";
+import { homePath } from "@/lib/paths";
+import { languageAlternates, siteJsonLd } from "@/lib/seo";
 import { ratingSummary } from "@/lib/store.server";
 
 export const metadata: Metadata = { alternates: languageAlternates(homePath, "en") };

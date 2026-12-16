@@ -1,13 +1,14 @@
 /**
  * Example invitations for the public pages: three per occasion, each a different celebration, written in
  * every language rather than translated. People, places and addresses are made up. The order follows the
- * occasion's `styles` in lib/seo.ts (the first birthday goes on the first birthday style, and so on).
+ * occasion's `styles` in lib/occasions.ts (the first birthday goes on the first birthday style, and so on).
  *
  * Dates are rules ("a Saturday in March at 17:00"), so an example is never in the past.
  */
-import { SEAL, newBlock } from "./blocks";
-import type { Block, Card, Kind, Lang } from "./model";
-import { occasionCopy } from "./seo";
+import { newBlock } from "./blocks";
+import type { Block, Card, Lang } from "./model";
+import { OCCASION } from "./occasions";
+import type { PagedKind } from "./paths";
 
 /** Title, text, signature, and (except on a letter) the place and its address. */
 type Sample = [title: string, text: string, sign: string, place?: string, address?: string];
@@ -15,7 +16,7 @@ type Three = [Sample, Sample, Sample];
 /** The day is a weekday (0–6, in the month's second week) or, above that, a day of the month. */
 type When = [month: number, day: number, time: string];
 
-const WHEN: Record<Exclude<Kind, "letter">, [When, When, When]> = {
+const WHEN: Record<Exclude<PagedKind, "letter">, [When, When, When]> = {
   birthday: [[3, 6, "17:00"], [5, 5, "21:00"], [10, 0, "12:00"]],
   wedding: [[9, 6, "17:30"], [6, 6, "12:30"], [11, 6, "18:00"]],
   party: [[7, 6, "20:00"], [12, 4, "21:30"], [10, 31, "22:00"]],
@@ -26,7 +27,7 @@ const WHEN: Record<Exclude<Kind, "letter">, [When, When, When]> = {
   launch: [[4, 2, "18:00"], [10, 5, "20:00"], [5, 4, "19:30"]],
 };
 
-const en: Record<Kind, Three> = {
+const en: Record<PagedKind, Three> = {
   birthday: [
     ["Vera is turning 6!", "Cake, a bouncy castle and a magician who may need help. Please bring socks.", "Vera, with Mum and Dad", "Jungle Jim's Play Barn", "14 Mill Lane, Bristol"],
     ["Dan's big 4-0", "Dinner first, dancing after. No presents, just bring your best story about Dan.", "Priya", "The Copper Room", "8 Canal Street, Manchester"],
@@ -74,7 +75,7 @@ const en: Record<Kind, Three> = {
   ],
 };
 
-const es: Record<Kind, Three> = {
+const es: Record<PagedKind, Three> = {
   birthday: [
     ["¡Vera cumple 6!", "Habrá tarta, castillo hinchable y un mago que necesita ayudantes. Traed calcetines.", "Vera, con mamá y papá", "Chiquipark", "Calle del Molino 14, Getafe"],
     ["Los 40 de Dani", "Primero cenamos, luego bailamos. Sin regalos: trae tu mejor historia con él.", "Laura", "Sala Cobre", "Calle Canal 8, Valencia"],
@@ -122,7 +123,7 @@ const es: Record<Kind, Three> = {
   ],
 };
 
-const fr: Record<Kind, Three> = {
+const fr: Record<PagedKind, Three> = {
   birthday: [
     ["Véra fête ses 6 ans !", "Gâteau, château gonflable et un magicien qui cherche des assistants. Prévoyez des chaussettes.", "Véra, avec papa et maman", "Chiquipark", "14 rue du Moulin, Nantes"],
     ["Les 40 ans de Damien", "On dîne, puis on danse. Pas de cadeau : apportez votre meilleure anecdote sur lui.", "Pauline", "La Salle Cuivre", "8 quai du Canal, Toulouse"],
@@ -170,7 +171,7 @@ const fr: Record<Kind, Three> = {
   ],
 };
 
-const pt: Record<Kind, Three> = {
+const pt: Record<PagedKind, Three> = {
   birthday: [
     ["A Vera faz 6 anos!", "Vai ter bolo, pula-pula e um mágico que precisa de ajudantes. Tragam meias.", "Vera, com a mamãe e o papai", "Chiquipark", "Rua do Moinho, 14, Campinas"],
     ["Os 40 do Daniel", "Primeiro o jantar, depois a pista. Sem presentes: traga sua melhor história com ele.", "Priscila", "Sala Cobre", "Rua do Canal, 8, Recife"],
@@ -218,7 +219,7 @@ const pt: Record<Kind, Three> = {
   ],
 };
 
-const it: Record<Kind, Three> = {
+const it: Record<PagedKind, Three> = {
   birthday: [
     ["Vera compie 6 anni!", "Torta, gonfiabili e un mago in cerca di aiutanti. Portate i calzini.", "Vera, con mamma e papà", "Chiquipark", "Via del Mulino 14, Modena"],
     ["I 40 di Dario", "Prima si cena, poi si balla. Niente regali: porta la tua storia più bella con lui.", "Paola", "Sala Rame", "Via del Canale 8, Torino"],
@@ -266,7 +267,7 @@ const it: Record<Kind, Three> = {
   ],
 };
 
-const de: Record<Kind, Three> = {
+const de: Record<PagedKind, Three> = {
   birthday: [
     ["Vera wird 6!", "Es gibt Torte, eine Hüpfburg und einen Zauberer, der Hilfe braucht. Bitte Socken mitbringen.", "Vera mit Mama und Papa", "Chiquipark", "Mühlenweg 14, Kassel"],
     ["Daniel wird 40", "Erst essen wir, dann tanzen wir. Keine Geschenke, nur deine beste Geschichte über ihn.", "Petra", "Kupfersaal", "Kanalstraße 8, Leipzig"],
@@ -314,7 +315,7 @@ const de: Record<Kind, Three> = {
   ],
 };
 
-const SAMPLES: Record<Lang, Record<Kind, Three>> = { en, es, fr, pt, it, de };
+const SAMPLES: Record<Lang, Record<PagedKind, Three>> = { en, es, fr, pt, it, de };
 
 /** The next such day, at least two weeks away: a believable date to be invited to. */
 function next([month, day, time]: When, now: Date) {
@@ -326,11 +327,11 @@ function next([month, day, time]: When, now: Date) {
 }
 
 /** One example as a letter. Nothing in it can be tapped: it's there to be read. */
-export function sampleCard(kind: Kind, lang: Lang, i: 0 | 1 | 2, now = new Date()): Card {
+export function sampleCard(kind: PagedKind, lang: Lang, i: 0 | 1 | 2, now = new Date()): Card {
   const [title, text, sign, place, address] = SAMPLES[lang][kind][i];
   const put = (type: Block["type"], patch: object) => ({ ...newBlock(type), id: `${kind}-${i}-${type}`, ...patch }) as Block;
   return {
-    v: 1, lang, kind, style: occasionCopy(lang, kind).styles[i], seal: SEAL[kind], sealShape: "scallop",
+    v: 1, lang, kind, style: OCCASION[kind].styles[i], seal: OCCASION[kind].seal, sealShape: "scallop",
     blocks: [
       put("heading", { text: title, size: kind === "letter" ? "md" : "xl" }),
       put("text", { text, align: kind === "letter" ? "left" : "center" }),
@@ -343,4 +344,4 @@ export function sampleCard(kind: Kind, lang: Lang, i: 0 | 1 | 2, now = new Date(
   };
 }
 
-export const samples = (kind: Kind, lang: Lang) => ([0, 1, 2] as const).map((i) => sampleCard(kind, lang, i));
+export const samples = (kind: PagedKind, lang: Lang) => ([0, 1, 2] as const).map((i) => sampleCard(kind, lang, i));

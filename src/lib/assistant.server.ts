@@ -2,8 +2,10 @@ import "server-only";
 import { Output, generateText } from "ai";
 import { nanoid } from "nanoid";
 import { z } from "zod";
-import { fromPreset, newBlock } from "./blocks";
+import { newBlock } from "./blocks";
 import { Card, KINDS, LANGS, type Block, type Lang } from "./model";
+import { OCCASION, gathers } from "./occasions";
+import { fromPreset } from "./presets";
 import { STYLE_IDS, type StyleId } from "./styles";
 import { UI_TEXT } from "./ui";
 import { parseWhen } from "./when";
@@ -35,6 +37,33 @@ const STYLE_MOOD: Record<StyleId, string> = {
   confetti: "colourful confetti, birthdays, parties",
   typewriter: "typewriter, personal letter, nostalgic",
   pocket: "8-bit pixel game, gamers, geeky",
+  terminal: "code terminal, hackathons, developer meetups",
+  blueprint: "technical drawing, architecture, engineering, maker workshops",
+  aurora: "northern lights, dark teal, tech launches, demo days",
+  badge: "conference badge, talks, company events, networking",
+  ticket: "admission ticket, concerts, shows, raffles",
+  swiss: "red Swiss poster, design talks, exhibitions",
+  bauhaus: "Bauhaus shapes, design, art openings",
+  orbit: "space, planets, sci-fi, launches",
+  airmail: "airmail letter, travel, long distance, love letters",
+  legalpad: "yellow legal pad, quick note, casual letters",
+  calligraphy: "white card, fine script, formal, weddings",
+  kraft: "kraft paper, handmade, craft, workshops",
+  watercolor: "watercolour, soft, spring, baptisms, weddings",
+  gothic: "blackletter print, medieval, dramatic, metal",
+  chrome: "silver Y2K, clubs, release parties",
+  tropical: "palm leaves, sunset, pool and beach parties",
+  western: "wanted poster, saloon, country",
+  cinema: "red curtain and marquee lights, film nights, premieres",
+  spooky: "Halloween, orange moon, horror",
+  festive: "Christmas green, fairy lights, snow",
+  gingham: "picnic cloth, barbecues, trattoria",
+  comic: "comic book, superheroes, kids, game nights",
+  sunburst: "70s sun rays, warm, summer, brunch",
+  editorial: "pink fashion magazine, bachelorette, brand events",
+  emerald: "emerald and gold, gala, anniversaries",
+  azulejo: "blue glazed tiles, Mediterranean, lunches, housewarmings",
+  clouds: "blue sky and clouds, babies, children",
 };
 
 const nullable = <T extends z.ZodType>(t: T) => t.nullable();
@@ -47,7 +76,7 @@ const sections = (l: Lang) => {
 
 const Plan = z.object({
   lang: z.enum(LANGS).describe("Language of the person's message: the letter is written in it"),
-  kind: z.enum(KINDS),
+  kind: z.enum(KINDS).describe("The closest occasion. Use event, launch, letter or party when nothing more specific fits"),
   style: z.enum(STYLE_IDS as [StyleId, ...StyleId[]]),
   title: z.string().describe("Letter title. Use {name} where each guest's name should go when there are or will be several guests, e.g. \"{name}, ¡cumplo años!\""),
   message: z.string().describe("One to three warm sentences in the person's voice, using the details they gave (setting, mood). No date, address or links here: those get their own blocks."),
@@ -106,10 +135,10 @@ export function letterFrom(p: Plan): { card: Card; guests: { id: string; name: s
   if (p.message) blocks.push(block("text", { text: p.message.slice(0, 2000) }));
   // Something people come to always has its date, its place and who's coming: what isn't known yet stays
   // blank, which guests never see and the editor points at.
-  const gathering = p.kind !== "letter" && p.kind !== "launch";
+  const gathering = gathers(p.kind);
   const start = p.date && parseWhen(p.date.start) ? p.date.start : "";
   if (start || gathering) blocks.push(block("date", { start, ...(start && p.date?.end && parseWhen(p.date.end) ? { end: p.date.end } : {}) }));
-  if (p.date && parseWhen(p.date.start) && (p.kind === "birthday" || p.kind === "party" || p.kind === "wedding" || p.kind === "launch")) blocks.push(block("countdown", { to: "" }));
+  if (p.date && parseWhen(p.date.start) && (p.kind === "party" || p.kind === "wedding" || OCCASION[p.kind].blocks.includes("countdown"))) blocks.push(block("countdown", { to: "" }));
   if (p.place || gathering) blocks.push(block("place", { name: (p.place?.name ?? "").slice(0, 200), address: (p.place?.address ?? "").slice(0, 200) }));
   if (p.schedule?.length) blocks.push(block("agenda", { items: p.schedule.slice(0, 20).map((s) => ({ time: s.time.slice(0, 10), what: s.what.slice(0, 200) })) }));
   if (p.dressCode) blocks.push(block("dress", { text: p.dressCode.slice(0, 200) }));

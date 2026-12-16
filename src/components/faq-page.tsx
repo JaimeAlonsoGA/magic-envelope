@@ -4,7 +4,8 @@ import { SiteFooter } from "@/components/site-footer";
 import { FAQ, faqItems, faqJsonLd } from "@/lib/faq";
 import { LangProvider } from "@/lib/locale";
 import type { Lang } from "@/lib/model";
-import { SITE_NAME, faqPath, homePath } from "@/lib/seo";
+import { faqPath, homePath } from "@/lib/paths";
+import { SITE_NAME } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 
 /** The public answers, in the page's language. The JSON-LD matches the questions on the page. */

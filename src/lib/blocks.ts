@@ -6,8 +6,9 @@ import {
 import { musicEmbed } from "./actions";
 import { val } from "./fields";
 import { t } from "./i18n";
+import { isLetterKind } from "./occasions";
 import { NAME_TOKEN, fillName } from "./personalize";
-import type { Block, BlockOf, BlockType, Card, Kind, Lang } from "./model";
+import type { Block, BlockOf, BlockType, Card, Lang } from "./model";
 import type { StyleId } from "./styles";
 import { parseWhen } from "./when";
 
@@ -22,10 +23,6 @@ export const PALETTE: BlockType[] = [
   "heading", "text", "image", "date", "place", "countdown", "rsvp", "agenda",
   "dress", "gift", "link", "qr", "music", "signature", "divider",
 ];
-
-export const KIND_EMOJI: Record<Kind, string> = {
-  birthday: "🎂", wedding: "💍", party: "🎉", baby: "🍼", dinner: "🍷", graduation: "🎓", event: "📣", letter: "✉️", launch: "🚀",
-};
 
 const uid = () => nanoid(8);
 
@@ -61,44 +58,12 @@ export function newBlock(type: BlockType): Block {
 }
 
 /* ───────────── Starting points ─────────────
- * Style (how it looks) and preset (what's in it) are independent: any preset works in any style.
+ * Each occasion's own start is in lib/presets.ts.
  */
-
-/** Seal glyph that suits each occasion. */
-export const SEAL: Record<Kind, string> = {
-  birthday: "icon:cake", wedding: "icon:ring", party: "icon:cheers", baby: "icon:moon", dinner: "icon:flower",
-  graduation: "icon:cap", event: "icon:star", letter: "icon:heart", launch: "icon:crown",
-};
 
 /** Default start: a blank letter (title + text placeholders). */
 export function blankCard(style: StyleId, lang: Lang): Card {
   return { v: 1, lang, kind: "letter", style, seal: "icon:sparkle", sealShape: "scallop", blocks: [newBlock("heading"), newBlock("text")] };
-}
-
-/** Optional presets: one ready-made layout per occasion, pre-filled in the letter's language. */
-export const PRESETS: Record<Kind, BlockType[]> = {
-  birthday: ["image", "heading", "text", "date", "place", "countdown", "rsvp", "signature"],
-  wedding: ["heading", "divider", "text", "image", "date", "place", "agenda", "dress", "gift", "rsvp", "signature"],
-  party: ["heading", "image", "text", "date", "place", "dress", "music", "rsvp"],
-  baby: ["image", "heading", "text", "date", "place", "gift", "rsvp", "signature"],
-  dinner: ["heading", "divider", "text", "date", "place", "agenda", "rsvp", "signature"],
-  graduation: ["heading", "image", "text", "countdown", "date", "place", "rsvp"],
-  event: ["heading", "text", "date", "place", "agenda", "link", "qr", "rsvp"],
-  letter: ["heading", "text", "divider", "signature"],
-  // what people send for a launch: a few words, the date it drops, and the link (no venue: most are online)
-  launch: ["image", "heading", "text", "countdown", "link", "signature"],
-};
-
-export function fromPreset(kind: Kind, style: StyleId, lang: Lang): Card {
-  const copy = t(lang).tpl[kind];
-  const blocks = PRESETS[kind].map((type) => {
-    const b = newBlock(type);
-    if (b.type === "heading") b.text = copy.h;
-    if (b.type === "text") b.text = copy.t;
-    if (b.type === "signature") b.text = copy.sign;
-    return b;
-  });
-  return { v: 1, lang, kind, style, seal: SEAL[kind], sealShape: "scallop", blocks };
 }
 
 /**
@@ -167,7 +132,7 @@ export function letterSubject(card: Card, guestName?: string) {
   const guest = guestName?.trim() ?? "";
   const kindName = dict.kinds[card.kind];
   if (!personalTitle(occasion, card, guest) && fold(occasion, card.lang) !== fold(kindName, card.lang)) return occasion;
-  return card.kind === "letter" ? dict.guest.mail.forYou : kindName;
+  return isLetterKind(card.kind) ? dict.guest.mail.forYou : kindName;
 }
 
 /** The note a host sends with a letter: a short email, and an even shorter chat line. */

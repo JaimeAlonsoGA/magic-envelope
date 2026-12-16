@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useLang, useUI } from "@/lib/locale";
-import { homePath } from "@/lib/seo";
+import { homePath } from "@/lib/paths";
 
 /** The 404: an unknown URL, or an invitation its sender deleted. The way out is to make one. */
 export function EmptyEnvelope() {

@@ -7,7 +7,7 @@ import { cardStyle, envelopeOf } from "@/lib/envelope";
 import { useFlash } from "@/lib/hooks";
 import { t } from "@/lib/i18n";
 import { useUI } from "@/lib/locale";
-import { homePath } from "@/lib/seo";
+import { homePath } from "@/lib/paths";
 import type { Card } from "@/lib/model";
 import { hasFront } from "@/lib/mail";
 import { share } from "@/lib/native";

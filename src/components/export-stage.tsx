@@ -21,9 +21,9 @@ const frame = () => new Promise((r) => requestAnimationFrame(() => r(null)));
  * variables, so we resolve the style's faces ourselves and let it embed those. Cached per font set.
  */
 const fontCache = new Map<string, Promise<string>>();
+const facesOf = (card: Card) => { const s = cardStyle(card); return [...new Set<FontId>([s.head, s.body, s.sign])].sort(); };
 function fontsFor(card: Card) {
-  const s = cardStyle(card);
-  const ids = [...new Set<FontId>([s.head, s.body, s.sign])].sort();
+  const ids = facesOf(card);
   const key = ids.join(",");
   if (!fontCache.has(key)) {
     const root = getComputedStyle(document.documentElement);
@@ -107,24 +107,52 @@ function shows(canvas: HTMLCanvasElement, scale: number, { img, x, y, w, h, cove
   return seen || null;
 }
 
+/* A strip under the letter, cut off before saving: one word in each of its faces, to tell whether they have arrived. */
+const STRIP = { height: 44, word: "Rag8&mW", size: 28, step: 190 };
+
+/** Is this word in its own face? Its ink, column by column, is closer to the page's own drawing of it than to the stand-in's. */
+function inFace(canvas: HTMLCanvasElement, scale: number, top: number, word: HTMLElement) {
+  const [W, H, BIN] = [Math.floor(STRIP.step * scale), Math.floor(STRIP.height * scale), Math.round(3 * scale)];
+  const ink = (paint: (c: CanvasRenderingContext2D) => void) => {
+    const c = board(W, H);
+    c.fillStyle = "#fff"; c.fillRect(0, 0, W, H); c.fillStyle = "#000";
+    paint(c);
+    const { data } = c.getImageData(0, 0, W, H);
+    const bins = new Array<number>(Math.ceil(W / BIN)).fill(0);
+    for (let i = 0; i < data.length; i += 4) bins[Math.floor(((i / 4) % W) / BIN)] += 255 - data[i];
+    return bins;
+  };
+  const write = (family: string) => ink((c) => { c.font = `${STRIP.size * scale}px ${family}`; c.fillText(STRIP.word, 0, H * 0.7); });
+  const now = ink((c) => c.drawImage(canvas, word.offsetLeft * scale, top * scale, W, H, 0, 0, W, H));
+  const off = (family: string) => write(family).reduce((sum, v, i) => sum + Math.abs(v - now[i]), 0);
+  const [own, ...rest] = getComputedStyle(word).fontFamily.split(",");
+  return off(own) <= off(rest.join(",") || "serif");
+}
+
 /**
- * The letter's SVG on a canvas at 2×, photos included. Safari says the SVG is ready before the photos in it are, and
- * only gets them ready, for that size, once it draws: the first drawing has holes. So it is drawn again until every
- * photo shows. Other browsers get it right the first time.
+ * The letter's SVG on a canvas at 2×, photos and fonts included. Safari says the SVG is ready before the photos and
+ * the fonts in it are, and only gets a photo ready, for that size, once it draws: the first drawing has holes, or a
+ * stand-in face. So it is drawn again until everything shows. Other browsers get it right the first time.
  */
 async function draw(svg: string, el: HTMLElement) {
-  const { offsetWidth: w, offsetHeight: h } = el;
-  const scale = Math.min(2, 16384 / Math.max(w, h));
-  const ctx = board(w * scale, h * scale);
+  const { offsetWidth: w, offsetHeight } = el;
+  const h = offsetHeight - STRIP.height;
+  const words = [...el.querySelectorAll<HTMLElement>("[data-strip] span")];
+  const scale = Math.min(2, 16384 / Math.max(w, offsetHeight));
+  const ctx = board(w * scale, offsetHeight * scale);
   const [img, photos] = await Promise.all([load(svg), photosOf(svg, el)]);
   const start = performance.now();
   for (; ; await new Promise((r) => setTimeout(r, 50))) {
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    ctx.drawImage(img, 0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.drawImage(img, 0, 0, w * scale, offsetHeight * scale);
     const time = performance.now() - start;
     const there = photos.map((p) => shows(ctx.canvas, scale, p));
-    if (time > 5000 || (!there.includes(false) && (time > 400 || !there.includes(null)))) return ctx.canvas;
+    const faces = words.every((word) => inFace(ctx.canvas, scale, h, word));
+    if (time > 5000 || (faces && !there.includes(false) && (time > 400 || !there.includes(null)))) break;
   }
+  const out = board(w * scale, h * scale);
+  out.drawImage(ctx.canvas, 0, 0);
+  return out.canvas;
 }
 
 /**
@@ -140,6 +168,9 @@ export function useLetterImages() {
     let alive = true;
     (async () => {
       try {
+        // asked for by name: "ready" can come before a face this letter has only just asked for
+        const root = getComputedStyle(document.documentElement);
+        await Promise.all(facesOf(job.card).flatMap((f) => [400, 700].map((w) => document.fonts.load(`${w} 28px ${root.getPropertyValue(FONTS[f].css.slice(4, -1))}`, STRIP.word).catch(() => {}))));
         await document.fonts.ready;
         await frame(); await frame();
         const el = stage.current!.querySelector("[data-export]")! as HTMLElement;
@@ -184,6 +215,11 @@ export function useLetterImages() {
     <div aria-hidden className="pointer-events-none fixed left-[-12000px] top-0 w-[600px]" ref={stage}>
       <div data-export className="w-[36rem]" style={{ background: exportMat(cardStyle(job.card)) }}>
         <CardView card={job.card} shareUrl={job.shareUrl} guestName={job.guestName} flat className="!shadow-none" />
+        <div data-strip className="relative overflow-hidden" style={{ height: STRIP.height, background: "#fff", color: "#000" }}>
+          {facesOf(job.card).map((f, i) => (
+            <span key={f} className="absolute top-0 whitespace-nowrap" style={{ left: i * STRIP.step, fontFamily: FONTS[f].css, fontSize: STRIP.size, lineHeight: `${STRIP.height}px` }}>{STRIP.word}</span>
+          ))}
+        </div>
       </div>
     </div>
   );
