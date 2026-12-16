@@ -22,7 +22,7 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/c/[
   const { card, guestName, guestId } = data;
   const to = envelopeLine(card, guestName);
   const title = cardTitle(card, guestName);
-  const description = `✉ ${to ? `${to} · ` : ""}${t(card.lang).guest.tapToOpen}`;
+  const description = `✉ ${to || t(card.lang).guest.mail.forYou}`;
   // the link's own preview: this guest's envelope, not the site's
   // `v` is the letter's revision, so a chat that cached a failed or stale preview fetches this one.
   const q = new URLSearchParams();

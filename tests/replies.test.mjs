@@ -142,8 +142,8 @@ test("limits: per connection, per personal link, per day, and the shared link do
   const p = await pub(), from = "10.77.0.1";
   const st = [];
   for (let i = 0; i < 21; i++) st.push((await write(p.id, token(), { id: p.id }, { from })).status);
-  assert.deepEqual([st.filter((x) => x === 204).length, st.at(-1)], [20, 429]);
-  for (let i = 0; i < 20; i++) assert.equal((await write(p.id, token())).status, 204);
+  assert.deepEqual([st.filter((x) => x === 204).length, st[15], st.at(-1)], [15, 409, 429], "15 a day from one connection, 20 tries an hour");
+  for (let i = 0; i < 25; i++) assert.equal((await write(p.id, token())).status, 204);
   assert.deepEqual(await why(await write(p.id, token())), [409, "full"], "40 a day through the shared link");
   for (let i = 0; i < 5; i++) assert.equal((await write(p.id, token(), { g: ANA })).status, 204);
   assert.deepEqual(await why(await write(p.id, token(), { g: ANA })), [409, "full"], "5 browsers on a personal link");
@@ -235,6 +235,21 @@ test("a note goes beside the answer; on a forwarded link nobody's replaces anoth
   await link.PUT(req("PUT", { link: ANA, closed: true }, { headers: { "x-edit-key": p.key } }), on({ id: p.id }));
   assert.deepEqual(await why(await say("device000003", "more")), [409, "note"]);
   assert.equal((await say("device000003", undefined)).status, 204, "answering still works");
+});
+
+test("clearing the shared link's answers takes their notes; a new edit link shuts the old one out of the replies too", async () => {
+  const { DELETE: clear } = await api("card/[id]/rsvps"), p = await pub(party());
+  const say = (o) => rsvp.POST(req("POST", { id: p.id, answer: "yes", note: "hi", ...o }));
+  await say({ g: ANA, device: "device000001" }); await say({ name: "Bea", device: "device000002" });
+  assert.equal((await replies.listNotes(p.id)).size, 2);
+  assert.equal((await clear(req("DELETE", undefined, { headers: { "x-edit-key": p.key } }), on({ id: p.id }))).status, 204);
+  assert.deepEqual([...(await replies.listNotes(p.id)).keys()], [ANA]);
+  const q = await pub(), next = "n".repeat(40);
+  await write(q.id, token());
+  const th = (await seen(q.id, q.key)).replies[0].id;
+  assert.ok(await store.renewKey(q.id, q.key, next));
+  assert.equal((await host(q.id, q.key)(th)).status, 403);
+  assert.equal((await host(q.id, next)(th)).status, 200);
 });
 
 test("deleting the letter takes replies, notes and openings, also those on their way", async () => {

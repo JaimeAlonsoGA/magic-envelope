@@ -6,23 +6,11 @@ import { Agent, fetch } from "undici";
 import { hostOf, safeUrl } from "./actions";
 import { directImageUrl, isOwnImage } from "./media";
 import type { Block, Card } from "./model";
+import { isPublicAddress } from "./public-address";
 import { readImage, saveImage } from "./store.server";
 
 const MAX_BYTES = 8_000_000;
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" };
-
-function isPrivate(ip: string): boolean {
-  const v = ip.toLowerCase().replace(/^::ffff:/, "");
-  if (v.includes(":")) return v === "::1" || v === "::" || v.startsWith("fc") || v.startsWith("fd") || v.startsWith("fe80");
-  const [a, b] = v.split(".").map(Number);
-  if (Number.isNaN(a) || Number.isNaN(b)) return true;
-  if (a === 10 || a === 127 || a === 0 || a >= 224) return true;
-  if (a === 169 && b === 254) return true;
-  if (a === 172 && b >= 16 && b <= 31) return true;
-  if (a === 192 && b === 168) return true;
-  if (a === 100 && b >= 64 && b <= 127) return true;
-  return false;
-}
 
 function blockedHost(host: string) {
   const h = host.toLowerCase().replace(/\.$/, "");
@@ -64,7 +52,7 @@ const publicOnly: LookupFunction = (hostname, options, callback) =>
   lookup(hostname, { ...options, all: true }, (err, addresses) => {
     if (err) return callback(err, "", 4);
     const list = addresses as unknown as { address: string; family: number }[];
-    if (!list.length || list.some((a) => isPrivate(a.address))) return callback(new Error("blocked address"), "", 4);
+    if (!list.length || list.some((a) => !isPublicAddress(a.address))) return callback(new Error("blocked address"), "", 4);
     if (options.all) (callback as unknown as (e: null, a: typeof list) => void)(null, list);
     else callback(null, list[0].address, list[0].family);
   });
@@ -92,7 +80,8 @@ async function fetchPublicImage(raw: string, hops = 0): Promise<{ buf: Uint8Arra
   if (u.username || u.password || (u.protocol !== "https:" && u.protocol !== "http:")) throw new Error("bad url");
   if (u.port && u.port !== "80" && u.port !== "443") throw new Error("bad port");
   if (blockedHost(u.hostname)) throw new Error("blocked host");
-  if (isIP(u.hostname) && isPrivate(u.hostname)) throw new Error("blocked address");
+  const ip = u.hostname.replace(/^\[|\]$/g, ""); // an IPv6 comes in brackets
+  if (isIP(ip) && !isPublicAddress(ip)) throw new Error("blocked address");
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), 12_000);
   try {
@@ -200,7 +189,7 @@ export async function ingestRemoteImage(raw: string): Promise<{ src: string; wid
   const size = imageSize(got.buf);
   if (best && size && Math.max(size.width, size.height) <= best.edge) return { src: `/api/file/${best.name}`, width: best.width, height: best.height };
   const name = `remote-${hash}.${EXT[got.type]}`;
-  const src = await saveImage(name, got.buf, got.type, copies.some((c) => c.name === name));
+  const src = await saveImage(name, got.buf, got.type, { replaces: copies.some((c) => c.name === name) });
   return { src, width: size?.width ?? 0, height: size?.height ?? 0 };
 }
 

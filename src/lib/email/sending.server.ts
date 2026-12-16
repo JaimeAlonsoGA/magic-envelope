@@ -7,7 +7,8 @@ import { sweepVerify } from "../verify.server";
 import { names, read, remove, take, update } from "../records.server";
 import { give, left, take as takePlaces, type Asker, type Tally } from "./limits";
 import { dailyCap, fromAddress, provider, type Mail, type Sent } from "./provider.server";
-import { report, reportToken, sweepReports } from "./reports.server";
+import { ENOUGH, report, reportToken, sweepReports } from "./reports.server";
+import { address, esc } from "./safe";
 import { keyed, personOf, stopToken } from "./secret.server";
 import { codeEmail, guestEmail, noticeEmail } from "./template";
 import type { Lang } from "../model";
@@ -97,6 +98,25 @@ export async function reportFrom(about: { letter: string; guest: string; host: s
   await report(about, e?.to);
 }
 
+const NOTICES = 10;
+/**
+ * Tells whoever looks after the site (REPORTS_TO) that a letter was reported: the first time, and at the third. Ten a
+ * day at most, so nobody can fill that mailbox or use up the emails of the day. Without REPORTS_TO nobody is told.
+ */
+export async function tellReport(letter: string, many: number) {
+  const to = address(process.env.REPORTS_TO), p = provider();
+  if (!to || !p || (many !== 1 && many !== ENOUGH)) return;
+  let ok = false;
+  await update<Tally>(dayPath(), (now) => {
+    const n = now?.notices ?? 0;
+    ok = n < NOTICES && (now?.all ?? 0) < dailyCap();
+    return ok ? { ...now, notices: n + 1, all: (now?.all ?? 0) + 1 } : null;
+  });
+  if (!ok) return;
+  const text = `${many === 1 ? "Someone reported this letter" : `${many} people have reported this letter`}:\n${SITE_URL}/c/${letter}\n\nTo take it down, or to put it back: scripts/reports.mjs (stop-letter, allow-letter).`;
+  await p.send({ key: `letter-report/${letter}/${many}`, to, from: FROM(), subject: `Letter reported: ${letter}`, text, html: `<p>${esc(text).replaceAll("\n", "<br>")}</p>` });
+}
+
 /* ───────────── Sending ───────────── */
 
 /** Always us, and only us: whatever a host calls themselves is inside the email, never in who it comes from. */
@@ -118,8 +138,11 @@ async function each<T>(list: T[], work: (x: T) => Promise<void>, at = 3) {
 export async function sendCode(address: string, code: string, lang: Lang, ip: string, kind: "send" | "enter" | "known"): Promise<"sent" | "unreachable" | "full" | "failed"> {
   const p = provider(), person = personOf(address);
   if (!p) return "failed";
-  const who: Asker = { kind, ip: ipId(ip) };
-  if (!(await reserve(who, [person]))[0]) return "full";
+  let who: Asker = { kind, ip: ipId(ip) };
+  let place = (await reserve(who, [person]))[0];
+  // the part of browsers that already got in is used up: they can still take one of the others
+  if (!place && kind === "known") place = (await reserve((who = { ...who, kind: "enter" }), [person]))[0];
+  if (!place) return "full";
   const r = await p.send({
     key: `code/${keyed("mail", `${address}:${code}:${Date.now()}`)}`, to: address, from: FROM(),
     ...codeEmail({ code, lang, purpose: kind === "send" ? "send" : "account", stop: stopLink(person, lang) }), headers: headersFor(person),

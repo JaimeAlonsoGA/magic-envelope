@@ -3,6 +3,7 @@
 import { nanoid } from "nanoid";
 import { useCallback, useSyncExternalStore } from "react";
 import { activeTag, forget } from "./account/here";
+import { browserHeader } from "./browser-id";
 import { rsvpContact } from "./blocks";
 import { fingerprint, namesOf } from "./changes";
 import { guessLang } from "./i18n";
@@ -117,6 +118,9 @@ export const exampleGuest = (d: Draft) => (d.guests ?? []).find((g) => g.name.tr
 
 const pictures = (of: unknown) => [...(JSON.stringify(of) ?? "").matchAll(/\/api\/file\/([\w-]+\.\w+)/g)].map((m) => m[1]);
 
+/** The pictures the drafts on this device show: all of them, or some. */
+export const picturesHere = (which: (d: Draft) => boolean = () => true) => new Set(pictures([...read().filter(which).map((x) => x.card), ...broken]));
+
 const KEPT_KEY = "me:pictures", WEEK = 7 * 24 * 3600_000;
 /**
  * Pictures no letter uses are cleared after a while, and the server can't see the drafts that are only here: once a
@@ -127,7 +131,7 @@ function keepPictures() {
     if (Date.now() - Number(localStorage.getItem(KEPT_KEY) ?? 0) < WEEK) return;
     const names = [...new Set(pictures([...read().filter((d) => !d.publishedId && !d.saved).map((d) => d.card), ...broken]))].slice(0, 200);
     if (!names.length) return;
-    void fetch("/api/pictures", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ names }) })
+    void fetch("/api/pictures", { method: "POST", headers: { "content-type": "application/json", ...browserHeader() }, body: JSON.stringify({ names }) })
       .then((r) => { if (r.ok) localStorage.setItem(KEPT_KEY, String(Date.now())); }).catch(() => {});
   } catch {}
 }
@@ -139,19 +143,23 @@ export function deleteDraft(id: string) {
   if (!d) return;
   write(read().filter((x) => x.id !== id));
   // A duplicate that isn't published yet shows the same pictures, and only this browser knows about it.
-  const others = new Set(pictures([...read().map((x) => x.card), ...broken]));
+  const others = picturesHere();
   const keep = [...new Set(pictures(d.card))].filter((n) => others.has(n));
   if (d.saved?.v) forget({ ...d.saved, keep });
   if (!d.publishedId || !d.editKey) return;
   void fetch(`/api/card/${d.publishedId}`, {
-    method: "DELETE", keepalive: true, headers: { "x-edit-key": d.editKey, "content-type": "application/json" }, body: JSON.stringify({ keep }),
+    method: "DELETE", keepalive: true, headers: { "x-edit-key": d.editKey, "content-type": "application/json", ...browserHeader() }, body: JSON.stringify({ keep }),
   }).catch(() => {});
 }
 
 /** Opens a published letter here. Guests come along with their ids, so their links stay the same. */
 export function importDraft(publishedId: string, editKey: string, card: Card, guests: PublicGuest[] = []) {
   const existing = read().find((d) => d.publishedId === publishedId);
-  if (existing) return existing.id;
+  if (existing) {
+    // the link in hand is the one that works: the one this device had may be from before a new one was made
+    if (editKey && existing.editKey !== editKey) patchDraft(existing.id, { editKey, nextKey: undefined }, false);
+    return existing.id;
+  }
   const id = nanoid(10), now = Date.now();
   write([adopt({ id, card, updatedAt: now, publishedId, editKey, publishedAt: now, guests, publishedCard: fingerprint(card), publishedGuests: Object.fromEntries(guests.map((g) => [g.id, g.name.trim()])) }), ...read()]);
   return id;

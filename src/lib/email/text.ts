@@ -18,6 +18,8 @@ type Text = {
   notice: { title: string; about: (letter: string) => string; open: string };
   stopPage: { title: string; text: string; go: string; done: string; undo: string; undone: string; bad: string; failed: string };
   reportPage: { title: string; text: string; go: string; done: string };
+  /** The same, for the page of a letter. */
+  reportLetter: { title: string; text: string };
 };
 
 export const EMAIL_TEXT: Record<Lang, Text> = {
@@ -33,6 +35,7 @@ export const EMAIL_TEXT: Record<Lang, Text> = {
     notice: { title: "You have a letter", about: (l) => `Someone answered “${l}”.`, open: "Open it" },
     stopPage: { title: "Stop our emails?", text: "No host will be able to write to you. Codes to sign in still arrive when you ask for one.", go: "Don't email me again", done: "Done. We won't email you again.", undo: "Undo", undone: "You can receive our emails again.", bad: "This link isn't complete. Open it again from the email.", failed: "It didn't work. Try again." },
     reportPage: { title: "Report this email?", text: "We'll look at it. Whoever sent it won't know it was you.", go: "Report it", done: "Thank you. We'll look at it." },
+    reportLetter: { title: "Report this letter?", text: "We'll look at it. Whoever made it won't know it was you." },
   },
   es: {
     invites: (h) => `${h} te invita`, writes: (h) => `${h} te ha escrito una carta`, reminds: (h) => `A ${h} le gustaría saber si vienes`,
@@ -46,6 +49,7 @@ export const EMAIL_TEXT: Record<Lang, Text> = {
     notice: { title: "Tienes una carta", about: (l) => `Han respondido a «${l}».`, open: "Abrirla" },
     stopPage: { title: "¿Dejar de recibir emails?", text: "Nadie podrá invitarte por email. Los códigos para entrar sí llegan, cuando los pides.", go: "No quiero recibir más emails", done: "Hecho. No volveremos a escribirte.", undo: "Deshacer", undone: "Ya puedes volver a recibir nuestros emails.", bad: "El enlace no está completo. Ábrelo otra vez desde el email.", failed: "No ha funcionado. Inténtalo otra vez." },
     reportPage: { title: "¿Denunciar este email?", text: "Lo miraremos. Quien lo envió no sabrá que has sido tú.", go: "Denunciar", done: "Gracias. Lo miraremos." },
+    reportLetter: { title: "¿Denunciar esta carta?", text: "La miraremos. Quien la hizo no sabrá que has sido tú." },
   },
   fr: {
     invites: (h) => `${h} vous invite`, writes: (h) => `${h} vous a écrit une lettre`, reminds: (h) => `${h} aimerait savoir si vous venez`,
@@ -59,6 +63,7 @@ export const EMAIL_TEXT: Record<Lang, Text> = {
     notice: { title: "Vous avez une lettre", about: (l) => `Quelqu’un a répondu à « ${l} ».`, open: "L’ouvrir" },
     stopPage: { title: "Ne plus recevoir nos e-mails ?", text: "Personne ne pourra vous inviter par e-mail. Les codes pour entrer arrivent toujours, quand vous en demandez.", go: "Ne plus recevoir d'e-mails", done: "C'est fait. Nous ne vous écrirons plus.", undo: "Annuler", undone: "Vous pouvez de nouveau recevoir nos e-mails.", bad: "Le lien est incomplet. Ouvrez-le à nouveau depuis l'e-mail.", failed: "Cela n'a pas fonctionné. Réessayez." },
     reportPage: { title: "Signaler cet e-mail ?", text: "Nous allons regarder. La personne qui l'a envoyé ne saura pas que c'est vous.", go: "Signaler", done: "Merci. Nous allons regarder." },
+    reportLetter: { title: "Signaler cette lettre ?", text: "Nous allons regarder. La personne qui l'a faite ne saura pas que c'est vous." },
   },
   pt: {
     invites: (h) => `${h} convidou você`, writes: (h) => `${h} escreveu uma carta para você`, reminds: (h) => `${h} gostaria de saber se você vem`,
@@ -72,6 +77,7 @@ export const EMAIL_TEXT: Record<Lang, Text> = {
     notice: { title: "Você tem uma carta", about: (l) => `Alguém respondeu a “${l}”.`, open: "Abrir" },
     stopPage: { title: "Parar de receber e-mails?", text: "Ninguém poderá convidar você por e-mail. Os códigos para entrar ainda chegam, quando você pede.", go: "Não quero mais receber e-mails", done: "Pronto. Não vamos mais escrever para você.", undo: "Desfazer", undone: "Você pode voltar a receber nossos e-mails.", bad: "O link está incompleto. Abra de novo pelo e-mail.", failed: "Não funcionou. Tente de novo." },
     reportPage: { title: "Denunciar este e-mail?", text: "Vamos olhar. Quem enviou não vai saber que foi você.", go: "Denunciar", done: "Obrigado. Vamos olhar." },
+    reportLetter: { title: "Denunciar esta carta?", text: "Vamos olhar. Quem fez não vai saber que foi você." },
   },
   it: {
     invites: (h) => `${h} ti invita`, writes: (h) => `${h} ti ha scritto una lettera`, reminds: (h) => `${h} vorrebbe sapere se vieni`,
@@ -85,6 +91,7 @@ export const EMAIL_TEXT: Record<Lang, Text> = {
     notice: { title: "Hai una lettera", about: (l) => `Qualcuno ha risposto a «${l}».`, open: "Aprila" },
     stopPage: { title: "Non ricevere più email?", text: "Nessuno potrà invitarti per email. I codici per entrare arrivano ancora, quando li chiedi.", go: "Non voglio più ricevere email", done: "Fatto. Non ti scriveremo più.", undo: "Annulla", undone: "Puoi ricevere di nuovo le nostre email.", bad: "Il link non è completo. Aprilo di nuovo dall'email.", failed: "Non ha funzionato. Riprova." },
     reportPage: { title: "Segnalare questa email?", text: "La guarderemo. Chi l'ha inviata non saprà da chi arriva la segnalazione.", go: "Segnala", done: "Grazie. La guarderemo." },
+    reportLetter: { title: "Segnalare questa lettera?", text: "La guarderemo. Chi l'ha fatta non saprà da chi arriva la segnalazione." },
   },
   de: {
     invites: (h) => `${h} lädt dich ein`, writes: (h) => `${h} hat dir einen Brief geschrieben`, reminds: (h) => `${h} möchte wissen, ob du kommst`,
@@ -98,5 +105,6 @@ export const EMAIL_TEXT: Record<Lang, Text> = {
     notice: { title: "Du hast einen Brief", about: (l) => `Jemand hat auf „${l}“ geantwortet.`, open: "Öffnen" },
     stopPage: { title: "Keine E-Mails mehr?", text: "Niemand kann dich dann per E-Mail einladen. Codes zum Anmelden kommen weiterhin, wenn du sie anforderst.", go: "Keine E-Mails mehr", done: "Erledigt. Wir schreiben dir nicht mehr.", undo: "Rückgängig", undone: "Du kannst unsere E-Mails wieder bekommen.", bad: "Der Link ist unvollständig. Öffne ihn noch einmal aus der E-Mail.", failed: "Das hat nicht geklappt. Versuch es noch einmal." },
     reportPage: { title: "Diese E-Mail melden?", text: "Wir sehen sie uns an. Wer sie geschickt hat, erfährt nicht, dass du es warst.", go: "Melden", done: "Danke. Wir sehen sie uns an." },
+    reportLetter: { title: "Diesen Brief melden?", text: "Wir sehen ihn uns an. Wer ihn gemacht hat, erfährt nicht, dass du es warst." },
   },
 };

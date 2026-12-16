@@ -338,7 +338,8 @@ function ImageEditor({ b, set }: { b: BlockOf<"image">; set: Setter<"image"> }) 
       const src = await fn();
       if (src) set({ src });
     } catch (e) {
-      setErr((e as Error).message === "429" ? ui.limitReached : ui.error);
+      const why = (e as Error).message;
+      setErr(why === "today" ? ui.picturesToday : why === "429" ? ui.limitReached : ui.error);
     } finally {
       setBusy(null);
     }

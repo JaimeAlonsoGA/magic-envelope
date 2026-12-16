@@ -21,7 +21,7 @@ import { exists } from "./store.server";
 type Sealed = { from: Side; at: number; s: string };
 type Thread = { g: string | null; key: string; letters: Sealed[] };
 type Note = { at: number; s: string };
-type Book = { threads: Record<string, Thread>; notes: Record<string, Note>; day?: { d: string; n: number; /** Of those, through the link for everybody. */ s: number }; /** When the owner was last emailed. */ told?: number };
+type Book = { threads: Record<string, Thread>; notes: Record<string, Note>; day?: { d: string; n: number; /** Of those, through the link for everybody. */ s: number; /** By connection, as a keyed mark: which is which, not who. */ by?: Record<string, number> }; /** When the owner was last emailed. */ told?: number };
 
 export const repliesOn = hasSecret;
 const bookPath = (id: string) => `replies/${id}.json`;
@@ -32,9 +32,9 @@ export const replyPaths = async (id: string) => [bookPath(id), openedPath(id), .
 
 /**
  * Plenty for real people, and an end for anyone else. The link for everybody can only use up its own part, so
- * whoever fills it doesn't keep out those who have a link of their own.
+ * whoever fills it doesn't keep out those who have a link of their own; and one connection can't use up a day.
  */
-export const LIMITS = { exchanges: 200, sharedExchanges: 150, perGuest: 5, letters: 400, perExchange: 20, perDay: 60, sharedPerDay: 40, notes: 600, notesPerGuest: 5, shared: 100_000 };
+export const LIMITS = { exchanges: 200, sharedExchanges: 150, perGuest: 5, letters: 400, perExchange: 20, perDay: 60, sharedPerDay: 40, fromOnePerDay: 15, notes: 600, sharedNotes: 450, notesPerGuest: 5, shared: 100_000 };
 const HOUR = 3600_000;
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -70,8 +70,8 @@ function add(id: string, thread: string, t: Thread, from: Side, n: number, lette
   return { ...t, letters: [...t.letters, { from, at: Date.now(), s: seal(JSON.stringify(letter), where(id, thread, n)) }] };
 }
 
-/** A guest's letter. `guest`: whose personal link it came through, as the link says. `tell`: it's time for an email to the owner. */
-export async function saveReply(id: string, card: Card, guest: string | null, token: string, n: number, input: ReplyInput): Promise<{ result: Wrote; tell?: boolean }> {
+/** A guest's letter. `guest`: whose personal link it came through, as the link says. `from`: a mark of their connection. `tell`: it's time for an email to the owner. */
+export async function saveReply(id: string, card: Card, guest: string | null, token: string, n: number, input: ReplyInput, from: string | null): Promise<{ result: Wrote; tell?: boolean }> {
   const thread = threadId(token), key = sha(token);
   const letter: Inside = { text: input.text, name: input.name, paper: paperOf(card, input.style) };
   let result: Wrote = "ok", tell = false;
@@ -84,10 +84,11 @@ export async function saveReply(id: string, card: Card, guest: string | null, to
     if (typeof next === "string") { result = next; return null; }
     const all = Object.values(b.threads), g = mine ? mine.g : guest, day = b.day?.d === today() ? b.day : { d: today(), n: 0, s: 0 };
     const sameLink = all.filter((t) => t.g === g).length;
-    if (day.n >= LIMITS.perDay || (!g && day.s >= LIMITS.sharedPerDay) || lettersIn(b) >= LIMITS.letters
+    const theirs = from ? day.by?.[from] ?? 0 : 0;
+    if (theirs >= LIMITS.fromOnePerDay || day.n >= LIMITS.perDay || (!g && day.s >= LIMITS.sharedPerDay) || lettersIn(b) >= LIMITS.letters
       || (!mine && (all.length >= LIMITS.exchanges || sameLink >= (g ? LIMITS.perGuest : LIMITS.sharedExchanges)))) { result = "full"; return null; }
     tell = Date.now() - (b.told ?? 0) >= HOUR;
-    return { ...b, threads: { ...b.threads, [thread]: next }, day: { ...day, n: day.n + 1, s: day.s + (g ? 0 : 1) }, ...(tell ? { told: Date.now() } : {}) };
+    return { ...b, threads: { ...b.threads, [thread]: next }, day: { ...day, n: day.n + 1, s: day.s + (g ? 0 : 1), ...(from ? { by: { ...day.by, [from]: theirs + 1 } } : {}) }, ...(tell ? { told: Date.now() } : {}) };
   });
   if (result === "ok" && !(await settled(id, bookPath(id)))) return { result: "gone" };
   return { result, tell };
@@ -191,12 +192,18 @@ export async function saveNote(id: string, who: string, device: string, text: st
       return { ...b, notes };
     }
     const all = Object.keys(notes);
-    if (!notes[key] && (all.length >= LIMITS.notes || all.filter((k) => k.startsWith(`${who}~`)).length >= LIMITS.notesPerGuest)) { ok = false; return null; }
+    const shared = who.startsWith("anon-");
+    if (!notes[key] && (all.length >= LIMITS.notes || (shared && all.filter((k) => k.startsWith("anon-")).length >= LIMITS.sharedNotes) || all.filter((k) => k.startsWith(`${who}~`)).length >= LIMITS.notesPerGuest)) { ok = false; return null; }
     return { ...b, notes: { ...notes, [key]: { at: Date.now(), s: seal(text, `note/${id}/${key}`) } } };
   });
   await settled(id, bookPath(id));
   return ok;
 }
+/** The owner cleared the answers of the shared link: their notes go too. */
+export const dropSharedNotes = (id: string) => update<Book>(bookPath(id), (b) => {
+  if (!b || !Object.keys(b.notes).some((k) => k.startsWith("anon-"))) return null;
+  return { ...b, notes: Object.fromEntries(Object.entries(b.notes).filter(([k]) => !k.startsWith("anon-"))) };
+});
 /** By who answered, as lib/store.server.ts knows them. Newest first. */
 export async function listNotes(id: string): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();

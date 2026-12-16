@@ -1,6 +1,8 @@
 import JSZip from "jszip";
 import { fileSlug, listTitle } from "@/lib/blocks";
-import { limited } from "@/lib/ratelimit.server";
+import { spend } from "@/lib/budget.server";
+import { noMoreImages } from "@/lib/render-limit.server";
+import { connectionOf, limited } from "@/lib/ratelimit.server";
 import { renderLetters, type ImageFormat } from "@/lib/render.server";
 import { loadCardForEdit, loadGuests } from "@/lib/store.server";
 
@@ -24,6 +26,8 @@ export async function GET(req: Request, ctx: RouteContext<"/api/v1/letters/[id]/
   const format: ImageFormat = new URL(req.url).searchParams.get("format") === "jpeg" ? "jpeg" : "png";
   const ext = format === "jpeg" ? "jpg" : "png";
   const targets = guests.length ? guests : [null];
+  // all of them or none: half a ZIP is no use to anyone
+  if (!(await spend("render", connectionOf(req), targets.length))) return noMoreImages(req, card.lang);
   const imgs = await renderLetters(id, targets.map((g) => g?.id ?? null), format);
   const zip = new JSZip();
   const used = new Set<string>();

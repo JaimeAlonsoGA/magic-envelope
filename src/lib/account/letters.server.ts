@@ -1,5 +1,6 @@
 import "server-only";
-import { copiesOf, copyHolder, deleteCard, dropCopies, dropLater, handImages, holdImages, imagesOf, letterVersion, loadCardForEdit, lockCard, OWNER, readCopy, releaseImage, saveCopy } from "../store.server";
+import { picturesOf } from "../pictures";
+import { copiesOf, copyHolder, deleteCard, dropCopies, dropLater, handImages, holdImages, letterVersion, loadCardForEdit, lockCard, OWNER, readCopy, releaseImage, saveCopy } from "../store.server";
 import { seal, unseal } from "./crypto.server";
 import { db } from "./db.server";
 import { complain } from "./http.server";
@@ -58,7 +59,7 @@ export async function changesSince(account: string, known: Record<string, number
  * Saves a letter. `base`: the version it started from, 0 if it's new here. A link joins the account the first time
  * it comes with its key; from then on the row is the proof, and the key isn't kept.
  */
-export async function save(account: string, id: string, base: number, c: Content, key: string): Promise<{ v: number; locked: boolean } | { error: SaveError; letter?: Saved }> {
+export async function save(account: string, id: string, base: number, c: Content, key: string, who?: string): Promise<{ v: number; locked: boolean } | { error: SaveError; letter?: Saved }> {
   const { query } = await db();
   if (c.publishedId) {
     const [owner] = await query<{ account_id: string; id: string }>("select account_id, id from letter where published_id = $1", [c.publishedId]);
@@ -69,9 +70,9 @@ export async function save(account: string, id: string, base: number, c: Content
     }
     if (!owner && !(await loadCardForEdit(c.publishedId, key))) return { error: (await letterVersion(c.publishedId)) === null ? "dead" : "other" };
   }
-  const images = imagesOf(c.card), people = seal(JSON.stringify(People.parse(c)), seat(account, id));
+  const images = picturesOf(c.card), people = seal(JSON.stringify(People.parse(c)), seat(account, id));
   const holder = copyHolder(account, id);
-  await holdImages(holder, images);
+  await holdImages(holder, images, who);
   const doc = await saveCopy(account, id, Doc.parse(c));
   const letGo = () => Promise.all([dropCopies([doc]), dropLater(holder, images, { account, id })]); // not saved after all; what it already showed stays
   let old: { doc: string; images: string[]; published_id: string | null } | undefined, done: { version: number; locked: boolean } | undefined;
@@ -109,21 +110,21 @@ export const copyShows = async ({ account, id }: { account: string; id: string }
   (await (await db()).query("select 1 from letter where account_id = $1 and id = $2 and $3 = any(images)", [account, id, name])).length > 0;
 
 /** Its link, its guests, its replies, its copy and the pictures no other letter uses. Each step can be done twice. */
-async function erase(account: string, row: Pick<Row, "id" | "published_id" | "pics" | "doc">, keep: string[] = []) {
-  if (row.published_id) await deleteCard(row.published_id, OWNER, keep);
-  if (keep.length) await handImages(keep.filter((n) => row.pics.includes(n)));
+async function erase(account: string, row: Pick<Row, "id" | "published_id" | "pics" | "doc">, keep: string[] = [], who?: string) {
+  if (row.published_id) await deleteCard(row.published_id, OWNER, keep, who);
+  if (keep.length) await handImages(keep.filter((n) => row.pics.includes(n)), who);
   for (const n of row.pics) await releaseImage(copyHolder(account, row.id), n);
   await dropCopies([row.doc]);
 }
 
-/** Deletes a letter for good. `keep`: pictures that other drafts in that browser still show. */
-export async function remove(account: string, id: string, keep: string[] = []) {
+/** Deletes a letter for good. `keep`: pictures that other drafts in that browser (`who`) still show. */
+export async function remove(account: string, id: string, keep: string[] = [], who?: string) {
   const { query } = await db();
   // the row goes last, and only as it was: if anything fails or it's saved again meanwhile, asking again finishes it
   for (let i = 0; i < 5; i++) {
     const [row] = await query<Row>(`select ${COLS} from letter where account_id = $1 and id = $2`, [account, id]);
     if (!row) return;
-    await erase(account, row, keep);
+    await erase(account, row, keep, who);
     if ((await query("delete from letter where account_id = $1 and id = $2 and version = $3 returning id", [account, id, row.version])).length) return;
   }
   throw new Error("busy letter");

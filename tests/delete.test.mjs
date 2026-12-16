@@ -1,7 +1,7 @@
 // Deleting letters: the id stays closed, and pictures other letters use stay. Through the same handlers the
 // app, the API and MCP use. `pnpm test` runs it on both stores: .data/ and an in-memory Vercel Blob.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
@@ -32,8 +32,14 @@ const raw = {
     if (fake) return fake.has(name) ? Buffer.from(fake.get(name).body).toString() : null;
     try { return readFileSync(join(dir, ".data", name), "utf8"); } catch { return null; }
   },
+  names(prefix) {
+    if (fake) return [...fake.keys()].filter((k) => k.startsWith(prefix));
+    try { return readdirSync(join(dir, ".data", prefix)); } catch { return []; }
+  },
   forget(name) { if (fake) fake.delete(name); else rmSync(join(dir, ".data", name), { force: true }); },
 };
+
+const count = (prefix) => raw.names(prefix).length;
 
 let ip = 0;
 const req = (method, body, headers = {}) => new Request("http://localhost/x", {
@@ -57,8 +63,9 @@ assert.ok(base.id, JSON.stringify(base));
 const whole = (await (await letter.GET(req("GET", undefined, { authorization: `Bearer ${base.editKey}` }), at(base.id))).json()).card;
 const card = (t, ...srcs) => ({ ...whole, blocks: [text(t), ...srcs.map((s, i) => image(s, `i${i}`))] });
 
-const pub = async (c, id, key, guests = []) => (await publish.POST(req("POST", { card: c, id, key, guests }))).json();
-const remove = (id, key, keep) => cardRoute.DELETE(req("DELETE", keep && { keep }, { "x-edit-key": key }), at(id));
+const SAME = { "x-browser": "the-same-browser-0001" };
+const pub = async (c, id, key, guests = []) => (await publish.POST(req("POST", { card: c, id, key, guests }, SAME))).json();
+const remove = (id, key, keep) => cardRoute.DELETE(req("DELETE", keep && { keep }, { "x-edit-key": key, ...SAME }), at(id));
 const open = async (id) => (await store.loadCard(id))?.blocks[0].text ?? null;
 const tool = async (name, args) => {
   const r = await mcp.POST(new Request("http://localhost/api/mcp", {
@@ -178,6 +185,78 @@ test("pictures from before this fix stay until it is known who uses them", async
   await remove("oldLetter2", "o".repeat(32));
   await remove("oldLetter3", "o".repeat(32));
   assert.deepEqual([await there(both), await there(only)], [false, false]);
+});
+
+test("only pictures a letter shows are written down; an address in a text or a link is just text", async () => {
+  const src = await picture();
+  const a = await pub(card("a", src));
+  const many = Array.from({ length: 2000 }, (_, i) => `/api/file/zz${i}.png`).join(" ");
+  const before = count("pics/");
+  const b = await pub({ ...card("b"), blocks: [text(`${src} ${many}`), { id: "l", type: "link", label: src, href: `https://magic-envelope.com${src}` }, { id: "q", type: "qr", data: src }] });
+  assert.ok(b.id);
+  assert.equal(count("pics/"), before);
+  // writing down someone's address gives no hold on their picture
+  await pub(card("b", await picture()), b.id, b.key);
+  await remove(b.id, b.key);
+  assert.ok(await there(src));
+  await remove(a.id, a.key);
+  assert.ok(!(await there(src)));
+});
+
+test("a picture counts in every place that can show one, and its letter keeps it", async () => {
+  const [board, envelope] = [await picture(), await picture()];
+  const c = { ...card("a"), blocks: [text("a"), { id: "d", type: "dress", text: "", board: [{ kind: "image", value: ` https://magic-envelope.com${board}?x=1` }] }], envelope: { blocks: { "front-tl": image(envelope, "e") } } };
+  const a = await pub(c), b = await pub(card("b", board, envelope));
+  await remove(b.id, b.key);
+  assert.deepEqual([await there(board), await there(envelope)], [true, true]);
+  await remove(a.id, a.key);
+  assert.deepEqual([await there(board), await there(envelope)], [false, false]);
+});
+
+const boards = (n, from = 0) => Array.from({ length: Math.ceil(n / 12) }, (_, b) => ({
+  id: `b${b}`, type: "dress", text: "", board: Array.from({ length: Math.min(12, n - b * 12) }, (_, i) => ({ kind: "image", value: `/api/file/p${from + b * 12 + i}.png` })),
+}));
+
+test("more than 100 different pictures are refused everywhere, before anything is written", async () => {
+  const fits = { ...whole, blocks: [...boards(100), ...boards(100).map((b) => ({ ...b, id: `again-${b.id}` }))] }; // the same ones twice
+  const ok = await pub(fits);
+  assert.ok(ok.id);
+  const before = [count("pics/"), count("cards/")];
+  const over = { ...whole, blocks: boards(101, 1000) };
+  for (const body of [{ card: over }, { card: over, id: ok.id, key: ok.key }]) {
+    const r = await publish.POST(req("POST", body));
+    assert.deepEqual([r.status, (await r.json()).error], [400, "pictures"]);
+  }
+  const auth = { authorization: `Bearer ${ok.key}` };
+  for (const r of [await letters.POST(req("POST", { blocks: over.blocks })), await letter.PATCH(req("PATCH", { blocks: over.blocks }, auth), at(ok.id))]) {
+    const { error } = await r.json();
+    assert.deepEqual([r.status, error.code], [400, "too_many_pictures"]);
+    assert.match(error.message, /up to 100 .* has 101/);
+  }
+  for (const r of [await tool("create_letter", { blocks: over.blocks }), await tool("update_letter", { id: ok.id, editKey: ok.key, blocks: over.blocks })]) {
+    assert.ok(r.error);
+    assert.match(r.text, /up to 100 .* has 101/);
+  }
+  assert.deepEqual([count("pics/"), count("cards/")], before);
+  // remote ones are counted before any is fetched
+  const remote = boards(101).map((b) => ({ ...b, board: b.board.map((i) => ({ ...i, value: i.value.replace("/api/file/", "https://pictures.example/") })) }));
+  assert.equal((await publish.POST(req("POST", { card: { ...whole, blocks: remote } }))).status, 400);
+});
+
+test("a letter stored with more than 100 pictures opens, can be edited down, and is deleted", async () => {
+  const put = (id) => raw.write(`cards/${id}.json`, JSON.stringify({ card: { ...whole, blocks: boards(150) }, guests: [], key: store.hashKey("m".repeat(32)), createdAt: 1, updatedAt: 1 }));
+  const key = "m".repeat(32), save = (id, blocks) => publish.POST(req("POST", { card: { ...whole, blocks }, id, key }));
+  put("manyPics01");
+  assert.ok(await store.loadCard("manyPics01"));
+  assert.equal((await save("manyPics01", boards(151))).status, 400);
+  assert.equal((await save("manyPics01", [text("only the words"), ...boards(150)])).status, 200);
+  assert.equal((await save("manyPics01", boards(120))).status, 200);
+  assert.equal((await save("manyPics01", boards(130))).status, 400);
+  assert.equal((await letter.PATCH(req("PATCH", { blocks: boards(90) }, { authorization: `Bearer ${key}` }), at("manyPics01"))).status, 200);
+  assert.equal((await remove("manyPics01", key)).status, 204);
+  assert.equal(await store.loadCard("manyPics01"), null);
+  put("manyPics02");
+  assert.equal((await remove("manyPics02", key)).status, 204);
 });
 
 test("deleting wins over saves that were under way", async () => {

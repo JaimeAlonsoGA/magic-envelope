@@ -303,6 +303,10 @@ test("a new letter can be answered without setting anything; a party keeps its R
   await axe(page);
   await panel(page).getByRole("button", { name: "Eliminar", exact: true }).click();
   await expect.poll(types).not.toContain("reply");
+  // and it comes back from Add, among what suits a letter
+  await page.getByRole("button", { name: "Añadir", exact: true }).click();
+  await panel(page).locator("[data-group=suggested]").getByRole("button", { name: "Carta de respuesta" }).click();
+  await expect.poll(types).toContain("reply");
 });
 
 test("a letter published before doesn't change by itself", async ({ page }) => {

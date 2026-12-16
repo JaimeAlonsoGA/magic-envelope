@@ -1,6 +1,7 @@
 "use client";
 
 import { nanoid } from "nanoid";
+import { browserHeader } from "../browser-id";
 import { allDrafts, getDraft, onDrafts, putDrafts } from "../drafts";
 import { Card, type Draft } from "../model";
 import { activeTag, forgot, forgotten, getMe, setMe } from "./here";
@@ -33,7 +34,7 @@ async function call(path: string, method: string, body?: object): Promise<{ stat
   if (!navigator.onLine) throw new Stop("offline");
   const text = body && JSON.stringify(body);
   // small enough, it goes out even if the page is closing
-  const r = await fetch(`/api/account/${path}`, { method, cache: "no-store", headers: { "content-type": "application/json" }, body: text, keepalive: (text?.length ?? 0) < 30_000 })
+  const r = await fetch(`/api/account/${path}`, { method, cache: "no-store", headers: { "content-type": "application/json", ...browserHeader() }, body: text, keepalive: (text?.length ?? 0) < 30_000 })
     .catch(() => { throw new Stop(navigator.onLine ? "failed" : "offline"); });
   if (r.status === 401) throw new Stop("out");
   if (r.status === 429 || r.status >= 500) throw new Stop("failed");
@@ -50,7 +51,7 @@ function arrive(tag: string, l: Saved) {
   putDrafts((now) => {
     const d = now.find((x) => mineIs(tag)(x) && x.saved!.id === id) ?? now.find((x) => !x.saved && !!l.publishedId && x.publishedId === l.publishedId);
     if (!d) return [{ ...theirs, id: now.some((x) => x.id === id) ? nanoid(10) : id, locked: locked || undefined, saved } as Draft, ...now];
-    const rest = { run: d.run, twin: d.twin, editKey: locked ? undefined : d.editKey, locked: locked || undefined };
+    const rest = { run: d.run, twin: d.twin, editKey: locked ? undefined : d.editKey, nextKey: locked ? undefined : d.nextKey, locked: locked || undefined };
     if (d.saved?.v && !dirty(d)) return now.map((x) => (x === d ? ({ ...rest, ...theirs, id: d.id, saved } as Draft) : x));
     const { letter, copy } = merge(d.saved?.base ?? null, contentOf(d), theirs);
     const original = { ...rest, ...letter, id: d.id, saved } as Draft;
@@ -73,7 +74,7 @@ function leave(tag: string, id: string) {
     return wrote(contentOf(d), d.saved!.base) ? [{ ...unlinked(d), saved: { as: tag, id: nanoid(10), v: 0, digest: "", base: null } }] : [];
   }));
 }
-const unlinked = (d: Draft): Draft => ({ ...d, publishedId: undefined, editKey: undefined, publishedAt: undefined, publishedCard: undefined, publishedGuests: undefined, rsvpNew: undefined, locked: undefined });
+const unlinked = (d: Draft): Draft => ({ ...d, publishedId: undefined, editKey: undefined, nextKey: undefined, publishedAt: undefined, publishedCard: undefined, publishedGuests: undefined, rsvpNew: undefined, locked: undefined });
 
 async function pull(tag: string) {
   for (let i = 0; i < 100; i++) {

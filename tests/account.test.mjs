@@ -20,7 +20,7 @@ const [publish, cardRoute, upload, file, code, session, account, letterRoute, lo
 const store = await import("../src/lib/store.server.ts");
 const { clean } = await import("../src/lib/cleanup.server.ts");
 const { remove } = await import("../src/lib/records.server.ts");
-const { hostName } = await import("../src/lib/email/safe.ts");
+const { hostName, plain } = await import("../src/lib/email/safe.ts");
 const { caps } = await import("../src/lib/email/limits.ts");
 const { db } = await import("../src/lib/account/db.server.ts");
 
@@ -36,7 +36,9 @@ const req = (method, body, { headers = {}, from = ip(), url = "http://localhost/
 });
 const at = (id) => ({ params: Promise.resolve({ id }) });
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
-const picture = async () => { const f = new FormData(); f.set("file", new Blob([PNG], { type: "image/png" }), "a.png"); return (await (await upload.POST(req("POST", f))).json()).src; };
+/** `browser`: the id the app sends with what it uploads. */
+const as = (browser) => ({ headers: browser ? { "x-browser": browser } : {} });
+const picture = async (browser) => { const f = new FormData(); f.set("file", new Blob([PNG], { type: "image/png" }), "a.png"); return (await (await upload.POST(req("POST", f, as(browser)))).json()).src; };
 const name = (src) => src.split("/").pop();
 const there = async (src) => (await file.GET(req("GET"), { params: Promise.resolve({ name: name(src) }) })).status === 200;
 const card = (text, ...srcs) => ({
@@ -90,6 +92,57 @@ test("an upload no letter uses goes after three months, unless a browser says it
   assert.deepEqual([await there(lost), await there(draft)], [false, true]);
   await later(175 * DAY);
   assert.equal(await there(draft), false);
+});
+
+const VERA = "vera-------browser-01", EVE = "eve--------browser-02";
+const drop = (p, keep, browser) => cardRoute.DELETE(req("DELETE", { keep }, { headers: { "x-edit-key": p.key, ...as(browser).headers } }), at(p.id));
+
+test("a stranger can't take a picture from somebody's draft by using it and deleting their letter", async () => {
+  for (const uploader of [VERA, undefined]) { // also one from before browsers said who they were
+    const a = await picture(uploader), p = await pub({ card: card("x", a) });
+    await drop(p, [name(a)], VERA); // a draft there still shows it
+    const q = await (await publish.POST(req("POST", { card: card("mine now", a) }, as(EVE)))).json();
+    await drop(q, [], EVE);
+    assert.ok(await there(a));
+    await later(80 * DAY);
+    assert.ok(await there(a), "as long as a draft counts");
+    // she publishes that draft, and deletes it: now it goes
+    const r = await (await publish.POST(req("POST", { card: card("x", a) }, as(VERA)))).json();
+    await drop(r, [], VERA);
+    assert.equal(await there(a), false);
+  }
+});
+
+test("having seen a picture isn't enough to keep it online after its host deletes it", async () => {
+  const a = await picture(VERA), p = await pub({ card: card("x", a) });
+  const say = (browser) => pictures.POST(req("POST", { names: [name(a)] }, as(browser)));
+  assert.equal((await say(EVE)).status, 204);
+  assert.equal((await say()).status, 204);
+  const media = await api("v1/media");
+  assert.equal((await media.POST(req("POST", { url: a }))).status, 200);
+  await drop(p, [], VERA);
+  assert.equal(await there(a), false);
+});
+
+test("a picture a letter stops showing stays if another draft in that browser has it", async () => {
+  const [a, b] = [await picture(), await picture()];
+  const p = await pub({ card: card("x", a) });
+  await publish.POST(req("POST", { card: card("x", b), id: p.id, key: p.key, keep: [name(a)] }, as(VERA)));
+  await later(3 * DAY);
+  assert.ok(await there(a));
+  await later(95 * DAY);
+  assert.equal(await there(a), false);
+});
+
+test("deleting everything takes what was uploaded and never used, and only what that browser uploaded", async () => {
+  await enter(someone("host"));
+  const [never, used, theirs, shared] = [await picture(VERA), await picture(VERA), await picture(EVE), await picture(VERA)];
+  await save("draft00001", { card: card("x", used) });
+  const other = await pub({ card: card("somebody else's", shared) });
+  assert.equal((await account.DELETE(req("DELETE", { pictures: [never, used, theirs, shared].map(name) }, as(VERA)))).status, 204);
+  assert.deepEqual([await there(never), await there(used), await there(theirs), await there(shared)], [false, false, true, true]);
+  await drop(other, []);
+  assert.equal(await there(shared), false);
 });
 
 test("deleting everything takes the pictures an earlier version showed, saved or published", async () => {
@@ -203,6 +256,24 @@ test("codes to sign in, invitations and codes to send come out of different part
   for (const d of [10, 100, 3000, 50_000]) { const c = caps(d); assert.ok(c.known + c.enter + c.guests <= d && c.host <= c.guests); }
 });
 
+test("someone with several accounts can't use up the codes of browsers that already got in", async () => {
+  const { take } = await import("../src/lib/email/limits.ts");
+  let tally = {};
+  const go = (kind, ip, who) => { const r = take(tally, { kind, ip }, [who], 100); tally = r.tally; return r.ok[0]; };
+  const got = (n, f) => Array.from({ length: n }, f).filter(Boolean).length;
+  // three accounts of their own from one connection, then one account from many
+  assert.equal(got(30, (_, i) => go("known", "eve", `eve${i % 3}`)), caps(100).knownIp);
+  assert.equal(got(30, (_, i) => go("known", `eve${i}`, "eve4")), 3);
+  assert.ok(go("known", "vera", "vera"), "someone else still has theirs");
+  // and if that part does run out, they take one of the others
+  process.env.EMAIL_DAILY_CAP = "10"; // one for known browsers, two for the rest
+  const from = realNow() + 40 * DAY; // a day nobody sent anything
+  Date.now = () => from;
+  const codes = async () => { const email = someone("known"); const s = await import("../src/lib/email/sending.server.ts"); return s.sendCode(email, "123456", "en", ip(), "known"); };
+  assert.deepEqual([await codes(), await codes(), await codes(), await codes()], ["sent", "sent", "sent", "full"]);
+  process.env.EMAIL_DAILY_CAP = "1000";
+});
+
 test("asking not to be emailed doesn't block codes to sign in, and can be undone after marking one as spam", async () => {
   const email = someone("guest");
   next.newBrowser();
@@ -261,8 +332,15 @@ test("an email always says it's from Magic Envelope; three reports stop its host
 
 test("nobody signs as us, as a company or as a security team; ordinary names go through", () => {
   const no = ["Magic Envelope", "Magic-Envelope Security", "M a g i c Envelope", "Mаgic Envelope", "Мagic Еnvelope", "Magіс Envеlоре", "MAGIC​ENVELOPE", "Magik Envelope", "Mágic Énvelope", "Μagic Εnvelope", "Ⓜagic Envelope",
-    "PayPal Security", "PаyPal", "PayPaI", "P4yPal", "Pay Pal", "Equipo de seguridad", "Sécurité", "Sicherheit", "SUPPORT", "S e c u r i t y", "Soporte", "Banco", "DHL", "Amazon Prime", "Admin", "Microsoft 365", "Google"];
+    "PayPal Security", "PаyPal", "PayPaI", "P4yPal", "Pay Pal", "Equipo de seguridad", "Sécurité", "Sicherheit", "SUPPORT", "S e c u r i t y", "Soporte", "Banco", "DHL", "Amazon Prime", "Admin", "Microsoft 365", "Google",
+    "Correos", "Correos España", "Santander", "Banco Santander", "La Caixa", "CaixaBank", "Apple", "Apple ID", "Apple Support", "Visa", "DGT", "Guardia Civil", "Guardia CiviI", "Policía Nacional", "Atención al cliente", "Servicio Técnico",
+    "Agencia Tributaria", "Seguridad Social", "Hacienda", "HSBC", "Openbank", "Chase", "Booking", "Wallapop", "Mercadona", "Tu banco", "La Policía", "Securityteam", "Security‐Team", "Ma\u200dgic Enve\u200dlope", "Magic Env", "Magic Envlope", "Info Vercel", "Bob Official"];
   for (const x of no) assert.equal(hostName(x), null, x);
-  const yes = ["Vera", "Ana y Luis", "Familia Santander", "José María", "Núria Güell", "Jürgen Groß", "Zoë", "Анна Иванова", "Μαρία", "李小龙", "محمد", "Chase Banks", "Peña Los 4 Gatos", "Ximena O'Hara", "Los primos 🎉", "Visa Niemi", "Apple Martin", "Claude & Co", "Iker B.", "CEIP San José 2B", "Magda Lope", "Adminda Pérez"];
+  const yes = ["Vera", "Ana y Luis", "Familia Santander", "José María", "Núria Güell", "Jürgen Groß", "Zoë", "Анна Иванова", "Μαρία", "李小龙", "محمد", "Chase Banks", "Peña Los 4 Gatos", "Ximena O'Hara", "Los primos 🎉", "Visa Niemi", "Apple Martin", "Claude & Co", "Iker B.", "CEIP San José 2B", "Magda Lope", "Adminda Pérez",
+    "Ana Mazón", "Paula Mazón", "Carlos Mazón", "Eric Loud", "José Banco", "Marc Banks", "Luis Resendiz", "Max Gmailer", "Ángel Banquero", "Tía Bank", "Kate Police", "Norman Mailer", "Abuela Poli", "J. R. R.", "Elena 90", "Lola5", "Sara & Tom", "Dr. House", "Amélie", "👩‍👩‍👧 Vera", "Magic Johnson", "Iris y Team"];
   for (const x of yes) assert.ok(hostName(x), x);
+});
+
+test("what a host writes never reaches an email as an address to tap", () => {
+  for (const [from, to] of [["evil.\u200dcom", "evil. com"], ["go to 1.2.3.4/login now", "go to now"], ["http://10.0.0.1:8080/x", ""], ["evil。com", "evil. com"], ["12.11.2026, 19.30", "12.11.2026, 19.30"], ["👩‍👩‍👧 party", "👩‍👩‍👧 party"]]) assert.equal(plain(from, 90), to, from);
 });

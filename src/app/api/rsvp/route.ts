@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { asksRsvp } from "@/lib/blocks";
 import { NoteText, RsvpName } from "@/lib/model";
-import { limited } from "@/lib/ratelimit.server";
+import { connectionMark } from "@/lib/email/secret.server";
+import { connectionOf, limited } from "@/lib/ratelimit.server";
 import { repliesOn, saveNote } from "@/lib/replies.server";
 import { RSVP_ANSWERS, loadPublished, saveRsvp } from "@/lib/store.server";
 
@@ -29,7 +30,7 @@ export async function POST(req: Request) {
   if (!letter) return fail("not_found", 404);
   if (!asksRsvp(letter.card)) return fail("closed", 409);
   // no name: pages opened before the shared link asked for one still count, as before
-  const who = await saveRsvp(id, letter.guestId ?? { name, device }, answer);
+  const who = await saveRsvp(id, letter.guestId ?? { name, device, from: connectionMark(`rsvp:${id}`, connectionOf(req)) }, answer);
   if (who && note !== undefined && device) {
     // the answer is in; say it if the note can't be. Taking one away always works
     const taken = !note || (repliesOn() && !letter.closed);

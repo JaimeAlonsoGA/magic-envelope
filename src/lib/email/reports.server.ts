@@ -6,6 +6,8 @@ import { keyed, same } from "./secret.server";
  * "Report this email", and stopping a host. Whoever got an email can report it, once; the link in it says which
  * letter, which guest and which host. When three different mailboxes report a host, their emails stop until we look
  * (scripts/reports.mjs). Hosts are known by the same keyed hash as everywhere else: there is no address here.
+ * A letter's own page has a link to report it too. Anyone can open that one, so however many times it's used it only
+ * asks us to look: if it took letters down by itself, a stranger could take down anybody's.
  */
 type Reports = { at: number; letters: Record<string, Record<string, number>>; people: string[] };
 type Block = { at: number; why: "reports" | "us" };
@@ -48,8 +50,34 @@ export async function listReports() {
   }
   return [...out, ...[...blocked].map((host) => ({ host, blocked: true, last: "", people: 0, letters: [] as string[] }))];
 }
-/** Reports nobody added to in 90 days go. What is stopped stays stopped. */
+type LetterReport = { first: number; at: number; times: number; from: string[] };
+const letterPath = (id: string) => `mail/letter-report/${id}.json`;
+const MANY = 200;
+/** A letter was reported from its page. `from`: a mark of the connection. Says how many have, if this one is new. */
+export async function reportLetter(id: string, from: string | null): Promise<number | null> {
+  let many: number | null = null;
+  await update<LetterReport>(letterPath(id), (now) => {
+    const had = now?.from ?? [], known = from !== null && had.includes(from);
+    many = known ? null : Math.min(MANY, (now?.times ?? 0) + 1);
+    return known || had.length >= MANY ? null : { first: now?.first ?? Date.now(), at: Date.now(), times: many!, from: from ? [...had, from] : had };
+  });
+  if (many) console.error(`letter: reported, ${id} (${many})`);
+  return many;
+}
+export async function listLetterReports() {
+  const out = [];
+  for (const { name } of await names("mail/letter-report/")) {
+    const r = await read<LetterReport>(name);
+    if (r) out.push({ letter: name.slice("mail/letter-report/".length, -5), people: r.times, first: new Date(r.first).toISOString(), last: new Date(r.at).toISOString() });
+  }
+  return out.sort((a, b) => b.people - a.people || (a.last < b.last ? 1 : -1));
+}
+/** Looked at: it leaves the list. */
+export const clearLetterReport = async (id: string) => !!(await take<LetterReport>(letterPath(id), () => true));
+
+/** Reports of a host nobody added to in 90 days go, and those of a letter after 90. What is stopped stays stopped. */
 export async function sweepReports() {
   const old = Date.now() - 90 * 24 * 3600_000;
+  for (const { name } of await names("mail/letter-report/")) await take<LetterReport>(name, (r) => r.first < old); // from the first one, whoever came after
   for (const { name, at } of await names("mail/report/")) if (at < old) await take<Reports>(name, (r) => r.at < old);
 }

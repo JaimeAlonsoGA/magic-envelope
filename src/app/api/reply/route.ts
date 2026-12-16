@@ -4,8 +4,9 @@ import { sameOrigin } from "@/lib/account/http.server";
 import { answer, done, fail, json } from "@/lib/account/route.server";
 import { asksReply } from "@/lib/blocks";
 import { tellOwner } from "@/lib/email/notice.server";
+import { connectionMark } from "@/lib/email/secret.server";
 import { ReplyInput } from "@/lib/model";
-import { ipOf, limited } from "@/lib/ratelimit.server";
+import { connectionOf, limited } from "@/lib/ratelimit.server";
 import { TOKEN, readWithToken, repliesOn, reportReply, saveReply } from "@/lib/replies.server";
 import { loadPublished } from "@/lib/store.server";
 
@@ -27,9 +28,9 @@ export async function POST(req: Request) {
   const letter = await loadPublished(id, g);
   if (!letter) return fail("gone", 404);
   if (!repliesOn() || letter.closed || !asksReply(letter.card)) return fail("closed", 409);
-  const { result, tell } = await saveReply(id, letter.card, letter.guestId ?? null, token, n, input);
+  const { result, tell } = await saveReply(id, letter.card, letter.guestId ?? null, token, n, input, connectionMark(`reply:${id}`, connectionOf(req)));
   if (result !== "ok") return fail(result, result === "gone" ? 404 : 409);
-  if (tell) after(() => tellOwner(id, letter.card, ipOf(req)));
+  if (tell) after(() => tellOwner(id, letter.card, connectionOf(req)));
   return done();
 }
 

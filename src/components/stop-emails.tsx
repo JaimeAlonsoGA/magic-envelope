@@ -33,25 +33,25 @@ export function StopEmails({ token, lang }: { token: string | null; lang: Lang |
   );
 }
 
-/** "Report it". Opening it changes nothing: it takes a tap. */
-export function ReportEmail({ token, lang }: { token: string | null; lang: Lang | null }) {
+/** "Report it": an email, by the pass in its link, or a letter, from its page. Opening it changes nothing: it takes a tap. */
+export function Report({ token, letter, lang }: { token: string | null; letter: string | null; lang: Lang | null }) {
   const mine = useLang(), l = lang ?? mine;
-  const t = EMAIL_TEXT[l].reportPage, { bad, failed } = EMAIL_TEXT[l].stopPage;
+  const t = { ...EMAIL_TEXT[l].reportPage, ...(letter ? EMAIL_TEXT[l].reportLetter : {}) }, { bad, failed } = EMAIL_TEXT[l].stopPage;
   const [state, setState] = useState<"ask" | "busy" | "done" | "failed">("ask");
   usePageMeta(l, t.title);
   const go = async () => {
     if (state === "busy") return;
     setState("busy");
-    const r = await fetch(`/api/email/report?t=${encodeURIComponent(token!)}`, { method: "POST" }).catch(() => null);
+    const r = await (letter ? fetch("/api/report", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: letter }) }) : fetch(`/api/email/report?t=${encodeURIComponent(token!)}`, { method: "POST" })).catch(() => null);
     setState(r?.ok ? "done" : "failed");
   };
   return (
     <main lang={l} className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-5 px-6 text-center font-hand">
       <p className="text-6xl" aria-hidden>✉</p>
       <h1 className="text-3xl font-bold">{t.title}</h1>
-      {state !== "done" && <p className="text-lg text-muted">{token ? t.text : bad}</p>}
+      {state !== "done" && <p className="text-lg text-muted">{token || letter ? t.text : bad}</p>}
       <p role="status" className="text-lg empty:hidden">{state === "done" ? t.done : state === "failed" ? failed : null}</p>
-      {token && state !== "done" && <SketchButton tone="wax" aria-disabled={state === "busy"} onClick={() => void go()}>{t.go}</SketchButton>}
+      {(token || letter) && state !== "done" && <SketchButton tone="wax" aria-disabled={state === "busy"} onClick={() => void go()}>{t.go}</SketchButton>}
     </main>
   );
 }

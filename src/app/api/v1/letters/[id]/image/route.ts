@@ -1,6 +1,8 @@
 import { SHORT } from "@/lib/cache";
 import { fileSlug, listTitle } from "@/lib/blocks";
-import { limited } from "@/lib/ratelimit.server";
+import { spend } from "@/lib/budget.server";
+import { noMoreImages } from "@/lib/render-limit.server";
+import { connectionOf, limited } from "@/lib/ratelimit.server";
 import { renderLetters, type ImageFormat } from "@/lib/render.server";
 import { loadPublished } from "@/lib/store.server";
 
@@ -20,6 +22,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/v1/letters/[id]/
   const format: ImageFormat = q.get("format") === "jpeg" ? "jpeg" : "png";
   const data = await loadPublished(id, g);
   if (!data || (g && !data.guestId)) return Response.json({ error: { code: "not_found", message: "Unknown letter or guest." } }, { status: 404 });
+  if (!(await spend("render", connectionOf(req)))) return noMoreImages(req, data.card.lang);
   const [img] = await renderLetters(id, [g ?? null], format);
   const ext = format === "jpeg" ? "jpg" : "png";
   const filename = fileSlug(data.guestName ? `${listTitle(data.card)}-${data.guestName}` : listTitle(data.card));

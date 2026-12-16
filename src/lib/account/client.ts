@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { allDrafts } from "../drafts";
+import { browserHeader, forgetUploads, uploads } from "../browser-id";
+import { allDrafts, picturesHere } from "../drafts";
 import type { Lang } from "../model";
 import { isNative } from "../native";
 import { activeTag, getMe, onMe, setMe, type Me } from "./here";
@@ -20,7 +21,7 @@ const listeners = new Set<() => void>();
 const set = (p: Partial<State>) => { state = { ...state, ...p }; listeners.forEach((l) => l()); };
 
 async function ask(path: string, method = "GET", body?: object): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
-  const r = await fetch(`/api/account${path}`, { method, cache: path === "/on" ? "default" : "no-store", ...(body ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) }).catch(() => null);
+  const r = await fetch(`/api/account${path}`, { method, cache: path === "/on" ? "default" : "no-store", ...(body ? { headers: { "content-type": "application/json", ...browserHeader() }, body: JSON.stringify(body) } : {}) }).catch(() => null);
   return { ok: !!r?.ok, status: r?.status ?? 0, data: r && r.status !== 204 ? ((await r.json().catch(() => ({}))) as Record<string, unknown>) : {} };
 }
 const why = (r: { data: Record<string, unknown> }) => (typeof r.data.error === "string" ? r.data.error : "failed") as EnterError;
@@ -150,10 +151,12 @@ function forgetHere(me: Me, s: Awaited<ReturnType<typeof sync>>) {
   s.clearDevice(me.tag);
   try { localStorage.removeItem("me:host"); } catch {} // their name, address and permission to send
 }
-/** Deletes everything, on the server and here. */
+/** Deletes everything, on the server and here. Also what was uploaded from here and no draft that stays shows. */
 export async function deleteAll(): Promise<"ok" | "left" | "again" | "failed"> {
-  const me = getMe(), r = await ask("", "DELETE");
+  const me = getMe(), stay = picturesHere((d) => d.saved?.as !== me?.tag), pictures = uploads().filter((n) => !stay.has(n));
+  const r = await ask("", "DELETE", { pictures });
   if (!r.ok) return r.data.error === "again" ? "again" : "failed";
+  forgetUploads(pictures);
   if (me) forgetHere(me, await sync());
   setMe(null);
   set({ details: null });

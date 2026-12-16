@@ -1,5 +1,6 @@
 import "server-only";
 import { after } from "next/server";
+import { sweepUsage } from "./budget.server";
 import { hasDatabase, ready } from "./account/db.server";
 import { complain } from "./account/http.server";
 import { copyShows, removeAccount, tidy } from "./account/letters.server";
@@ -27,6 +28,7 @@ export async function clean(): Promise<{ done: number; failed: number } | null> 
   }
   await sweep().catch((e) => complain("sweep", e));
   await sweepReported().catch((e) => complain("sweep", e));
+  await sweepUsage().catch((e) => complain("usage", e));
   if (hasDatabase() && (await ready())) await tidy().catch((e) => complain("tidy", e));
   return out;
 }

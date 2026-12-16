@@ -2,6 +2,7 @@
 
 import { Copy, Loader2, MessageCircle, Share2 } from "lucide-react";
 import { useLang, useUI } from "@/lib/locale";
+import { MAX_PICTURES } from "@/lib/pictures";
 import type { PublishError } from "@/lib/publish";
 import { ACCOUNT_TEXT } from "@/lib/ui-account";
 import { SketchButton } from "../sketch";
@@ -9,7 +10,7 @@ import type { Delivery } from "./use-delivery";
 
 export function useErrorText() {
   const ui = useUI(), a = ACCOUNT_TEXT[useLang()];
-  return (e: PublishError | null) => (e === "signin" ? a.needed : e === "changed" ? a.changed : e === "offline" ? ui.landing.offline : e === "limit" ? ui.invite.limit : ui.invite.failed);
+  return (e: PublishError | null) => (e === "signin" ? a.needed : e === "changed" ? a.changed : e === "old" ? `${a.deadLink} ${a.askNew}` : e === "offline" ? ui.landing.offline : e === "limit" ? ui.invite.limit : e === "pictures" ? ui.tooManyPictures(MAX_PICTURES) : e === "long" ? ui.letterTooLong : ui.invite.failed);
 }
 
 /** What came of a tap, right under it: creating the link, one more tap to finish, or what went wrong. */
