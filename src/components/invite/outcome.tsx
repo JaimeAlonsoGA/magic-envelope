@@ -1,0 +1,34 @@
+"use client";
+
+import { Copy, Loader2, MessageCircle, Share2 } from "lucide-react";
+import { useUI } from "@/lib/locale";
+import type { PublishError } from "@/lib/publish";
+import { SketchButton } from "../sketch";
+import type { Delivery } from "./use-delivery";
+
+export function useErrorText() {
+  const ui = useUI();
+  return (e: PublishError | null) => (e === "offline" ? ui.landing.offline : e === "limit" ? ui.invite.limit : ui.invite.failed);
+}
+
+/** What came of a tap, right under it: creating the link, one more tap to finish, or what went wrong. */
+export function Outcome({ d, where, error = null }: { d: Delivery; where: string; error?: PublishError | null }) {
+  const ui = useUI();
+  const text = useErrorText();
+  const r = d.ready?.where === where ? d.ready : null;
+  return (
+    <div role="status" className="text-base empty:hidden">
+      {d.busy === where && <p className="flex min-h-9 items-center gap-2 pt-1 text-sm text-muted"><Loader2 size={15} className="animate-spin" aria-hidden /> {ui.invite.creating}</p>}
+      {d.failed === where && <p className="pt-2 text-wax">{text(error)}</p>}
+      {r && (
+        <p className="pop flex flex-wrap items-center gap-x-3 gap-y-1 pt-2">
+          {ui.invite.ready}
+          <SketchButton size="sm" tone="wax" className="min-h-11" onClick={r.run}>
+            {r.kind === "copy" ? <Copy size={16} aria-hidden /> : r.kind === "open" ? <MessageCircle size={16} aria-hidden /> : <Share2 size={16} aria-hidden />}
+            {r.kind === "copy" ? ui.copy : r.kind === "open" ? ui.invite.open(r.via === "email" ? ui.invite.email : "WhatsApp") : ui.invite.share}
+          </SketchButton>
+        </p>
+      )}
+    </div>
+  );
+}

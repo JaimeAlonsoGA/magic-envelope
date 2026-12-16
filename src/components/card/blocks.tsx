@@ -1,12 +1,12 @@
 "use client";
 
 import {
-  CalendarPlus, Camera, Check, Copy, Gift, HelpCircle, Link2, Map as MapIcon, MapPin, Music, Shirt, Video, X,
+  CalendarPlus, Camera, Check, Copy, Gift, Link2, Map as MapIcon, MapPin, Music, Shirt, Video,
 } from "lucide-react";
 import QRCode from "qrcode";
 import { Fragment, useEffect, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import {
-  composeLinks, dateParts, formatDate, googleCalendarUrl, hostOf, icsFile, mapsEmbed, mapsUrl, musicEmbed,
+  dateParts, formatDate, googleCalendarUrl, hostOf, icsFile, mapsEmbed, mapsUrl, musicEmbed,
 } from "@/lib/actions";
 import { BLOCK_ICON, DIGITAL_ONLY, countdownTarget, isEmpty, rsvpContact } from "@/lib/blocks";
 import { val } from "@/lib/fields";
@@ -14,13 +14,14 @@ import { displayImageSrc } from "@/lib/media";
 import { useFlash, useHydrated } from "@/lib/hooks";
 import { t } from "@/lib/i18n";
 import { useUI } from "@/lib/locale";
-import type { Block, BlockOf, Card, RsvpAnswer } from "@/lib/model";
-import { copy, haptic, isNative, openOutbound, prefersApp, saveFile } from "@/lib/native";
+import type { Block, BlockOf, Card } from "@/lib/model";
+import { copy, haptic, isNative, saveFile } from "@/lib/native";
 import { SHAPE, type Resolved } from "@/lib/styles";
 import { fallbackName, splitName } from "@/lib/personalize";
 import { whenTime } from "@/lib/when";
 import { Stamp } from "../craft";
 import { Placeholder } from "../selectable";
+import { RsvpForm } from "./rsvp";
 
 export type Ctx = {
   card: Card; style: Resolved; title: string; shareUrl: string; where?: string;
@@ -79,7 +80,7 @@ function Named({ text, ctx }: { text: string; ctx: Ctx }) {
         <Fragment key={i}>
           <Glyphs text={p} flat={ctx.flat} />
           {i < parts.length - 1 && (ctx.editing
-            ? <span className="rounded-sm underline decoration-dotted decoration-2 underline-offset-4" title={ui.guests.insertName}>{name}</span>
+            ? <span className="rounded-sm underline decoration-dotted decoration-2 underline-offset-4" title={ui.guestName}>{name}</span>
             : <Glyphs text={name} flat={ctx.flat} />)}
         </Fragment>
       ))}
@@ -96,13 +97,17 @@ function Framed({ ctx, className = "", children }: { ctx: Ctx; className?: strin
   return <div className={`${SHAPE[ctx.style.shape].box} ${className}`}>{children}</div>;
 }
 
+const actionLook = (ctx: Ctx) => ({
+  className: `inline-flex min-h-11 items-center gap-2 px-5 py-1.5 text-[calc(.95rem*var(--c-body-scale))] transition-[background-color,transform,box-shadow,filter] duration-150
+    active:scale-[.97] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-4 ${SHAPE[ctx.style.shape].action}`,
+  style: { fontFamily: "var(--c-body)" },
+});
+
 /** Guest action (calendar, directions, RSVP…). Link when `href`, button otherwise. */
 function Action({ ctx, href, onClick, children }: { ctx: Ctx; href?: string; onClick?: (e?: MouseEvent<HTMLAnchorElement>) => void; children: ReactNode }) {
   // https stays in the browser. mailto/sms are only the phone fallback, so they must not open a blank tab.
   const web = !!href && /^https?:/i.test(href);
-  const cls = `inline-flex min-h-10 items-center gap-2 px-5 py-1.5 text-[calc(.95rem*var(--c-body-scale))] transition-[background-color,transform,box-shadow,filter] duration-150
-    active:scale-[.97] focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-4 ${SHAPE[ctx.style.shape].action}`;
-  const font = { fontFamily: "var(--c-body)" };
+  const { className: cls, style: font } = actionLook(ctx);
   if (href) return <a href={href} {...(web ? { target: "_blank", rel: "noopener noreferrer" } : {})} className={cls} style={font} onClick={(e) => { haptic(); onClick?.(e); }}>{children}</a>;
   return <button type="button" className={cls} style={font} onClick={() => { haptic(); onClick?.(); }}>{children}</button>;
 }
@@ -175,7 +180,7 @@ export function RenderBlock({ b, ctx, ghost }: { b: Block; ctx: Ctx; ghost?: boo
     case "divider": return <Divider style={b.style} />;
     case "stamp": return <Stamp id={b.stamp as Exclude<typeof b.stamp, "">} className="mx-auto h-24 w-auto" />;
     case "music":
-      return <iframe src={musicEmbed(b.href)!} title="music" className="no-print h-[152px] w-full rounded-xl border-0" loading="lazy" allow="autoplay; clipboard-write; encrypted-media" />;
+      return <iframe src={musicEmbed(b.href)!} title={t(ctx.card.lang).guest.musicFrame} className="no-print h-[152px] w-full rounded-xl border-0" loading="lazy" allow="autoplay; clipboard-write; encrypted-media" />;
   }
 }
 
@@ -222,7 +227,7 @@ function Place({ b, ctx }: { b: BlockOf<"place">; ctx: Ctx }) {
       {showAddress && <div className="opacity-80" style={{ fontFamily: "var(--c-body)", fontSize: "calc(1rem * var(--c-body-scale))" }}><Glyphs text={address} flat={ctx.flat} /></div>}
       {address && live(ctx, b) && (
         <>
-          <iframe title="map" src={mapsEmbed(address)} loading="lazy" className="no-print mt-3 h-44 w-full rounded-sm border-0" />
+          <iframe title={t(ctx.card.lang).guest.mapFrame} src={mapsEmbed(address)} loading="lazy" className="no-print mt-3 h-44 w-full rounded-sm border-0" />
           <div className="no-print pt-2"><Action ctx={ctx} href={mapsUrl(address)}><MapIcon size={16} />{t(ctx.card.lang).guest.map}</Action></div>
         </>
       )}
@@ -281,11 +286,11 @@ function Qr({ b, ctx }: { b: BlockOf<"qr">; ctx: Ctx }) {
 
 function Rsvp({ b, ctx }: { b: BlockOf<"rsvp">; ctx: Ctx }) {
   const g = t(ctx.card.lang).guest;
-  const contact = rsvpContact(b)!;
-  const deadline = val("date", b.deadline) && <div className="text-sm opacity-70">{g.deadline} {formatDate(b.deadline!, ctx.card.lang, { day: "numeric", month: "long" })}</div>;
+  const contact = rsvpContact(b);
+  const deadline = val("date", b.deadline) && <div className="text-sm opacity-80">{g.deadline} {formatDate(b.deadline!, ctx.card.lang, { day: "numeric", month: "long" })}</div>;
   if (!live(ctx, b)) {
-    // Printed RSVP: who to answer and how, as text.
-    const via = b.channel === "email" ? contact : `${b.channel === "whatsapp" ? "WhatsApp " : ""}${contact.replace(/^(\+\d{2})(\d{3})(\d{3})(\d+)$/, "$1 $2 $3 $4")}`;
+    // Printed RSVP: who to answer and how, as text (a block without a contact never gets here).
+    const via = !contact ? "" : b.channel === "email" ? contact : `${b.channel === "whatsapp" ? "WhatsApp " : ""}${contact.replace(/^(\+\d{2})(\d{3})(\d{3})(\d+)$/, "$1 $2 $3 $4")}`;
     return (
       <div className="space-y-1 text-center">
         <div style={{ ...subFont, fontSize: "calc(1.2rem * var(--c-sub-scale))" }}>{g.rsvpFlat}</div>
@@ -294,29 +299,10 @@ function Rsvp({ b, ctx }: { b: BlockOf<"rsvp">; ctx: Ctx }) {
       </div>
     );
   }
-  // A message a person would write: thanks to the host (the signature), the answer, and who it's from.
-  const host = ctx.card.blocks.find((x) => x.type === "signature")?.text.trim() || undefined;
-  const message = (a: RsvpAnswer) => `${g.reply.thanks(host)} ${g.reply[a]}${ctx.guestName ? `\n— ${ctx.guestName}` : ""}`;
-  // the answer is also kept for the host's guest list (sendBeacon survives leaving for WhatsApp)
-  const record = (answer: RsvpAnswer) => ctx.rsvpKey && navigator.sendBeacon?.("/api/rsvp", new Blob([JSON.stringify({ ...ctx.rsvpKey, answer })], { type: "application/json" }));
-  const opts = [["yes", g.attending, Check], ["maybe", g.maybe, HelpCircle], ["no", g.notAttending, X]] as const;
   return (
-    <div className="no-print space-y-3 text-center">
-      <div className="flex flex-wrap justify-center gap-2">
-        {opts.map(([answer, label, I]) => {
-          const text = message(answer);
-          const links = composeLinks(b.channel, contact, text, ctx.title);
-          return (
-            <Action key={answer} ctx={ctx} href={links.web || links.app} onClick={(e) => {
-              record(answer);
-              if (!prefersApp() && !links.web) { e?.preventDefault(); copy(text); return; }
-              if (prefersApp() && links.web) { e?.preventDefault(); openOutbound(links.web, links.app); }
-            }}>
-              <I size={16} />{label}
-            </Action>
-          );
-        })}
-      </div>
+    <div className="no-print space-y-3 text-center" style={{ fontFamily: "var(--c-body)", fontSize: "calc(1rem * var(--c-body-scale))" }}>
+      <RsvpForm b={b} g={g} card={ctx.card} title={ctx.title} guestName={ctx.guestName} rsvpKey={ctx.rsvpKey} action={actionLook(ctx)}
+        inputClass="min-h-11 w-full rounded-none border-b-2 border-[color-mix(in_srgb,var(--c-ink)_45%,transparent)] bg-transparent text-[1.15em] focus:border-[var(--c-accent)]" />
       {deadline}
     </div>
   );

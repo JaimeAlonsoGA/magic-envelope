@@ -31,3 +31,18 @@ export function useFlash(ms = 1600) {
   };
   return [on, fire, () => setOn(false)] as const;
 }
+
+/**
+ * The tab's title and the page's language, for screens of the app itself: they render in the reader's
+ * language, which the server doesn't know, so the document says so once it's on screen.
+ */
+export function usePageMeta(lang: string, title?: string) {
+  useEffect(() => {
+    const before = document.documentElement.lang;
+    document.documentElement.lang = lang;
+    return () => { document.documentElement.lang = before; };
+  }, [lang]);
+  useEffect(() => {
+    if (title) document.title = `${title} · Magic Envelope`;
+  }, [title]);
+}

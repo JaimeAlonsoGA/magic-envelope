@@ -44,7 +44,8 @@ export function Field({ kind = "text", value, onChange, label, placeholder, auto
     requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(at + NAME_TOKEN.length, at + NAME_TOKEN.length); });
   };
   const spec = FIELD[kind];
-  const message = error || (touched && invalid(kind, value) && spec.hint);
+  const hints: Partial<Record<FieldKind, string>> = ui.names.hints;
+  const message = error || (touched && invalid(kind, value) && hints[kind]);
   const common = {
     value, placeholder, autoFocus, "aria-invalid": !!message || undefined, "aria-label": label ?? placeholder,
     onBlur: () => setTouched(true),
@@ -61,7 +62,7 @@ export function Field({ kind = "text", value, onChange, label, placeholder, auto
       {message && <span className="mt-1 block text-sm text-wax" role="alert">{message}</span>}
       {guestName && (
         <button type="button" onClick={insertName} className="mt-2 inline-flex items-center gap-1 rounded-full bg-violet-soft/50 px-2.5 py-1 text-sm text-ink hover:bg-violet-soft">
-          <UserPlus size={14} /> {ui.guests.insertName}
+          <UserPlus size={14} /> {ui.guestName}
         </button>
       )}
     </label>

@@ -1,8 +1,8 @@
 "use client";
 
-import { Check, RotateCcw } from "lucide-react";
+import { Check, ChevronDown, RotateCcw } from "lucide-react";
 import { cardStyle } from "@/lib/envelope";
-import { FLAGS } from "@/lib/i18n";
+import { FLAGS, t } from "@/lib/i18n";
 import { useLang, useUI } from "@/lib/locale";
 import { ENVELOPE_PAPERS } from "@/lib/mail";
 import { LANGS, type Card } from "@/lib/model";
@@ -12,9 +12,9 @@ import { StyleSwatch } from "../style-swatch";
 import { Choice } from "./field";
 
 
-const Section = ({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) => (
+const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <section className="space-y-2.5">
-    <div className="flex items-center justify-between"><h3 className="text-sm text-muted">{title}</h3>{action}</div>
+    <h2 className="text-sm text-muted">{title}</h2>
     {children}
   </section>
 );
@@ -46,8 +46,8 @@ function FontPicker({ label, value, onChange }: { label: string; value: FontId; 
   );
 }
 
-/** How a letter looks: its style, colors, fonts and language. (The envelope is edited on its own canvas.) */
-export function StylePanel({ card, setCard, link }: { card: Card; setCard: (p: Partial<Card>) => void; link: boolean }) {
+/** How it looks. Choosing a style comes first and is usually all; border, colours and fonts wait under "More options". */
+export function StylePanel({ card, setCard, envelope }: { card: Card; setCard: (p: Partial<Card>) => void; envelope: boolean }) {
   const ui = useUI();
   const appLang = useLang();
   const s = cardStyle(card);
@@ -61,7 +61,7 @@ export function StylePanel({ card, setCard, link }: { card: Card; setCard: (p: P
   return (
     <div className="space-y-6">
       <Section title={ui.theme}>
-        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,4.75rem),1fr))] gap-2.5 sm:grid-cols-5">
           {STYLE_IDS.map((id) => {
             const on = card.style === id;
             return (
@@ -76,50 +76,57 @@ export function StylePanel({ card, setCard, link }: { card: Card; setCard: (p: P
         </div>
       </Section>
 
-      <Section title={ui.customize} action={card.custom && (
-        <button type="button" onClick={() => setCard({ custom: undefined })} className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
-          <RotateCcw size={13} /> Reset
-        </button>
-      )}>
-        <Choice label={ui.border} value={custom.frame ?? "auto"} onChange={(v) => setCustom({ frame: v === "auto" ? undefined : v })}
-          options={[["auto", ui.borders.auto], ["none", ui.borders.none], ["rule", ui.borders.rule], ["ornate", ui.borders.ornate]]} />
-        <div className="flex flex-wrap gap-x-4 gap-y-1">
-          <ColorField label={ui.accent} value={s.accent} onChange={(accent) => setCustom({ accent })} />
-          <ColorField label={ui.paper} value={s.paper} onChange={(paper) => setCustom({ paper })} />
-          <ColorField label={ui.ink} value={s.ink} onChange={(ink) => setCustom({ ink })} />
-        </div>
-        {/* envelopes only exist for links; their paper comes from a curated set so it always looks right */}
-        {link && (
-          <div className="space-y-1.5">
-            <span className="text-sm text-muted">{ui.envelope}</span>
-            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={ui.envelopePaper}>
-              <button type="button" role="radio" aria-checked={!custom.envelope} title={ui.styleDefault} onClick={() => setCustom({ envelope: undefined })}
-                className={`h-9 w-12 rounded-md text-xs ring-offset-2 ring-offset-sheet ${!custom.envelope ? "ring-2 ring-violet" : "ring-1 ring-ink/15"}`}
-                style={{ background: STYLES[card.style].envelope }}>
-                <span className="rounded bg-white/70 px-1 text-[10px] text-ink">{ui.auto}</span>
-              </button>
-              {ENVELOPE_PAPERS.map((p) => (
-                <button key={p.id} type="button" role="radio" aria-checked={custom.envelope === p.color} aria-label={p.label} title={p.label}
-                  onClick={() => setCustom({ envelope: p.color })}
-                  className={`h-9 w-12 rounded-md shadow-[inset_0_0_0_1px_rgb(0_0_0/.12)] ring-offset-2 ring-offset-sheet ${custom.envelope === p.color ? "ring-2 ring-violet" : ""}`}
-                  style={{ background: p.color }} />
+      {/* on the envelope, its paper: from a curated set, so it always looks right */}
+      {envelope && (
+        <Section title={ui.envelopePaper}>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={ui.envelopePaper}>
+            <button type="button" role="radio" aria-checked={!custom.envelope} aria-label={ui.styleDefault} title={ui.styleDefault} onClick={() => setCustom({ envelope: undefined })}
+              className={`h-11 w-14 rounded-md text-xs ring-offset-2 ring-offset-sheet ${!custom.envelope ? "ring-2 ring-violet" : "ring-1 ring-ink/15"}`}
+              style={{ background: STYLES[card.style].envelope }}>
+              <span className="rounded bg-white/80 px-1 text-xs text-[#1e1e1e]">{ui.auto}</span>
+            </button>
+            {ENVELOPE_PAPERS.map((p) => (
+              <button key={p.id} type="button" role="radio" aria-checked={custom.envelope === p.color} aria-label={ui.names.papers[p.id]} title={ui.names.papers[p.id]}
+                onClick={() => setCustom({ envelope: p.color })}
+                className={`h-11 w-14 rounded-md shadow-[inset_0_0_0_1px_rgb(0_0_0/.12)] ring-offset-2 ring-offset-sheet ${custom.envelope === p.color ? "ring-2 ring-violet" : ""}`}
+                style={{ background: p.color }} />
+            ))}
+          </div>
+        </Section>
+      )}
+
+      <details className="group border-t border-dashed border-ink/15 pt-2">
+        <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-lg marker:content-none [&::-webkit-details-marker]:hidden">
+          <ChevronDown size={18} aria-hidden className="transition-transform group-open:rotate-180" /> {ui.editor.more}
+        </summary>
+        <div className="space-y-6 pt-3">
+          <Section title={ui.border}>
+            <Choice label={ui.border} value={custom.frame ?? "auto"} onChange={(v) => setCustom({ frame: v === "auto" ? undefined : v })}
+              options={[["auto", ui.borders.auto], ["none", ui.borders.none], ["rule", ui.borders.rule], ["ornate", ui.borders.ornate]]} />
+          </Section>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            <ColorField label={ui.accent} value={s.accent} onChange={(accent) => setCustom({ accent })} />
+            <ColorField label={ui.paper} value={s.paper} onChange={(paper) => setCustom({ paper })} />
+            <ColorField label={ui.ink} value={s.ink} onChange={(ink) => setCustom({ ink })} />
+          </div>
+          <FontPicker label={ui.fontTitles} value={s.head} onChange={(head) => setCustom({ head })} />
+          <FontPicker label={ui.fontText} value={s.body} onChange={(body) => setCustom({ body })} />
+          {card.custom && (
+            <button type="button" onClick={() => setCard({ custom: undefined })} className="inline-flex min-h-11 items-center gap-2 text-base text-muted hover:text-ink">
+              <RotateCcw size={16} aria-hidden /> {ui.editor.reset}
+            </button>
+          )}
+          <Section title={ui.begin.language}>
+            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={ui.begin.language}>
+              {LANGS.map((l) => (
+                <SketchButton key={l} size="sm" active={card.lang === l} role="radio" aria-checked={card.lang === l} onClick={() => setCard({ lang: l })}>
+                  {FLAGS[l]} {t(l).langName}
+                </SketchButton>
               ))}
             </div>
-          </div>
-        )}
-        <FontPicker label={ui.fontTitles} value={s.head} onChange={(head) => setCustom({ head })} />
-        <FontPicker label={ui.fontText} value={s.body} onChange={(body) => setCustom({ body })} />
-      </Section>
-
-      <Section title={ui.language}>
-        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={ui.language}>
-          {LANGS.map((l) => (
-            <SketchButton key={l} size="sm" active={card.lang === l} role="radio" aria-checked={card.lang === l} onClick={() => setCard({ lang: l })}>
-              {FLAGS[l]} <span className="uppercase">{l}</span>
-            </SketchButton>
-          ))}
+          </Section>
         </div>
-      </Section>
+      </details>
     </div>
   );
 }

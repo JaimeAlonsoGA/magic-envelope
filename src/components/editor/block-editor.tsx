@@ -7,12 +7,13 @@ import {
 import { useState } from "react";
 import { musicEmbed } from "@/lib/actions";
 import { countdownTarget, soon } from "@/lib/blocks";
-import { FIELD, val } from "@/lib/fields";
+import { val } from "@/lib/fields";
 import { imagine, uploadImage } from "@/lib/image.client";
 import { useUI } from "@/lib/locale";
 import { RSVP_CHANNELS, type Block, type BlockOf, type BoardItem, type Card } from "@/lib/model";
 import { pickPhoto } from "@/lib/native";
 import { STAMP_IDS } from "@/lib/mail";
+import type { Focus } from "@/lib/suggest";
 import type { UIText } from "@/lib/ui";
 import { parseWhen, whenTime } from "@/lib/when";
 import { imagePromptKey } from "../assistant";
@@ -25,27 +26,16 @@ type Setter<T extends Block["type"]> = (patch: Partial<BlockOf<T>>) => void;
 /* ───────────── Editors ───────────── */
 
 /** `limit`: a character/line budget (envelope slots). Letters grow freely and pass none. */
-export function BlockEditor({ b, set, card, limit }: { b: Block; set: (patch: Partial<Block>) => void; card: Card; limit?: { chars: number; lines: number } }) {
-  const ui = useUI();
+export function BlockEditor({ b, set, card, limit, focus }: { b: Block; set: (patch: Partial<Block>) => void; card: Card; limit?: { chars: number; lines: number }; focus?: Focus }) {
   const bounded = (patch: Partial<Block>) => {
     if (limit && "text" in patch && typeof patch.text === "string")
       patch = { ...patch, text: patch.text.split("\n").slice(0, limit.lines).join("\n").slice(0, limit.chars) } as Partial<Block>;
     set(patch);
   };
-  return (
-    <>
-      <BlockFields b={b} set={bounded} card={card} limit={limit} />
-      {/* every block with guest actions gets the same switch; images and print are always flat */}
-      {"interactive" in b && (
-        <Switch className="mt-5 border-t border-dashed border-ink/15 pt-4" checked={b.interactive} onChange={(interactive) => set({ interactive } as Partial<Block>)}>
-          {ui.interactive}
-        </Switch>
-      )}
-    </>
-  );
+  return <BlockFields b={b} set={bounded} card={card} limit={limit} focus={focus} />;
 }
 
-function BlockFields({ b, set, card, limit }: { b: Block; set: (patch: Partial<Block>) => void; card: Card; limit?: { chars: number; lines: number } }) {
+function BlockFields({ b, set, card, limit, focus }: { b: Block; set: (patch: Partial<Block>) => void; card: Card; limit?: { chars: number; lines: number }; focus?: Focus }) {
   const ui = useUI();
   switch (b.type) {
     case "heading":
@@ -72,24 +62,8 @@ function BlockFields({ b, set, card, limit }: { b: Block; set: (patch: Partial<B
       return <Field value={b.text} onChange={(text) => set({ text })} placeholder={ui.signature} autoFocus guestName />;
     case "image":
       return <ImageEditor b={b} set={set} />;
-    case "date": {
-      const endBad = !!parseWhen(b.end) && !!parseWhen(b.start) && whenTime(b.end) <= whenTime(b.start);
-      const allDay = !!parseWhen(b.start)?.allDay;
-      const kind = allDay ? "date" : "datetime";
-      // whole day ⇄ timed keeps the day and drops or adds a time
-      const toggle = (on: boolean) => set(on
-        ? { start: b.start.slice(0, 10), end: b.end?.slice(0, 10) }
-        : { start: `${b.start.slice(0, 10)}T19:00`, end: b.end ? `${b.end.slice(0, 10)}T23:00` : undefined });
-      return (
-        <div className="space-y-4">
-          <div key={kind} className="grid gap-4 sm:grid-cols-2">
-            <Field kind={kind} label={ui.start} value={b.start} onChange={(start) => start && set({ start })} />
-            <Field kind={kind} label={ui.end} value={b.end ?? ""} onChange={(end) => set({ end: end || undefined })} error={endBad && ui.endBeforeStart} />
-          </div>
-          <Switch checked={allDay} onChange={toggle}>{ui.allDay}</Switch>
-        </div>
-      );
-    }
+    case "date":
+      return <DateEditor b={b} set={set} />;
     case "countdown": {
       const follow = !b.to;
       const followed = countdownTarget(card, "");
@@ -100,15 +74,15 @@ function BlockFields({ b, set, card, limit }: { b: Block; set: (patch: Partial<B
             options={[["follow", ui.followDate], ["custom", ui.customDate]]} />
           {follow
             ? !followed && <p className="text-sm text-wax">{ui.noDateBlock}</p>
-            : <Field kind="datetime" value={b.to} onChange={(to) => to && set({ to })} />}
+            : <Field kind="datetime" label={ui.customDate} value={b.to} onChange={(to) => to && set({ to })} />}
         </div>
       );
     }
     case "place":
       return (
         <div className="space-y-4">
-          <Field label={ui.placeName} value={b.name} onChange={(name) => set({ name })} autoFocus />
-          <Field label={ui.address} value={b.address} onChange={(address) => set({ address })} />
+          <Field label={ui.placeName} value={b.name} onChange={(name) => set({ name })} autoFocus={focus !== "address"} />
+          <Field label={ui.address} value={b.address} onChange={(address) => set({ address })} autoFocus={focus === "address"} />
         </div>
       );
     case "link":
@@ -130,14 +104,18 @@ function BlockFields({ b, set, card, limit }: { b: Block; set: (patch: Partial<B
       const kind = b.channel === "email" ? "email" : "phone";
       const icons = { whatsapp: <MessageCircle size={16} />, sms: <MessageSquare size={16} />, email: <Mail size={16} /> };
       return (
-        <div className="space-y-4">
-          <Choice label={ui.replyChannel} value={b.channel} onChange={(channel) => set({ channel })}
-            options={RSVP_CHANNELS.map((c) => [c, <>{icons[c]} {c === "whatsapp" ? "WhatsApp" : c === "sms" ? "SMS" : ui.email}</>])} />
-          {/* each channel keeps its own contact, so switching never carries a value into the wrong format */}
-          <Field key={b.channel} kind={kind} label={ui.rsvpTo[b.channel]} value={b.contacts[b.channel]}
-            onChange={(v) => set({ contacts: { ...b.contacts, [b.channel]: v } })} placeholder={FIELD[kind].hint} autoFocus />
-          <p className="text-sm text-muted">{ui.rsvpHint}</p>
+        <div className="space-y-5">
+          <p className="text-base">{ui.editor.rsvpHow}</p>
           <Field kind="date" label={ui.deadline} value={b.deadline ?? ""} onChange={(deadline) => set({ deadline: deadline || undefined })} />
+          {/* answers arrive in the app; a message on top of that is the host's choice */}
+          <fieldset className="space-y-3 border-t border-dashed border-ink/15 pt-4">
+            <legend className="float-left mb-2 w-full text-base">{ui.editor.rsvpExtra}</legend>
+            <div className="clear-both"><Choice label={ui.replyChannel} value={b.channel} onChange={(channel) => set({ channel })}
+              options={RSVP_CHANNELS.map((c) => [c, <>{icons[c]} {c === "whatsapp" ? "WhatsApp" : c === "sms" ? "SMS" : ui.email}</>])} /></div>
+            {/* each channel keeps its own contact, so switching never carries a value into the wrong format */}
+            <Field key={b.channel} kind={kind} label={ui.rsvpTo[b.channel]} value={b.contacts[b.channel]}
+              onChange={(v) => set({ contacts: { ...b.contacts, [b.channel]: v } })} placeholder={kind === "email" ? ui.names.hints.email : "+34 600 000 000"} autoFocus={focus === "contact"} />
+          </fieldset>
         </div>
       );
     }
@@ -159,7 +137,7 @@ function BlockFields({ b, set, card, limit }: { b: Block; set: (patch: Partial<B
       return (
         <div className="grid grid-cols-5 gap-2 sm:grid-cols-7" role="radiogroup" aria-label={ui.stamp}>
           {STAMP_IDS.map((id) => (
-            <button key={id} type="button" role="radio" aria-checked={b.stamp === id} aria-label={id} onClick={() => set({ stamp: id })}
+            <button key={id} type="button" role="radio" aria-checked={b.stamp === id} aria-label={ui.names.stamps[id]} title={ui.names.stamps[id]} onClick={() => set({ stamp: id })}
               className={`rounded-md p-1 transition ${b.stamp === id ? "bg-violet-soft/50 ring-2 ring-violet" : "hover:bg-ink/5"}`}>
               <Stamp id={id} className="mx-auto h-14 w-auto" />
             </button>
@@ -172,6 +150,50 @@ function BlockFields({ b, set, card, limit }: { b: Block; set: (patch: Partial<B
           error={!!val("url", b.href) && !musicEmbed(b.href) && ui.musicUnsupported} />
       );
   }
+}
+
+/**
+ * A day and, if it matters, a time: two plain inputs, so "just the day" needs no switch. The end is asked for
+ * only when someone wants it.
+ */
+function DateEditor({ b, set }: { b: BlockOf<"date">; set: Setter<"date"> }) {
+  const ui = useUI();
+  const t = ui.editor;
+  const [ending, setEnding] = useState(!!b.end);
+  const day = b.start.slice(0, 10), hour = b.start.slice(11, 16);
+  const endDay = b.end?.slice(0, 10) ?? "", endHour = b.end?.slice(11, 16) ?? "";
+  // an hour typed before the day waits here: without a day there is no date to keep it in
+  const [waiting, setWaiting] = useState("");
+  const join = (d: string, h: string) => (d && h ? `${d}T${h}` : d);
+  const endFor = (d: string, h: string) => (d ? join(d, hour || h ? h || hour : "") : undefined);
+  const setDay = (d: string) => {
+    if (d && !parseWhen(d)) return;
+    const h = hour || waiting;
+    // a one-day event keeps being one when the day moves
+    set({ start: join(d, d ? h : ""), ...(b.end ? { end: d ? join(endDay === day ? d : endDay, endHour) : undefined } : {}) });
+    setWaiting(d ? "" : h);
+  };
+  const setHour = (h: string) => {
+    if (!day) return setWaiting(h);
+    set({ start: join(day, h), ...(b.end && !h ? { end: endDay || undefined } : {}) });
+  };
+  const endBad = !!parseWhen(b.end) && !!parseWhen(b.start) && (hour ? whenTime(b.end) <= whenTime(b.start) : whenTime(b.end) < whenTime(b.start));
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-4">
+        <Field kind="date" label={t.day} value={day} onChange={setDay} autoFocus />
+        <Field kind="time" label={t.hour} value={hour || waiting} onChange={setHour} />
+      </div>
+      {ending ? (
+        <div className="grid grid-cols-2 gap-4">
+          <Field kind="date" label={t.endDay} value={endDay} onChange={(d) => set({ end: endFor(d, endHour) })} error={endBad && ui.endBeforeStart} />
+          {hour && <Field kind="time" label={t.endHour} value={b.end ? endHour : ""} onChange={(h) => set({ end: h ? join(endDay || day, h) : undefined })} />}
+        </div>
+      ) : (
+        <SketchButton size="sm" disabled={!day} onClick={() => setEnding(true)}><Plus size={16} /> {t.addEnd}</SketchButton>
+      )}
+    </div>
+  );
 }
 
 function AgendaEditor({ b, set }: { b: BlockOf<"agenda">; set: Setter<"agenda"> }) {
