@@ -9,7 +9,8 @@ const Body = z.object({
   card: Card,
   id: z.string().regex(/^[\w-]{6,32}$/).optional(), // present when re-publishing
   key: z.string().min(16).max(64).optional(),
-  guests: z.array(PublicGuest).max(1000).default([]), // names only: contacts never leave the device
+  // names only, never contacts. Without a name (the host only had a phone or an email), just the id of their link
+  guests: z.array(PublicGuest.extend({ name: z.string().trim().max(80) })).max(1000).default([]),
 });
 
 export async function POST(req: Request) {

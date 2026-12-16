@@ -27,6 +27,6 @@ export async function POST(req: Request) {
   if (!letter) return fail("not_found", 404);
   if (!asksRsvp(letter.card)) return fail("closed", 409);
   // no name: pages opened before the shared link asked for one still count, as before
-  const ok = await saveRsvp(id, g && letter.guestName ? g : { name, device }, answer);
+  const ok = await saveRsvp(id, letter.guestId ?? { name, device }, answer);
   return ok ? new Response(null, { status: 204 }) : fail("full", 409);
 }

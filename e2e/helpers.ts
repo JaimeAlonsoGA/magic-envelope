@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { expect, test as base, type Page } from "@playwright/test";
 
 /** Each test comes from its own address, so the API's hourly limits never mix them up. */
@@ -75,4 +77,15 @@ export async function publish(page: Page, card: object, guests: object[] = []) {
   const r = await page.request.post("/api/publish", { data: { card, guests } });
   expect(r.ok()).toBe(true);
   return (await r.json()) as { id: string; key: string };
+}
+
+/** No accessibility problems that a scan can find, on what's on screen now. */
+export async function axe(page: Page) {
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  if (!(await page.evaluate(() => "axe" in window))) await page.evaluate(readFileSync(createRequire(__filename).resolve("axe-core/axe.min.js"), "utf8"));
+  const found = await page.evaluate(async () => {
+    const r = await (window as unknown as { axe: { run: (on: Document, o: object) => Promise<{ violations: { id: string; nodes: { html: string; failureSummary?: string }[] }[] }> } }).axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] });
+    return r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.html.slice(0, 160)} ${n.failureSummary ?? ""}`).join(" / ")}`);
+  });
+  expect(found, "accessibility").toEqual([]);
 }

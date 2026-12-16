@@ -1,0 +1,34 @@
+"use client";
+
+import { useState } from "react";
+import { EMAIL_TEXT } from "@/lib/email/text";
+import { usePageMeta } from "@/lib/hooks";
+import { useLang } from "@/lib/locale";
+import type { Lang } from "@/lib/model";
+import { SketchButton } from "./sketch";
+
+type State = "ask" | "busy" | "done" | "undone" | "stays" | "failed";
+
+export function StopEmails({ token, lang }: { token: string | null; lang: Lang | null }) {
+  const mine = useLang();
+  const l = lang ?? mine;
+  const t = EMAIL_TEXT[l].stopPage;
+  const [state, setState] = useState<State>("ask");
+  usePageMeta(l, t.title);
+  const go = async (again: boolean) => {
+    setState("busy");
+    const r = await fetch(`/api/email/stop?t=${encodeURIComponent(token!)}${again ? "&again=1" : ""}`, { method: "POST" }).catch(() => null);
+    setState(r?.ok ? (again ? "undone" : "done") : r?.status === 409 ? "stays" : "failed");
+  };
+  return (
+    <main lang={l} className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-5 px-6 text-center font-hand">
+      <p className="text-6xl" aria-hidden>✉</p>
+      <h1 className="text-3xl font-bold">{t.title}</h1>
+      <p className="text-lg text-muted">{token ? t.text : t.bad}</p>
+      <p role="status" className="text-lg empty:hidden">{state === "done" ? t.done : state === "undone" ? t.undone : state === "stays" ? t.stays : state === "failed" ? t.failed : null}</p>
+      {token && (state === "done"
+        ? <SketchButton onClick={() => void go(true)}>{t.undo}</SketchButton>
+        : state !== "stays" && <SketchButton tone="wax" aria-disabled={state === "busy"} onClick={() => { if (state !== "busy") void go(false); }}>{t.go}</SketchButton>)}
+    </main>
+  );
+}

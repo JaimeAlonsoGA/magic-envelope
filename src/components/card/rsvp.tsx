@@ -45,7 +45,7 @@ export function RsvpForm({ b, g, card, title, guestName, rsvpKey, action, inputC
   const status = useRef<HTMLDivElement>(null);
   const inputId = useId();
 
-  const asksName = !guestName;
+  const asksName = !guestName && !rsvpKey?.g; // a personal link says who it is, even when the host had no name for them
   const name = typed ?? before?.name ?? "";
   const { state, answer } = now ?? { state: before?.answer ? ("saved" as const) : ("idle" as const), answer: before?.answer };
   const contact = rsvpContact(b);

@@ -29,6 +29,11 @@ export default defineConfig({
     url: baseURL,
     timeout: 300_000,
     reuseExistingServer: false,
-    env: { BLOB_READ_WRITE_TOKEN: "", BLOB_STORE_ID: "", NEXT_PUBLIC_ASSISTANT: "on", NEXT_PUBLIC_SITE_URL: baseURL },
+    env: {
+      BLOB_READ_WRITE_TOKEN: "", BLOB_STORE_ID: "",
+      // emails are written to .data/outbox, never sent; a high cap, so the tests of one day don't use it up
+      RESEND_API_KEY: "", EMAIL_OUTBOX: "on", EMAIL_DAILY_CAP: "100000",
+      NEXT_PUBLIC_ASSISTANT: "on", NEXT_PUBLIC_SITE_URL: baseURL,
+    },
   },
 });

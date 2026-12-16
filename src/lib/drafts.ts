@@ -116,7 +116,7 @@ export function importDraft(publishedId: string, editKey: string, card: Card, gu
   const existing = read().find((d) => d.publishedId === publishedId);
   if (existing) return existing.id;
   const id = nanoid(10), now = Date.now();
-  write([adopt({ id, card, updatedAt: now, publishedId, editKey, publishedAt: now, guests, publishedCard: fingerprint(card), publishedGuests: namesOf(guests) }), ...read()]);
+  write([adopt({ id, card, updatedAt: now, publishedId, editKey, publishedAt: now, guests, publishedCard: fingerprint(card), publishedGuests: Object.fromEntries(guests.map((g) => [g.id, g.name.trim()])) }), ...read()]);
   return id;
 }
 

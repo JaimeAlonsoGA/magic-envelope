@@ -57,15 +57,16 @@ export async function loadCard(id: string): Promise<Card | null> {
 
 /**
  * A published letter as one guest sees it: the card plus *only* that guest's name.
- * The guest list itself never leaves the server.
+ * The guest list itself never leaves the server. `guestId`: the link is a guest's own, even if the host only
+ * had their phone or email and no name.
  */
-export async function loadPublished(id: string, guestId?: string): Promise<{ card: Card; guestName?: string; updatedAt?: number } | null> {
+export async function loadPublished(id: string, guestId?: string): Promise<{ card: Card; guestName?: string; guestId?: string; updatedAt?: number } | null> {
   if (!/^[\w-]{6,32}$/.test(id)) return null;
   const raw = (await readJson(`cards/${id}.json`)) as Stored | null;
   const parsed = Card.safeParse(raw?.card);
   if (!raw || !parsed.success) return null;
   const guest = guestId ? raw.guests?.find((g) => g.id === guestId) : undefined;
-  return { card: parsed.data, guestName: guest?.name, updatedAt: raw.updatedAt };
+  return { card: parsed.data, guestName: guest?.name || undefined, guestId: guest?.id, updatedAt: raw.updatedAt };
 }
 
 const keyMatches = (raw: Stored, editKey: string) => !!editKey && timingSafeEqual(Buffer.from(raw.key), Buffer.from(hashKey(editKey)));
@@ -115,7 +116,7 @@ export async function deleteCard(id: string, editKey: string): Promise<boolean> 
   if (!raw) return false;
   const answers = (await listPaths(`rsvp/${id}/`)).map((a) => a.pathname);
   const rating = (await listPaths("ratings/")).filter((p) => isLetterRating(p.pathname, id)).map((p) => p.pathname);
-  await removePaths([...answers, ...rating, ...imagesOf(raw.card).map((n) => `img/${n}`), `cards/${id}.json`]);
+  await removePaths([...answers, ...rating, ...imagesOf(raw.card).map((n) => `img/${n}`), `mail/sent/${id}.json`, `cards/${id}.json`]);
   return true;
 }
 

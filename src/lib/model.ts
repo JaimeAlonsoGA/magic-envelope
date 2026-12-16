@@ -224,12 +224,23 @@ export type Guest = z.infer<typeof Guest>;
 export const PublicGuest = Guest.pick({ id: true, name: true });
 export type PublicGuest = z.infer<typeof PublicGuest>;
 
+/** chat, mail: theirs was opened with it written (whether it was sent, only the host knows). email: Magic Envelope sent it. */
+export type SentHow = "chat" | "mail" | "link" | "share" | "email";
+export type MailState = { to: string; at: number; state: "sent" | "unreachable" };
+export type Run = { kind: "invite" | "remind"; left: string[]; of: number };
+
 export type Draft = {
   id: string;
   updatedAt: number;
   card: Card;
   guests?: Guest[];
   sent?: Record<string, number>; // guest id → when their link/image was sent from this device
+  how?: Record<string, SentHow>; // and how: what we may say about it
+  reminded?: Record<string, number>;
+  /** What we know of the email to each guest, and the address it went to. */
+  mail?: Record<string, MailState>;
+  /** Opening one chat after another: who is left, so it goes on after a reload. */
+  run?: Run;
   publishedId?: string;
   editKey?: string; // lets this device re-publish to the same link
   publishedAt?: number;

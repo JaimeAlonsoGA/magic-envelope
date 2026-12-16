@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { changes, fingerprint, named, namesOf } from "./changes";
+import { changes, fingerprint, linked, namesOf } from "./changes";
 import { getDraft, patchDraft } from "./drafts";
 import { haptic } from "./native";
 import type { Card } from "./model";
@@ -18,7 +18,7 @@ async function send(draftId: string): Promise<string> {
   const d = getDraft(draftId);
   if (!d) throw new PublishFailure("failed");
   if (!navigator.onLine) throw new PublishFailure("offline");
-  const guests = named(d.guests).map(({ id, name }) => ({ id, name: name.trim() }));
+  const guests = linked(d.guests, d.publishedGuests).map(({ id, name }) => ({ id, name: name.trim() }));
   const r = await fetch("/api/publish", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -30,7 +30,7 @@ async function send(draftId: string): Promise<string> {
   const same = getDraft(draftId)?.card === d.card;
   const now = same && card ? card : d.card;
   patchDraft(draftId, {
-    publishedId: id, editKey: key, publishedAt: Date.now(), publishedCard: fingerprint(now), publishedGuests: namesOf(d.guests), rsvpNew: undefined,
+    publishedId: id, editKey: key, publishedAt: Date.now(), publishedCard: fingerprint(now), publishedGuests: namesOf(d.guests, d.publishedGuests), rsvpNew: undefined,
     ...(same && card ? { card } : {}),
   }, false);
   return id;

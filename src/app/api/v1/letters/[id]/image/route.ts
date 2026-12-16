@@ -18,7 +18,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/v1/letters/[id]/
   const g = q.get("g") ?? undefined;
   const format: ImageFormat = q.get("format") === "jpeg" ? "jpeg" : "png";
   const [data, version] = await Promise.all([loadPublished(id, g), letterVersion(id)]);
-  if (!data || (g && !data.guestName)) return Response.json({ error: { code: "not_found", message: "Unknown letter or guest." } }, { status: 404 });
+  if (!data || (g && !data.guestId)) return Response.json({ error: { code: "not_found", message: "Unknown letter or guest." } }, { status: 404 });
   const [img] = await renderLetters(id, [g ?? null], format);
   const current = q.get("v") === String(version);
   const ext = format === "jpeg" ? "jpg" : "png";

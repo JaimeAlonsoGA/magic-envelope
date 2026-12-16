@@ -69,7 +69,7 @@ export type LetterInput = z.input<typeof LetterInput>;
 
 /** Only the fields present change; everything else (lang, style, blocks…) is kept. */
 export const LetterPatch = LetterFields.partial().extend({
-  guests: z.array(GuestIn.extend({ id: z.string().optional() })).max(1000).optional()
+  guests: z.array(z.object({ id: z.string().optional(), name: z.string().trim().max(80) }).refine((g) => g.id || g.name, { message: "A guest needs a name." })).max(1000).optional()
     .describe("The full guest list. Guests keep their id and link when matched by id or, failing that, by name."),
   addGuests: z.array(GuestIn).max(1000).optional().describe("Guests to append; existing guests and links are untouched."),
 });
@@ -111,8 +111,9 @@ export type LetterLinks = ReturnType<typeof links> & {
 /** Hints that don't block anything (a duplicate name may be two different people). */
 function warnings(guests: G[]) {
   const seen = new Map<string, number>();
-  for (const g of guests) seen.set(g.name.toLowerCase(), (seen.get(g.name.toLowerCase()) ?? 0) + 1);
-  const dup = guests.filter((g, i) => (seen.get(g.name.toLowerCase()) ?? 0) > 1 && guests.findIndex((x) => x.name.toLowerCase() === g.name.toLowerCase()) === i);
+  const named = guests.filter((g) => g.name);
+  for (const g of named) seen.set(g.name.toLowerCase(), (seen.get(g.name.toLowerCase()) ?? 0) + 1);
+  const dup = named.filter((g, i) => (seen.get(g.name.toLowerCase()) ?? 0) > 1 && named.findIndex((x) => x.name.toLowerCase() === g.name.toLowerCase()) === i);
   return dup.length ? { warnings: dup.map((g) => `"${g.name}" appears ${seen.get(g.name.toLowerCase())} times: each one gets its own link.`) } : {};
 }
 
@@ -147,7 +148,7 @@ function mergeGuests(current: G[], list?: { id?: string; name: string }[], add?:
     // ids first, then names, so a renamed guest sent with its id keeps it
     const byId = list.map((g) => (g.id ? take((c) => c.id === g.id) : undefined));
     next = list.map((g, i) => {
-      const kept = byId[i] ?? take((c) => c.name.toLowerCase() === g.name.toLowerCase());
+      const kept = byId[i] ?? take((c) => !!c.name && c.name.toLowerCase() === g.name.toLowerCase());
       return { id: kept?.id ?? nanoid(6), name: g.name };
     });
   }
@@ -237,7 +238,7 @@ export async function rsvpSummary(id: string, guests: G[]): Promise<RsvpSummary>
   const count = (a: RsvpAnswer) => records.filter((r) => r.answer === a).length;
   return {
     counts: { yes: count("yes"), maybe: count("maybe"), no: count("no"), pending: guests.filter((g) => !records.some((r) => r.guestId === g.id)).length },
-    answers: records.map((r) => ({ guestId: r.guestId, name: r.guestId ? name.get(r.guestId) ?? null : r.name, answer: r.answer, at: r.at })),
+    answers: records.map((r) => ({ guestId: r.guestId, name: r.guestId ? name.get(r.guestId) || null : r.name, answer: r.answer, at: r.at })),
   };
 }
 
