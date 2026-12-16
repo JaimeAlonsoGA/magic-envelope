@@ -73,6 +73,6 @@ export async function openEnvelope(page: Page) {
 
 export async function publish(page: Page, card: object, guests: object[] = []) {
   const r = await page.request.post("/api/publish", { data: { card, guests } });
-  expect(r.ok()).toBe(true);
+  expect(r.ok(), `${r.status()} ${r.ok() ? "" : await r.text()}`).toBe(true);
   return (await r.json()) as { id: string; key: string };
 }

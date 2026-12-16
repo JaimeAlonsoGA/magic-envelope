@@ -1,8 +1,8 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { backdrop } from "../src/lib/backdrop";
 import { contrast } from "../src/lib/color";
 import { STYLE_IDS, resolveStyle } from "../src/lib/styles";
-import { drafts, isWide, noSideScroll, openEnvelope, panel, party, publish, seed } from "./helpers";
+import { drafts, expect, isWide, noSideScroll, openEnvelope, panel, party, publish, seed, test } from "./helpers";
 
 const HINTS = /Toca para|Tap to|Touchez pour|Toque para|Tocca per|Zum Umdrehen|Antippen/i;
 const sealed = (page: Page) => page.locator("main.reveal [role=button]").first();
@@ -37,7 +37,7 @@ test("with reduced motion the same signs are there, still", async ({ page }) => 
   const { id } = await publish(page, party());
   await page.goto(`/c/${id}`);
   const at = () => sealed(page).locator("[data-tilt]").evaluate((e) => getComputedStyle(e).transform);
-  await expect.poll(at).not.toBe("none");
+  await expect.poll(at).toContain("matrix(0.99"); // tilted from the start
   const was = await at();
   await page.waitForTimeout(2500);
   expect(await at()).toBe(was);

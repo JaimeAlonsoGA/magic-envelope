@@ -65,7 +65,11 @@ CAP_SERVER_URL=http://192.168.1.20:3000 pnpm cap:android   # or cap:ios (opens A
 
 ```
 src/lib/model.ts        Zod schemas: Card, 15 Block types, kinds, themes, languages
-src/lib/blocks.ts       block registry (icons, palette, factories) + 24 templates (8 kinds × 3)
+src/lib/blocks.ts       block registry (icons, palette, factories)
+src/lib/occasions.ts    the 44 occasions: group, icon, seal, starting blocks, styles that suit them, words people use for them
+src/lib/presets.ts      what each occasion starts with, in six languages
+src/lib/backdrop.ts     the background behind an invitation, worked out from its paper and envelope
+src/lib/pages/          the words of each occasion's public page, per language; samples.ts has the examples
 src/lib/ui.ts           app UI copy, in six languages (ui-locales.ts); ui-flow.ts holds the main journey's
 src/lib/suggest.ts      what an invitation still lacks, as things to tap
 src/lib/changes.ts      do guests see the latest version? (fingerprint of what was published)
@@ -76,7 +80,6 @@ src/lib/i18n.ts         letter languages es · en · fr · pt · it · de (guest
 src/lib/fields.ts       field kinds (phone, email, url, date…): one validator for editor + renderer
 src/lib/craft.ts        seal shapes/marks & envelope geometry/palettes (shared by app and OG image)
 src/lib/color.ts        opaque shading helpers
-src/lib/themes.ts       6 themes (parchment, midnight, rose, forest, sky, ink)
 src/lib/actions.ts      calendar (.ics / Google), maps, RSVP deep links, music embeds
 src/lib/drafts.ts       drafts in localStorage (no account needed)
 src/lib/store.server.ts Vercel Blob storage, or .data/ in local dev
@@ -91,6 +94,7 @@ src/components/wizard.tsx         starting without AI: occasion → style
 
 /                 home: describe it (AI), ideas, start without AI, your invitations
 /new              without AI (?kind=&style=&lang= decide as much as they want; kind + style open the editor)
+/for, /for/[kind], /styles   the occasions and the styles, to read (other languages: /es/ocasiones, /es/invitaciones-de-…, /es/estilos)
 /edit/[id]        editor (local draft; ?fix=<block> opens on a block)
 /edit/[id]/preview  view as guest: the whole opening, nothing saved
 /edit/[id]/invite   the same screen with the panel on Invite; opening it publishes nothing
@@ -120,13 +124,14 @@ TypeScript's exhaustive switches flag every step you missed.
 
 ## Features
 
+- 44 occasions (`lib/occasions.ts`), led by event, launch, letter and party. 27 have a page of their own (`lib/paths.ts`, words in `lib/pages/`); the rest start in the app, because there is nothing to say about them that isn't already said.
 - Home: describe the celebration and the assistant writes the invitation; ideas per occasion fill in a sentence to complete. If the assistant is off (`NEXT_PUBLIC_ASSISTANT`) or fails, the occasions are the way in.
-- Without AI: occasion, then style (15, with a fitting one already chosen). The letter's language is detected and can be changed there or under Style → More options.
+- Without AI: occasion, then style (42: six that suit the occasion, the rest behind More). The letter's language is detected and can be changed there or under Style → More options.
 - Editor: from 1024 px, the invitation and its envelope on the left and a side panel on the right for everything else (add, style, a block's settings, inviting). Narrower, the panel opens from the bottom. What is missing shows in its place on the invitation.
 - App UI in six languages, following the reader; each letter has its own language
 - 15 blocks: title, text, image, date, place + map, countdown, RSVP (guests answer on the letter; a WhatsApp/SMS/email contact is optional), QR, link, schedule, dress code moodboard (colors, emojis, words, pictures), gifts (IBAN copy / registry), music (Spotify/YouTube/SoundCloud), signature, divider
 - AI images in 4 styles (storybook, medieval, sketch, photo) and photo upload
-- Six themes, custom wax-seal glyph, an envelope addressed "To: …"
+- 42 styles, custom wax-seal glyph, an envelope that says who it is for: written on it while editing, replaced by the guest's name on their own link
 - Invite (the same screen, another side of the panel): one link for everyone, plus guests (typed, pasted or from contacts; `{name}` in any text addresses each one)
   - every guest gets their own link (`/c/<id>?g=<guest>`); only *their* name is ever sent to their browser
   - the link is created on the first send, share or copy, never by opening the page or downloading (except an image with a QR to the letter itself). After later edits it says guests don't see them yet, with one tap to update.
