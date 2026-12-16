@@ -16,6 +16,8 @@ export function GET() {
       create: "POST /api/v1/letters",
       read: "GET /api/v1/letters/{id} (Authorization: Bearer <editKey>)",
       update: "PATCH /api/v1/letters/{id} (Authorization: Bearer <editKey>)",
+      newEditKey: "POST /api/v1/letters/{id}/key (Authorization: Bearer <editKey>): a new editKey, the old one stops working",
+      clearSharedAnswers: "DELETE /api/v1/letters/{id}/rsvps (Authorization: Bearer <editKey>)",
       rate: "POST /api/v1/letters/{id}/rating { stars } (Authorization: Bearer <editKey>)",
     },
   }, { headers: { "access-control-allow-origin": "*" } });

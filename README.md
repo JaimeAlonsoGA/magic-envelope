@@ -38,7 +38,7 @@ The limits above are per person and per day. A rule in Vercel's Firewall stops f
 
 Everything the app does is available without a browser:
 
-- **MCP** — `https://magic-envelope.com/api/mcp` (tools: `get_catalog`, `create_letter`, `get_letter`, `update_letter`)
+- **MCP** — `https://magic-envelope.com/api/mcp` (tools: `get_catalog`, `create_letter`, `get_letter`, `update_letter`, `delete_letter`, `clear_shared_answers`, `new_edit_key`, `rate_app`). What guests typed comes marked `untrusted`, with a notice: anything new that brings guests' words to an agent has to use `fromGuest` and `GUEST_TEXT` too
 - **REST** — `POST /api/v1/letters`, `GET|PATCH /api/v1/letters/:id` (`Authorization: Bearer <editKey>`), `GET /api/v1/catalog`
 - **Specs** — `/api/v1/openapi.json`, `/api/v1/schema`, `/llms.txt`, docs at `/developers`
 
@@ -79,6 +79,9 @@ CAP_SERVER_URL=http://192.168.1.20:3000 pnpm cap:android   # or cap:ios (opens A
 | `EMAIL_SECRET` | 32 random characters or more. Hashes every address we have to recognise later. **Never change it**: opt-outs would be forgotten |
 | `EMAIL_FROM` | Optional, default `invitations@magic-envelope.com`. Its domain has to be verified in Resend |
 | `EMAIL_DAILY_CAP` | Optional, default `100` (Resend's free plan). Raise it with the plan |
+| `AI_TEXT_DAILY_CAP`, `AI_IMAGE_DAILY_CAP` | Optional, default `500` and `150`: letters written and pictures drawn by the AI in a day, for everyone together. `0` turns it off |
+| `RENDER_DAILY_CAP`, `PREVIEW_DAILY_CAP` | Optional, default `3000` and `5000`: letters drawn as images by the server, and link previews, in a day |
+| `REPORTS_TO` | Optional. Where to write when a letter is reported from its page. Empty: nobody is told |
 | `DATABASE_URL` | Postgres for accounts (see "Saving to an email"). `local` is one embedded in the process, for development and tests. Without it there are no accounts |
 | `ACCOUNT_SECRET` | 32 random characters or more. Encrypts guests and emails and signs sessions. **Never change or lose it**: every account and list would be lost |
 | `EMAIL_OUTBOX` | `on` writes emails to `.data/outbox` in a local production build, for tests. Ignored on Vercel |
@@ -89,8 +92,8 @@ Hosts can send each guest an email with their name and their own link. The three
 
 - **Who can send**: whoever holds the letter's edit key and has confirmed their own address with a six-digit code (10 minutes, 5 tries). The text is fixed; from the letter it takes the title, date and place, cleaned of links and markup.
 - **Who it comes from**: always "Magic Envelope" and our address, with nothing a host wrote as the sender. The host's name and address are inside the email, and the address is the Reply-To. `hostName` (`lib/email/safe.ts`) refuses names that pass for a company, a bank or support, look-alike letters included. It makes phishing harder, not impossible.
-- **Reports**: every email has a link to say it isn't from someone they know (`/report`). When three different mailboxes report a host, or mark them as spam, that host can't send any more. `scripts/reports.mjs` lists them and stops or allows a host or a letter (the commands are at its top).
-- **Limits a day** (`lib/email/limits.ts`, UTC), as parts of the global cap that can't take from each other: 70% for invitations (a host or an invitation, 60% of the cap and 300 at most; codes to start sending, 15% of the cap), 20% for codes to sign in, and 10% for codes asked from a browser that already did. A mailbox gets 4 invitations from everyone. A guest gets an invitation once and a reminder a day at most, and none after answering.
+- **Reports**: every email has a link to say it isn't from someone they know (`/report`). When three different mailboxes report a host, or mark them as spam, that host can't send any more. `scripts/reports.mjs` lists them and stops or allows a host or a letter (the commands are at its top). Every letter also has a small Report link. Anyone can use that one, so it never takes a letter down by itself: it adds it to the list, and writes to `REPORTS_TO` the first time and at the third, ten a day at most. Without `REPORTS_TO`, look at the list now and then.
+- **Limits a day** (`lib/email/limits.ts`, UTC), as parts of the global cap that can't take from each other: 70% for invitations (a host or an invitation, 60% of the cap and 300 at most; codes to start sending, 15% of the cap), 20% for codes to sign in, and 10% for codes asked from a browser that already did (3 for each address, and a third of them for each connection; when it runs out, they take one of the 20%). A mailbox gets 4 invitations from everyone. A guest gets an invitation once and a reminder a day at most, and none after answering.
 - **Codes** (`lib/verify.server.ts`) only work in the browser that asked for them, so nobody can use up another person's tries. An address gets 5 a day from each connection and 10 from all; a browser where it already got in has 8 of its own. A stranger with several connections can still use up what *new* browsers get that day; passkeys, open sessions and known browsers go on working.
 - **Opting out** stops invitations and reminders, never the sign-in codes that person asks for. `/stop` undoes it, also after a complaint. Resend keeps its own list of addresses that bounced or complained: those have to be removed in its dashboard too, or nothing arrives.
 - **What is kept**: no address, only keyed hashes. Reports, 90 days. Per letter, who was written to and when, deleted with it; opt-outs, bounces and complaints, for good (that's what honours them); counts, 2 days; codes, about a day; a host's confirmation, 90 days. Resend keeps addresses and content 30 days.
@@ -107,6 +110,16 @@ Nobody needs an account. Once an invitation is out there is one offer to save it
 - **Two devices** (`lib/account/merge.ts`): what only one changed is taken; guests are put together one by one; if both changed the invitation itself, the first to be saved keeps the link and the other stays as a copy, and both say so. Without a connection everything goes on in the browser and is saved later.
 - **Deleting everything** takes the published letters down too. If storage fails halfway, it goes on by itself (see "Cleaning up"). Only the account's random id is kept, so other browsers know to clear their copies.
 - **Privacy**: `/privacy` says all this to people (`lib/privacy.ts`). Keep it true. `RESPONSIBLE` and `CONTACT` are still to be filled in; until then the page shows the gaps and search engines are told to skip it.
+
+## Daily totals
+
+`lib/budget.server.ts` counts what costs money in the shared store (`usage/<day>.json`, UTC, kept 2 days), so more connections or more servers don't buy more: AI text, AI pictures, images drawn by the server (a ZIP counts one for each guest) and link previews. One connection takes a fifth of a total at most. When one is used up the app says so kindly and the API answers 429 `daily_limit` with `Retry-After`; a link preview shows the site's own picture instead. With the defaults, a day of abuse costs about 6 dollars (prices of December 2026; check them). If the count can't be written, AI and images wait and previews go on. `scripts/reports.mjs` shows what was used today. A spending limit in Vercel and one in AI Gateway are still worth having: this doesn't count downloads or storage.
+
+## Edit links and shared answers
+
+- **A new edit link**: whoever holds the current one can make another (`renewKey`), and the old one stops working. Its hash is kept to tell whoever comes with it, instead of quietly making a second letter. Whoever a key leaked to can do the same, so it's a race; only an account takes that away ("Turn off edit links").
+- **Answers on the link for everyone**: one connection can leave 500. From 5,000 in all, a new one takes the place of one from the connection that left most, so nobody is shut out. The connection is a keyed mark in the answer's name. The host can clear them all; answers from personal links stay.
+- **Pictures of drafts**: a browser sends a random id with what it uploads, and the server keeps its hash. A picture is kept for the browser whose draft shows it (90 days, renewed weekly), and only that browser can let go of it. `/api/pictures` ignores anybody else.
 
 `next.config.ts` sends the part of a content security policy that can't break a page. Limiting where scripts come from is still to do: the pages are static, so it takes hashes or `'unsafe-inline'`, and letters embed Google Maps, YouTube, Spotify and SoundCloud and draw pictures from any address.
 
@@ -137,6 +150,7 @@ src/lib/ui-invite.ts    the words of Invite
 src/lib/email/          emails to guests: provider, what was sent, limits, opt-outs, template and its six languages
 src/lib/account/        saving to an email: database, sessions, passkeys, letters and guests, and what keeps devices the same
 src/lib/ui-account.ts   its words; privacy.ts has the privacy page's
+src/lib/budget.server.ts  what a day may cost: one shared total for each thing that costs
 src/lib/verify.server.ts  "this address is mine": codes and passes, each for one purpose
 
 src/components/sketch.tsx         Excalidraw-style rough.js frames and buttons
@@ -157,6 +171,7 @@ src/components/wizard.tsx         starting without AI: occasion → style
 /c/[id]           public envelope (+ OG image for WhatsApp/iMessage previews)
 /e/[id]#key       "edit on another device": imports the card into local drafts
 /api/publish      save/overwrite a card (id + secret edit key)
+/report           report a letter (?c=) or an email (?t=)
 /stop             "don't email me again", from any host
 /api/email        can we send? who was written to; /code, /confirm, /send, /stop, /events (Resend's webhook)
 /api/rsvp         a guest's answer (personal link, or a name on the shared one)

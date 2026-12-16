@@ -75,9 +75,9 @@ export async function listLetterReports() {
 /** Looked at: it leaves the list. */
 export const clearLetterReport = async (id: string) => !!(await take<LetterReport>(letterPath(id), () => true));
 
-/** Reports nobody added to in 90 days go. What is stopped stays stopped. */
+/** Reports of a host nobody added to in 90 days go, and those of a letter after 90. What is stopped stays stopped. */
 export async function sweepReports() {
   const old = Date.now() - 90 * 24 * 3600_000;
-  for (const { name, at } of await names("mail/letter-report/")) if (at < old) await take<LetterReport>(name, (r) => r.at < old);
+  for (const { name } of await names("mail/letter-report/")) await take<LetterReport>(name, (r) => r.first < old); // from the first one, whoever came after
   for (const { name, at } of await names("mail/report/")) if (at < old) await take<Reports>(name, (r) => r.at < old);
 }
