@@ -89,7 +89,7 @@ export async function letterVersion(id: string): Promise<number | null> {
 type Pic = {
   /** Published letters that use it. */
   letters: string[];
-  /** From before this was kept: other letters may use it too. scripts/pictures.mts finds out and clears this. */
+  /** From before this was kept: other letters may use it too. scripts/pictures.mjs finds out and clears this. */
   partial?: boolean;
   /** Someone has its address without a published letter: a draft in a browser, or an agent that asked for a copy. */
   handed?: boolean;
