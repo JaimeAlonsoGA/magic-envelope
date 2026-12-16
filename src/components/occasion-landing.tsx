@@ -39,7 +39,7 @@ export function OccasionLanding({ kind, lang }: { kind: Kind; lang: Lang }) {
         <nav className="font-hand"><Link href={homePath(lang)} className="inline-flex min-h-9 items-center text-muted hover:text-ink">← {SITE_NAME}</Link></nav>
 
         <header className="mx-auto mb-10 mt-4 max-w-3xl text-center">
-          <h1 className="text-balance font-hand text-4xl font-bold leading-tight sm:text-5xl">{o.h1}</h1>
+          <h1 className="hyphens-auto break-words text-balance font-hand text-4xl font-bold leading-tight sm:text-5xl">{o.h1}</h1>
           {/* the button opens this occasion in the editor, in the first style below */}
           <Link href={start(o.styles[0])}
             className="mt-5 inline-flex items-center gap-2 rounded-full bg-wax px-6 py-3 font-hand text-xl text-on-wax shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-4 focus-visible:outline-violet">

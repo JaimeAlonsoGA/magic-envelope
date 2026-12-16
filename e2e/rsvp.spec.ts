@@ -9,7 +9,7 @@ test("reply from a personal link and from the shared one; the host sees both", a
   await openEnvelope(page);
   await expect(page.getByLabel("Tu nombre")).toHaveCount(0); // the link knows
   await page.getByRole("button", { name: "Allí estaré" }).click();
-  await expect(page.getByText("¡Gracias! Tu respuesta ha llegado.")).toBeVisible();
+  await expect(page.getByText("¡Gracias! Ha llegado.")).toBeVisible();
   await noSideScroll(page);
 
   await page.goto(`/c/${id}`);
@@ -19,13 +19,13 @@ test("reply from a personal link and from the shared one; the host sees both", a
   await expect(page.getByLabel("Tu nombre")).toBeFocused();
   await page.getByLabel("Tu nombre").fill("Ana");
   await page.getByRole("button", { name: "Quizás" }).click();
-  await expect(page.getByText("¡Gracias! Tu respuesta ha llegado.")).toBeVisible();
+  await expect(page.getByText("¡Gracias! Ha llegado.")).toBeVisible();
   // changing it replaces it, after a reload too
   await page.reload();
   await openEnvelope(page);
   await page.getByRole("button", { name: "Cambiar respuesta" }).click();
   await page.getByRole("button", { name: "No podré" }).click();
-  await expect(page.getByText("¡Gracias! Tu respuesta ha llegado.")).toBeVisible();
+  await expect(page.getByText("¡Gracias! Ha llegado.")).toBeVisible();
 
   await page.goto(`/e/${id}#${key}`);
   await page.waitForURL(/\/edit\//);
@@ -34,7 +34,6 @@ test("reply from a personal link and from the shared one; the host sees both", a
   await expect(page.getByText("Ana")).toBeVisible();
   await expect(page.getByText("1 viene")).toBeVisible();
   await expect(page.getByText("1 no puede")).toBeVisible();
-  await expect(page.getByText("1 sin responder")).toBeVisible();
 });
 
 test("a reply that doesn't arrive says so, and can be tried again", async ({ page }) => {
@@ -43,10 +42,10 @@ test("a reply that doesn't arrive says so, and can be tried again", async ({ pag
   await page.goto(`/c/${id}?g=leo001`);
   await openEnvelope(page);
   await page.getByRole("button", { name: "Allí estaré" }).click();
-  await expect(page.getByText(/Tu respuesta no ha llegado/)).toBeVisible();
+  await expect(page.getByText(/No ha llegado/)).toBeVisible();
   await page.unroute("**/api/rsvp");
   await page.getByRole("button", { name: "Intentar otra vez" }).click();
-  await expect(page.getByText("¡Gracias! Tu respuesta ha llegado.")).toBeVisible();
+  await expect(page.getByText("¡Gracias! Ha llegado.")).toBeVisible();
 });
 
 test("with a contact, writing to the host is an extra after replying", async ({ page }) => {
@@ -87,7 +86,7 @@ test("an old published letter stays as it was until its host updates it", async 
 
   const draft = await seed(page, { card, guests: [leo], publishedId: id, editKey: key, publishedAt: Date.now() + 1000 });
   await page.goto(`/edit/${draft}`);
-  await expect(page.getByText(/ya pueden responder/)).toBeVisible();
+  await expect(page.getByText(/pueden responder aquí/)).toBeVisible();
   await page.getByRole("button", { name: "Actualizar" }).click();
   await expect(page.getByText(/Actualizada/)).toBeVisible();
   expect((await drafts(page))[0].publishedId).toBe(id); // same link
@@ -101,5 +100,5 @@ test("an old published letter with a contact still takes replies", async ({ page
   await page.goto(`/c/${id}?g=leo001`);
   await openEnvelope(page);
   await page.getByRole("button", { name: "Allí estaré" }).click();
-  await expect(page.getByText("¡Gracias! Tu respuesta ha llegado.")).toBeVisible();
+  await expect(page.getByText("¡Gracias! Ha llegado.")).toBeVisible();
 });

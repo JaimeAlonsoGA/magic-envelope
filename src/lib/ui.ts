@@ -4,7 +4,6 @@
  * other language is typed against it, so a missing string is a compile error.
  */
 import type { BlockType, Kind, Lang } from "./model";
-import type { STYLE_GROUPS } from "./styles";
 import { FLOW, type FlowText } from "./ui-flow";
 import { de, es, fr, it, pt } from "./ui-locales";
 
@@ -23,7 +22,6 @@ export const BLOCK_LABEL: Record<BlockType, string> = {
 const en = {
   kinds: KIND_LABEL,
   blocks: BLOCK_LABEL,
-  groups: { Classic: "Classic", Elegant: "Elegant", Modern: "Modern", Playful: "Playful", Retro: "Retro" } as Record<(typeof STYLE_GROUPS)[number], string>,
   blank: "Blank",
   send: "Send",
   copy: "Copy link",
@@ -128,7 +126,6 @@ const en = {
   site: {
     tagline: "Free online invitations",
     ratings: (n: number) => `${n} rating${n === 1 ? "" : "s"}`,
-    makeInvitation: "Make an invitation",
     apiDocs: "API & MCP",
     noAds: "No account, no ads",
     coffee: "Buy me a coffee",

@@ -44,12 +44,12 @@ test("an idea fills in a sentence to complete, and one's own words can be brough
   await expect(box).toHaveValue("Mi propia frase");
 });
 
-for (const [what, status, text] of [["fails", 502, /No hemos podido escribirla/], ["is used up", 429, /Es todo por ahora/]] as const) {
+for (const [what, status, text] of [["fails", 502, /No ha funcionado/], ["is used up", 429, /Prueba dentro de una hora/]] as const) {
   test(`when the assistant ${what}, there is a way on and the text is kept`, async ({ page }) => {
     await page.route("**/api/assistant", (r) => r.fulfill({ status, json: { error: "x" } }));
     await page.goto("/es");
     await page.getByRole("button", { name: "Crear invitación" }).click();
-    await expect(page.getByText(/Cuéntanos un poco más/)).toBeVisible();
+    await expect(page.getByText("¿Qué, cuándo y dónde?")).toBeVisible();
     await page.getByLabel("¿Qué quieres celebrar?").fill("Cena en casa el viernes");
     await page.getByRole("button", { name: "Crear invitación" }).click();
     await expect(page.getByText(text)).toBeVisible();
@@ -77,7 +77,7 @@ test("start without AI: occasion, then one tap on the style already chosen", asy
   const [d] = await drafts(page);
   expect(d.card).toMatchObject({ kind: "wedding", lang: "es" });
   expect(d.card.blocks.find((b) => b.type === "date")?.start, "no made-up date").toBe("");
-  await expect(page.getByRole("button", { name: "Pon la fecha" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Fecha/ }).first()).toBeVisible();
 });
 
 test("the letter's language can be changed without being a step", async ({ page }) => {

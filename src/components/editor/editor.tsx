@@ -73,11 +73,14 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
     if (to === "invite") at.current.invite = 0;
     window.history.pushState(null, "", `/edit/${id}${to === "invite" ? "/invite" : ""}`);
   };
+  const root = useRef<HTMLDivElement>(null);
   const first = useRef(true);
   useLayoutEffect(() => {
     if (first.current) { first.current = false; return; }
     // on a phone the two states have different heights; side by side, the invitation never moves
-    if (!matchMedia("(min-width: 64rem)").matches) scrollTo(0, at.current[inviting ? "invite" : "edit"]);
+    if (matchMedia("(min-width: 64rem)").matches) return;
+    scrollTo(0, at.current[inviting ? "invite" : "edit"]);
+    if (inviting) root.current?.querySelector<HTMLElement>("[data-panel]")?.focus({ preventScroll: true });
   }, [inviting]);
 
   const from = useRef<HTMLElement | null>(null);
@@ -205,7 +208,7 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
   const outside = (e: MouseEvent) => { if (e.target === e.currentTarget) close(); };
 
   return (
-    <div className="flex min-h-dvh flex-col font-hand" onFocusCapture={(e) => { if (!e.target.closest("[data-panel]")) from.current = e.target; }}>
+    <div ref={root} className="flex min-h-dvh flex-col font-hand" onFocusCapture={(e) => { if (!e.target.closest("[data-panel]")) from.current = e.target; }}>
       <header className={`no-print sticky top-0 z-20 flex flex-wrap items-center gap-2 bg-bg/90 px-3 pb-2 pt-[max(.5rem,env(safe-area-inset-top))] backdrop-blur ${wide ? "px-4" : "sm:grid sm:grid-cols-[1fr_auto_1fr]"}`}>
         {/* the page's name for a screen reader: what is being done, and to which invitation */}
         <h1 className="sr-only">{`${inviting ? ui.invite.title : t.title}: ${listTitle(card)}`}</h1>
@@ -250,7 +253,8 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
               <div className="w-full max-w-[36rem]">{letter}</div>
             </div>
           </main>
-          <SidePanel wide label={inviting ? ui.invite.title : editLabel} shows={inviting ? "invite" : sel?.id ?? envTarget ?? shown ?? ""} onClose={inviting ? () => {} : close} from={from}>
+          <SidePanel wide label={inviting ? ui.invite.title : editLabel} shows={inviting ? "invite" : sel?.id ?? envTarget ?? shown ?? ""} onClose={inviting ? () => {} : close} from={from}
+            about={() => (sel && !inviting ? root.current?.querySelector<HTMLElement>(`[aria-labelledby^="${CSS.escape(sel.id)}-kind"]`) : null)}>
             {inviting ? inviteList : (
               <>
                 <nav aria-label={t.tools} className="mb-4 grid grid-cols-3 gap-1 border-b border-dashed border-ink/15 pb-3">{tools}</nav>
@@ -262,7 +266,7 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
       ) : inviting ? (
         <main className="flex flex-1 flex-col">
           {/* the envelope stays put and the panel slides over it, with the page's own scroll */}
-          <div aria-hidden className="sticky top-16 mx-auto mb-5 mt-2 w-[min(18rem,50dvh)] [filter:drop-shadow(0_6px_10px_rgb(0_0_0/.18))]"><EnvelopeFlip env={envelopeOf(card, guest?.name)} side="front" /></div>
+          <div aria-hidden className="sticky top-16 mx-auto mb-5 mt-2 w-[min(18rem,50dvh,100%)] [filter:drop-shadow(0_6px_10px_rgb(0_0_0/.18))]"><EnvelopeFlip env={envelopeOf(card, guest?.name)} side="front" /></div>
           <SidePanel wide={false} label={ui.invite.title} shows="invite" onClose={() => {}} from={from}>{inviteList}</SidePanel>
         </main>
       ) : (

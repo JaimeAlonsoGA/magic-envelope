@@ -57,21 +57,29 @@ export function Sheet({ children, onClose, label, from }: Props) {
  * (inviting). When what it shows changes, focus moves to it and its name is read out; nothing holds the
  * focus in, and Escape goes back to where the person was.
  */
-export function SidePanel({ children, onClose, label, shows, from, wide }: Props & { shows: string; wide: boolean }) {
+export function SidePanel({ children, onClose, label, shows, from, about, wide }: Props & {
+  shows: string; wide: boolean;
+  /** What the panel is about, on the canvas: Escape goes back to it rather than to the last thing touched. */
+  about?: () => HTMLElement | null | undefined;
+}) {
   const box = useRef<HTMLElement>(null);
   const was = useRef(shows);
+  const left = useRef(false); // stepped out with Escape: what shows next must not call the focus back
   useEffect(() => {
     if (was.current === shows) return; // the first one is the page as it loaded
     was.current = shows;
     const el = box.current!;
     el.querySelector("[data-scroll]")?.scrollTo(0, 0);
-    if (!el.contains(document.activeElement)) el.focus({ preventScroll: true });
+    if (!left.current && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+    left.current = false;
   }, [shows]);
   const escape = useEffectEvent((e: KeyboardEvent) => {
     if (e.key !== "Escape" || e.defaultPrevented) return;
     const inside = box.current!.contains(document.activeElement);
+    const back = about?.() ?? from.current;
+    left.current = !!about?.();
     onClose();
-    if (inside && from.current?.isConnected) from.current.focus({ preventScroll: true });
+    if (inside && back?.isConnected) back.focus({ preventScroll: true });
   });
   useEffect(() => {
     addEventListener("keydown", escape);

@@ -12,7 +12,7 @@ pnpm install
 pnpm dev          # http://localhost:3000
 ```
 
-Checks: `pnpm lint`, `pnpm typecheck`, `pnpm build`, and `pnpm e2e` for the main journey (Playwright at 320, 390 and 1280 px; the first time, `pnpm exec playwright install chromium`). The e2e run makes its own build and blanks the Blob settings, so it only ever writes to `.data/`.
+Checks: `pnpm lint`, `pnpm typecheck`, `pnpm build`, and `pnpm e2e` for the main journey (Playwright at 320, 390, 1024, 1280, 1440 and 1920 px; the first time, `pnpm exec playwright install chromium`). The e2e run makes its own build and blanks the Blob settings, so it only ever writes to `.data/`. `node scripts/words.mjs <url>` counts the interface words on each screen, in Spanish and English.
 
 Locally, without any keys, published cards and uploaded images are saved under `.data/`. Only AI images need a key.
 
@@ -84,8 +84,8 @@ src/lib/store.server.ts Vercel Blob storage, or .data/ in local dev
 src/components/sketch.tsx         Excalidraw-style rough.js frames and buttons
 src/components/card/blocks.tsx    renderer per block type
 src/components/craft.tsx          wax seal, envelope art, envelope opener
-src/components/editor/            tap-a-block editor: invitation and envelope, toolbar, style
-src/components/invite/            the invite page: shared link, guests, replies, downloads
+src/components/editor/            the one screen: invitation and envelope, with the panel that edits or invites
+src/components/invite/            the panel's invite side: shared link, guests, replies, downloads
 src/components/card/rsvp.tsx      answering on the letter
 src/components/wizard.tsx         starting without AI: occasion → style
 
@@ -93,7 +93,7 @@ src/components/wizard.tsx         starting without AI: occasion → style
 /new              without AI (?kind=&style=&lang= decide as much as they want; kind + style open the editor)
 /edit/[id]        editor (local draft; ?fix=<block> opens on a block)
 /edit/[id]/preview  view as guest: the whole opening, nothing saved
-/edit/[id]/invite   the one place to invite
+/edit/[id]/invite   the same screen with the panel on Invite; opening it publishes nothing
 /c/[id]           public envelope (+ OG image for WhatsApp/iMessage previews)
 /e/[id]#key       "edit on another device": imports the card into local drafts
 /api/publish      save/overwrite a card (id + secret edit key)
@@ -122,12 +122,12 @@ TypeScript's exhaustive switches flag every step you missed.
 
 - Home: describe the celebration and the assistant writes the invitation; ideas per occasion fill in a sentence to complete. If the assistant is off (`NEXT_PUBLIC_ASSISTANT`) or fails, the occasions are the way in.
 - Without AI: occasion, then style (15, with a fitting one already chosen). The letter's language is detected and can be changed there or under Style → More options.
-- Editor: a switch between the invitation and the envelope, a toolbar (add, style, view as guest), undo, and suggestions that go straight to the missing field
+- Editor: from 1024 px, the invitation and its envelope on the left and a side panel on the right for everything else (add, style, a block's settings, inviting). Narrower, the panel opens from the bottom. What is missing shows in its place on the invitation.
 - App UI in six languages, following the reader; each letter has its own language
 - 15 blocks: title, text, image, date, place + map, countdown, RSVP (guests answer on the letter; a WhatsApp/SMS/email contact is optional), QR, link, schedule, dress code moodboard (colors, emojis, words, pictures), gifts (IBAN copy / registry), music (Spotify/YouTube/SoundCloud), signature, divider
 - AI images in 4 styles (storybook, medieval, sketch, photo) and photo upload
 - Six themes, custom wax-seal glyph, an envelope addressed "To: …"
-- Invite page: one link for everyone, plus guests (typed, pasted or from contacts; `{name}` in any text addresses each one)
+- Invite (the same screen, another side of the panel): one link for everyone, plus guests (typed, pasted or from contacts; `{name}` in any text addresses each one)
   - every guest gets their own link (`/c/<id>?g=<guest>`); only *their* name is ever sent to their browser
   - the link is created on the first send, share or copy, never by opening the page or downloading (except an image with a QR to the letter itself). After later edits it says guests don't see them yet, with one tap to update.
   - per guest: send by their channel (WhatsApp / email / share sheet), copy the link, download the image, see sent and answered

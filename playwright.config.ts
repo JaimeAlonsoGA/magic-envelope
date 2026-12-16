@@ -21,7 +21,7 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   reporter: [["list"]],
   use: { baseURL, locale: "es-ES", timezoneId: "Europe/Madrid", trace: "retain-on-failure" },
-  projects: [size(320, 640), size(390, 844), size(1280, 900)],
+  projects: [size(320, 640), size(390, 844), size(1024, 768), size(1280, 900), size(1440, 900), size(1920, 1080)],
   webServer: {
     command: `pnpm exec next build && pnpm exec next start -p ${PORT}`,
     url: baseURL,

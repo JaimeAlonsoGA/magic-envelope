@@ -22,6 +22,10 @@ export { expect };
 type AnyDraft = Record<string, unknown> & { id: string; publishedId?: string; card: { blocks: Record<string, unknown>[] }; guests?: { id: string; name: string }[] };
 export const drafts = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("me:drafts") ?? "[]")) as Promise<AnyDraft[]>;
 
+/** Where things are edited and sent: beside the invitation on a wide screen, from the bottom on a phone. */
+export const panel = (page: Page) => page.locator("[data-panel]");
+export const isWide = (page: Page) => page.viewportSize()!.width >= 1024;
+
 export const noSideScroll = async (page: Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), "sideways scroll").toBeLessThanOrEqual(0);
 

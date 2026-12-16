@@ -1,15 +1,15 @@
 import { readFileSync } from "node:fs";
-import { drafts, expect, noSideScroll, party, seed, test } from "./helpers";
+import { drafts, expect, noSideScroll, panel, party, seed, test } from "./helpers";
 
 test("add guests one by one and from a list, and copy their links", async ({ page }) => {
   const id = await seed(page);
   await page.goto(`/edit/${id}/invite`);
   await page.getByLabel("Nombre del invitado").fill("Leo, Martina");
   await page.keyboard.press("Enter");
-  await page.getByRole("button", { name: "Pegar una lista" }).click();
+  await page.getByRole("button", { name: "Pegar lista" }).click();
   await page.getByLabel(/Un invitado por línea/).fill("Hugo, hugo@example.com\nLucía +34 600 000 002\nPaco 600 123 456\n+34 600 000 003");
-  await page.getByRole("button", { name: "Añadir estos invitados" }).click();
-  await expect(page.getByText(/no tenía nombre/)).toBeVisible();
+  await page.getByRole("button", { name: "Añadir lista" }).click();
+  await expect(page.getByText(/sin nombre no se ha añadido/)).toBeVisible();
   const guests = (await drafts(page))[0].guests!;
   expect(guests.map((g) => g.name)).toEqual(["Leo", "Martina", "Hugo", "Lucía", "Paco"]);
   expect(guests[3]).toMatchObject({ phone: "+34600000002" });
@@ -52,9 +52,9 @@ test("if the browser needs a new tap, the link is ready for it", async ({ page }
   });
   await page.goto(`/edit/${id}/invite`);
   await page.getByRole("button", { name: "Compartir enlace" }).click();
-  await expect(page.getByText("El enlace está listo.")).toBeVisible();
+  await expect(page.getByText("Enlace listo.")).toBeVisible();
   await page.getByRole("status").getByRole("button", { name: "Compartir enlace" }).click();
-  await expect(page.getByText("El enlace está listo.")).toHaveCount(0);
+  await expect(page.getByText("Enlace listo.")).toHaveCount(0);
   await expect(page.getByText(/¿Qué tal\?/)).toBeVisible();
 });
 
@@ -62,19 +62,20 @@ test("later edits: it says guests don't see them yet, and one tap updates", asyn
   const id = await seed(page);
   await page.goto(`/edit/${id}/invite`);
   await page.getByRole("button", { name: "Copiar enlace" }).click();
-  await expect(page.getByText("Tus invitados ven la última versión.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copiado" })).toBeVisible();
+  await expect(page.getByText("Nadie la ve hasta que la envíes.")).toHaveCount(0);
   await page.getByRole("link", { name: "Editar" }).click();
-  await page.getByRole("button", { name: /^Título/ }).click();
-  await page.getByRole("dialog").getByRole("textbox").fill("Cambio de planes");
+  await page.locator("[aria-labelledby^=b-head]").click();
+  await panel(page).getByRole("textbox").fill("Cambio de planes");
   await page.keyboard.press("Escape");
-  await expect(page.getByText("Tus invitados aún no ven estos cambios.")).toBeVisible();
+  await expect(page.getByText("Tus invitados aún no ven esto.")).toBeVisible();
   await page.getByRole("button", { name: "Deshacer" }).click(); // undone: nothing to update
-  await expect(page.getByText("Tus invitados aún no ven estos cambios.")).toHaveCount(0);
-  await page.getByRole("button", { name: /^Título/ }).click();
-  await page.getByRole("dialog").getByRole("textbox").fill("Cambio de planes");
+  await expect(page.getByText("Tus invitados aún no ven esto.")).toHaveCount(0);
+  await page.locator("[aria-labelledby^=b-head]").click();
+  await panel(page).getByRole("textbox").fill("Cambio de planes");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Actualizar" }).click();
-  await expect(page.getByText("Actualizada. Tus invitados ven esta versión.")).toBeVisible();
+  await expect(page.getByText("Actualizada")).toBeVisible();
   const html = await (await page.request.get(`/c/${(await drafts(page))[0].publishedId}`)).text();
   expect(html).toContain("Cambio de planes");
 });
@@ -101,8 +102,9 @@ test("downloading gives a picture and publishes nothing", async ({ page }) => {
   const png = readFileSync(await (await file).path());
   expect(png.subarray(1, 4).toString()).toBe("PNG");
   expect(png.length).toBeGreaterThan(20_000);
+  await page.getByText("Más", { exact: true }).click();
   file = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Descargar las 2 imágenes" }).click();
+  await page.getByRole("button", { name: "Una por invitado" }).click();
   expect((await file).suggestedFilename()).toMatch(/\.zip$/);
   expect((await drafts(page))[0].publishedId).toBeUndefined();
 });
@@ -113,7 +115,7 @@ test("a QR to this invitation needs its link: it says so, and creates it", async
   const id = await seed(page, { card });
   await page.addInitScript(() => { const real = matchMedia; window.matchMedia = (q: string) => (q === "(pointer: coarse)" ? ({ matches: false } as MediaQueryList) : real(q)); });
   await page.goto(`/edit/${id}/invite`);
-  await expect(page.getByText(/La imagen lleva un QR/)).toBeVisible();
+  await expect(page.getByText(/Lleva un QR/)).toBeVisible();
   const file = page.waitForEvent("download");
   await page.getByRole("button", { name: "Descargar imagen", exact: true }).click();
   await file;
@@ -126,6 +128,6 @@ test("removing a guest can be undone", async ({ page }) => {
   await page.getByRole("button", { name: "Opciones de Leo" }).click();
   await page.getByRole("button", { name: "Quitar" }).click();
   await expect(page.locator("[data-guest=Leo]")).toHaveCount(0);
-  await page.getByRole("button", { name: "Deshacer" }).click();
+  await panel(page).getByRole("button", { name: "Deshacer" }).click();
   expect((await drafts(page))[0].guests!.map((g) => g.name)).toEqual(["Leo", "Martina"]);
 });

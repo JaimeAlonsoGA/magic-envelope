@@ -105,7 +105,7 @@ export function Home({ rating, children }: { rating?: { count: number; average: 
       <p className="text-center text-2xl font-bold leading-none tracking-tight sm:text-3xl">
         Magic <span className="relative inline-block">Envelope<RoughUnderline seed="wordmark" stroke="var(--wax)" /></span>
       </p>
-      <h1 className="mt-7 text-balance text-center text-4xl font-bold leading-tight tracking-tight sm:text-6xl">{ui.site.tagline}</h1>
+      <h1 className="hyphens-auto break-words mt-7 text-balance text-center text-4xl font-bold leading-tight tracking-tight sm:text-6xl">{ui.site.tagline}</h1>
       <p className="mt-2 text-center text-lg leading-snug text-muted">{ui.site.noAds}</p>
       {rating && rating.count >= 3 && (
         <p className="mt-1.5 flex items-center justify-center gap-1.5 text-sm text-muted">

@@ -130,7 +130,7 @@ export function Assistant() {
       </form>
 
       <section aria-label={t.ideas} className="mt-5">
-        <ul className="flex flex-wrap justify-center gap-2 lg:-mx-24">
+        <ul className="flex flex-wrap justify-center gap-2 lg:relative lg:left-1/2 lg:w-[46rem] lg:max-w-[calc(100vw-2.5rem)] lg:-translate-x-1/2">
           {OCCASIONS_FIRST.slice(0, 6).map((k) => (
             <li key={k}>
               <button type="button" disabled={busy} aria-pressed={idea === k && isIdea(text)} onClick={() => pickIdea(k)}
