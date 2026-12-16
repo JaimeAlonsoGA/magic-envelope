@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { hasSecret, seal, unseal } from "./account/crypto.server";
-import { SHARED_LINK, type Card, type Opened, type ReplyEntry, type ReplyInput, type ReplyLetter, type Side } from "./model";
+import type { Card, Opened, ReplyEntry, ReplyInput, ReplyLetter, Side } from "./model";
 import { names, read, take, update } from "./records.server";
 import { paperOf, replyCard, type Paper } from "./reply";
 import { exists } from "./store.server";
@@ -48,7 +48,7 @@ const open = (id: string, thread: string, l: Sealed, n: number) => JSON.parse(un
 
 const empty = (): Book => ({ threads: {}, notes: {} });
 const lettersIn = (b: Book) => Object.values(b.threads).reduce((n, t) => n + t.letters.length, 0);
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => new Date(Date.now()).toISOString().slice(0, 10);
 
 /** The letter can go while something of it is being written: then that goes too. */
 async function settled(id: string, path: string) {
@@ -222,5 +222,3 @@ export async function listOpened(id: string, guests: { id: string }[]): Promise<
   const o = await read<Opened>(openedPath(id));
   return { guests: Object.fromEntries(guests.flatMap((g) => { const at = o?.guests[`g:${g.id}`]; return at ? [[g.id, at]] : []; })), shared: o?.shared ?? 0 };
 }
-
-export const linkOf = (guest: string | null | undefined) => guest ?? SHARED_LINK;

@@ -30,6 +30,10 @@ export async function POST(req: Request) {
   if (!asksRsvp(letter.card)) return fail("closed", 409);
   // no name: pages opened before the shared link asked for one still count, as before
   const who = await saveRsvp(id, letter.guestId ?? { name, device }, answer);
-  if (who && note !== undefined && device && repliesOn() && !letter.closed && !(await saveNote(id, who, device, note))) return fail("note", 409);
+  if (who && note !== undefined && device) {
+    // the answer is in; say it if the note can't be. Taking one away always works
+    const taken = !note || (repliesOn() && !letter.closed);
+    if (!taken || !(await saveNote(id, who, device, note))) return fail("note", 409);
+  }
   return who ? new Response(null, { status: 204 }) : fail("full", 409);
 }

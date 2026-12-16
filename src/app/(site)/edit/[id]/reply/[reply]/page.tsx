@@ -59,7 +59,7 @@ export default function ReplyPage({ params }: PageProps<"/edit/[id]/reply/[reply
   const guest = data.guestId ? draft.guests?.find((g) => g.id === data.guestId)?.name.trim() : undefined;
   return (
     <div lang={lang}>
-      <Exchange key={data.letters.length} letters={data.letters} me="host" lang={lang} back={back} backLabel={t.toInvite} canWrite
+      <Exchange letters={data.letters} me="host" lang={lang} back={back} backLabel={t.toInvite} canWrite
         draft={() => answerDraft(reply) ?? { text: "", name: signedBy(draft.card) }} onKeep={(d) => keepAnswer(reply, d)}
         onSend={async (d) => { const r = await post(at, { ...d, n: data.letters.length }, { "x-edit-key": key }); if (r === "ok") keepAnswer(reply, null); return r; }}
         onSent={() => void load()}

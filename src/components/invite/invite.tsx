@@ -164,7 +164,7 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
     return r.emails.length + r.chats.length ? { what: "remind", ...r } : null;
   })();
   // who is left in a run, without anyone gone, answered or out of reach since it began
-  const left = (draft.run?.left ?? []).filter((gid) => { const g = guests.find((x) => x.id === gid); return g && channelOf(g) && !answers.has(gid); });
+  const left = (draft.run?.left ?? []).filter((gid) => { const g = guests.find((x) => x.id === gid); return g && channelOf(g) && !answers.has(gid) && !wrote.has(gid); });
   const run = draft.run && left.length ? { ...draft.run, left } : undefined;
   const start = (ids: string[], kind: Run["kind"], open: boolean) => {
     save({ run: { kind, left: ids, of: ids.length } }, false);
@@ -207,6 +207,8 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
         <p role="status" className="text-muted empty:hidden">{drawing && t.drawing(Math.min(drawing.done + 1, drawing.of), drawing.of)}</p>
         {failed && <p role="alert" className="text-wax">{t.drawFailed}</p>}
       </div>
+
+      <Letters list={replies.letters} closed={replies.closed} guests={guests} draftId={id} onAllow={(l) => void replies.allow(l)} />
 
       <section className="space-y-3 border-t border-dashed border-ink/15 pt-4" aria-labelledby="guests">
         <h2 id="guests" className="text-2xl leading-tight">{v.who}</h2>
@@ -266,7 +268,6 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
         {!asks && event && can && <SketchButton size="sm" className="min-h-11" seed="ask" onClick={onAsk}>{t.ask}</SketchButton>}
       </section>
 
-      <Letters list={replies.letters} closed={replies.closed} guests={guests} draftId={id} onAllow={(l) => void replies.allow(l)} />
 
       <Expand className="border-t border-dashed border-ink/15 pt-2" buttonClass="w-full" bodyClass="flex flex-col items-start">
           {guests.length > 0 && <SamePeople lists={past} onPick={add} />}

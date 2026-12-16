@@ -24,6 +24,7 @@ export function ReplyBlock({ card, guestName, link, open: taking, action }: {
   const [writing, setWriting] = useState<Draft | null>(null);
   const begun = useHydrated() && !writing && !!link && !!keptFor(link).draft?.text.trim();
   const last = letters?.at(-1);
+  const mine = link && `/c/${link.id}/answer${link.g ? `?g=${link.g}` : ""}`;
   const start = () => setWriting({ text: "", name: guestName ?? "", ...(link ? keptFor(link).draft : {}) });
   if (!taking && !letters?.length) return null;
   return (
@@ -31,9 +32,9 @@ export function ReplyBlock({ card, guestName, link, open: taking, action }: {
       {last?.from === "host" ? (
         <div className="space-y-3">
           <p>{t.answered(onePerson(last.card.blocks.find((b) => b.type === "signature")?.text ?? ""))}</p>
-          <Link href={`/c/${link!.id}/answer${link!.g ? `?g=${link!.g}` : ""}`} {...action}><MailOpen size={17} aria-hidden /> {t.open}</Link>
+          <Link href={mine!} {...action}><MailOpen size={17} aria-hidden /> {t.open}</Link>
         </div>
-      ) : last ? <p role="status">{t.replied}</p>
+      ) : last ? <p role="status">{t.replied} <Link href={mine!} className="inline-flex min-h-11 items-center underline decoration-dotted underline-offset-4 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-current">{t.yours}</Link></p>
         : taking && <button type="button" {...action} onClick={start}><PenLine size={17} aria-hidden /> {begun ? t.edit : t.reply}</button>}
       {writing && createPortal(
         <Writer guest card={card} lang={card.lang} to={to} draft={writing} onKeep={(d) => link && keepFor(link, { draft: d })} onSend={link && ((d) => sendReply(link, d))}

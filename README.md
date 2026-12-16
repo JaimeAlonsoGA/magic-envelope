@@ -30,7 +30,7 @@ What people do (letters from the app vs. agents, guest names, RSVPs, ratings per
 
 The limits above are per person and per day. A rule in Vercel's Firewall stops floods earlier: path `/api/account/code` or `/api/email/code`, method POST, rate limit of 10 requests in 10 minutes per IP, answer 429. Start it in Log mode.
 
-`pnpm test` checks deleting and simultaneous changes, on `.data/` and on an in-memory Vercel Blob.
+`pnpm test` checks deleting, simultaneous changes, accounts and replies, on `.data/` and on an in-memory Vercel Blob.
 
 
 ## For agents
@@ -109,6 +109,18 @@ Nobody needs an account. Once an invitation is out there is one offer to save it
 
 `next.config.ts` sends the part of a content security policy that can't break a page. Limiting where scripts come from is still to do: the pages are static, so it takes hashes or `'unsafe-inline'`, and letters embed Google Maps, YouTube, Spotify and SoundCloud and draw pictures from any address.
 
+## Answering with a letter, and who opened it
+
+A letter without an RSVP brings a Reply button (a `reply` block: nothing to set, removable). Whoever reads it writes back on the same paper, with no account, and can be answered the same way. Parties and events keep the RSVP, with an optional note. Letters published before this don't change until their owner adds the block. It needs `ACCOUNT_SECRET`, with or without a database: without it nothing is taken and the button isn't shown.
+
+- **Who can read**: the letter's owner (edit key, or its account) reads everything. Whoever wrote reads their own exchange, and only in the browser they wrote from: it keeps a random token, and we keep its hash. The link alone never shows that anybody replied. Clearing that browser loses the way back; there is no other.
+- **A forwarded personal link**: whoever gets it can open the letter and write, and it arrives marked as through that person's link. They can't read, change or replace what the first one wrote; the owner sees two exchanges. The same goes for notes. The RSVP answer itself is one per personal link, so there the last one counts, as before.
+- **Limits** (`LIMITS` in `lib/replies.server.ts`), per letter: 60 new letters a day, 40 of them through the link for everyone; 5 browsers per personal link; 20 letters per exchange, in turns; 400 in all. Per connection: 20 an hour and 60 a day. A letter has 5000 characters at most, a note 280. Words only: no pictures, and links are plain text.
+- **The owner** can delete an exchange (for both), and stop letters and notes from one link. A person stopped on their own link can still use the one for everyone, until that is stopped too. Either side can report: `scripts/reports.mjs` lists, reads and deletes.
+- **Email**: if the letter is saved to an email, one notice an hour at most per letter, without a word of what came. It uses 10% of the day at most, out of the invitations' part. What arrives within that hour gets no email of its own.
+- **Opened** is noted when somebody opens the envelope, never on loading the page: for a personal link, the hour of the first time; for the link for everyone, a count, once per browser. Nothing about the person. The owner doesn't count in a browser that has the letter or its session. Anyone with a link can fake an opening, so it's a hint, not proof. Emails aren't tracked.
+- **Stored** in `replies/<id>.json` (words and names encrypted), `opened/<id>.json` and `reported/`; all of it goes with the letter.
+
 ## Architecture
 
 ```
@@ -136,6 +148,7 @@ src/lib/ui-invite.ts    the words of Invite
 src/lib/email/          emails to guests: provider, what was sent, limits, opt-outs, template and its six languages
 src/lib/account/        saving to an email: database, sessions, passkeys, letters and guests, and what keeps devices the same
 src/lib/ui-account.ts   its words; privacy.ts has the privacy page's
+src/lib/replies.server.ts  letters that answer a letter, notes, and who opened it; ui-reply.ts has the words
 src/lib/verify.server.ts  "this address is mine": codes and passes, each for one purpose
 
 src/components/sketch.tsx         Excalidraw-style rough.js frames and buttons
@@ -145,6 +158,7 @@ src/components/editor/            the one screen: invitation and envelope, with 
 src/components/invite/            the panel's invite side: WhatsApp, the box for guests, the next step, replies, downloads
 src/components/account/           the offer after sending, getting in, and the account's one window
 src/components/card/rsvp.tsx      answering on the letter
+src/components/reply/             writing back: the paper, closing the envelope, reading an exchange
 src/components/wizard.tsx         starting without AI: occasion → style
 
 /                 home: describe it (AI), ideas, start without AI, your invitations
@@ -159,6 +173,10 @@ src/components/wizard.tsx         starting without AI: occasion → style
 /stop             "don't email me again", from any host
 /api/email        can we send? who was written to; /code, /confirm, /send, /stop, /events (Resend's webhook)
 /api/rsvp         a guest's answer (personal link, or a name on the shared one)
+/c/[id]/answer    what the host answered, for the browser that wrote to them
+/edit/[id]/reply/[reply]   a letter somebody wrote back, opened by the host
+/api/reply        a guest's letter back, and their own exchange
+/api/opened       the envelope was opened
 /api/upload       image upload (resized client-side)
 /api/imagine      AI image → stored → URL
 /api/card/[id]    card JSON for holders of the edit key
@@ -186,7 +204,7 @@ TypeScript's exhaustive switches flag every step you missed.
 - Without AI: occasion, then style (42: six that suit the occasion, the rest behind More). The letter's language is detected and can be changed there or under Style → More options.
 - Editor: from 1024 px, the invitation and its envelope on the left and a side panel on the right for everything else (add, style, a block's settings, inviting). Narrower, the panel opens from the bottom. What is missing shows in its place on the invitation.
 - App UI in six languages, following the reader; each letter has its own language
-- 15 blocks: title, text, image, date, place + map, countdown, RSVP (guests answer on the letter; a WhatsApp/SMS/email contact is optional), QR, link, schedule, dress code moodboard (colors, emojis, words, pictures), gifts (IBAN copy / registry), music (Spotify/YouTube/SoundCloud), signature, divider
+- 16 blocks: title, text, image, date, place + map, countdown, RSVP (guests answer on the letter; a WhatsApp/SMS/email contact is optional), reply (answer with a letter), QR, link, schedule, dress code moodboard (colors, emojis, words, pictures), gifts (IBAN copy / registry), music (Spotify/YouTube/SoundCloud), signature, divider
 - AI images in 4 styles (storybook, medieval, sketch, photo) and photo upload
 - 42 styles, custom wax-seal glyph, an envelope that says who it is for: written on it while editing, replaced by the guest's name on their own link
 - Invite (the same screen, another side of the panel): WhatsApp with the message written (a computer also shows a code to do it from the phone), or a list of people in one box: names, emails or phones, typed, pasted, from a spreadsheet, from contacts or from an earlier invitation (`{name}` in any text addresses each one)
