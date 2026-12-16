@@ -6,7 +6,8 @@ import type { Metadata } from "next";
 import { LANGS, type Lang } from "./model";
 import { fullPage } from "./pages";
 import type { First } from "./pages/types";
-import { homePath, type PagedKind } from "./paths";
+import { homePath, privacyPath, type PagedKind } from "./paths";
+import { COMPLETE, PRIVACY } from "./privacy";
 import { LOCALIZED } from "./seo-locales";
 import { SITE_URL } from "./site";
 import { UI_TEXT } from "./ui";
@@ -117,4 +118,10 @@ export const pageMeta = (lang: Lang, o: { title: string; intro: string }, altern
   description: o.intro,
   alternates,
   openGraph: { type: "website", siteName: SITE_NAME, title: `${o.title} · ${SITE_NAME}`, description: o.intro, url: alternates.canonical, locale: lang, images: [ogImage(lang)] },
+});
+
+/** The privacy page's: out of search results while it has gaps. */
+export const privacyMeta = (lang: Lang): Metadata => ({
+  ...pageMeta(lang, PRIVACY[lang], languageAlternates(privacyPath, lang)),
+  ...(!COMPLETE && { robots: { index: false, follow: true } }),
 });

@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test",
+    "db:migrate": "node --env-file=.env.production.local scripts/migrate.mjs",
     "dev:lan": "next dev -H 0.0.0.0",
     "cap:sync": "cap sync",
     "cap:android": "cap sync android && cap open android",

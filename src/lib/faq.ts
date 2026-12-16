@@ -14,7 +14,7 @@ const en: Page = {
   intro: "Free online invitations: no account, no ads, each guest's name on the envelope, and replies in one place. Short answers to what people ask.",
   what: "What can it include?",
   items: {
-    free: { q: "Is it really free?", a: "Yes. There is no account, no ads and no watermark, for any number of invitations." },
+    free: { q: "Is it really free?", a: "Yes. You don't need an account, and there are no ads and no watermark, for any number of invitations." },
     names: { q: "Does each guest see their own name?", a: "Yes, on the envelope and, if you like, in the text. Add your guests and each one gets their own link." },
     many: { q: "How do I invite a lot of people?", a: "Paste your guest list. Each guest has a Send button for WhatsApp or email with the message already written, and you can copy every link at once. For a group chat, share the link for everyone." },
     coming: { q: "How do I know who's coming?", a: "Guests answer yes, maybe or no on the invitation itself. You see each reply next to their name." },

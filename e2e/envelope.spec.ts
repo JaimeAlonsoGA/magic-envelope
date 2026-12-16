@@ -37,7 +37,7 @@ test("with reduced motion the same signs are there, still", async ({ page }) => 
   const { id } = await publish(page, party());
   await page.goto(`/c/${id}`);
   const at = () => sealed(page).locator("[data-tilt]").evaluate((e) => getComputedStyle(e).transform);
-  await expect.poll(at).not.toBe("none");
+  await expect.poll(at).toContain("matrix(0.99"); // tilted from the start
   const was = await at();
   await page.waitForTimeout(2500);
   expect(await at()).toBe(was);

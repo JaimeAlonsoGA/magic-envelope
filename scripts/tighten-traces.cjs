@@ -20,7 +20,7 @@ async function tightenServerTraces(distDir) {
     const hashes = [];
     for (let i = 0; i < raw.files.length; i++) {
       const file = raw.files[i];
-      if (isData(file) || (!keep && isBrowserPackage(file)) || (keep && isChromiumBin(file))) {
+      if (isData(file) || isLocalDatabase(file) || (!keep && isBrowserPackage(file)) || (keep && isChromiumBin(file))) {
         stripped++;
         continue;
       }
@@ -51,6 +51,12 @@ function isRenderer(nftPath) {
 
 function isData(file) {
   return file.split("\\").join("/").includes("/.data/");
+}
+
+/** The embedded Postgres of development and tests; production has a real one. */
+function isLocalDatabase(file) {
+  const n = file.split("\\").join("/");
+  return n.includes("/@electric-sql/pglite") || n.includes("/@electric-sql+pglite");
 }
 
 function isBrowserPackage(file) {

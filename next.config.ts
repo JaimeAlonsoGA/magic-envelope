@@ -8,7 +8,8 @@ const nextConfig: NextConfig = {
   // Chromium stays out of the server bundle so the binary is traced as a file, and only into the
   // two routes that render a letter. A broader include put the ~70MB binary on the shared function
   // that also serves .well-known, the API, and the link preview (about 160MB, twice per deployment).
-  serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core"],
+  // PGlite finds its own files next to its code; it is only for development and tests.
+  serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core", "@electric-sql/pglite"],
   compiler: {
     // Turbopack writes route traces and skips outputFileTracingIncludes. The Vercel adapter then
     // reads those traces, so the patch has to land in this hook.
@@ -35,7 +36,7 @@ const nextConfig: NextConfig = {
       "./node_modules/.pnpm/puppeteer-core@*/**",
     ],
     // local letters and uploads; production reads Blob. Never ship a dev .data directory.
-    "*": ["./.data/**"],
+    "*": ["./.data/**", "./node_modules/@electric-sql/**", "./node_modules/.pnpm/@electric-sql+pglite@*/**"],
   },
   async redirects() {
     // link previews moved to a route that can read the guest (?g=)

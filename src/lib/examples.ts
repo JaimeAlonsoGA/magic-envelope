@@ -29,9 +29,9 @@ export const EXAMPLES: Example[] = [
     id: "prompt",
     title: "Just ask your agent",
     intro: "Once Magic Envelope is connected (below), plain language is enough. The agent reads the catalog, builds the letter and hands back one link per guest.",
-    snippets: [{ code: `Using Magic Envelope, make a Spanish invitation for Ana's 8th birthday:
-Saturday 14 November at 17:00, Parque del Retiro (Madrid), RSVP by WhatsApp to +34 600 123 123.
-Playful style. Give me one link for each guest: Lucía, Tom, Marco.` }],
+    snippets: [{ code: `Using Magic Envelope, make an invitation for our launch party:
+Thursday 18 March 2027 at 19:00, The Print Works, 12 Canal Street, Manchester. Doors, demo, drinks.
+A dark, technical style. Give me one link for each guest: Lucy, Tom, Marco.` }],
   },
   {
     id: "claude",
@@ -104,11 +104,11 @@ ME = "${SITE_URL}"
 letter = requests.post(
     ME + "/api/v1/letters",
     json={
-        "lang": "en", "style": "parchment", "preset": "birthday",
+        "lang": "en", "style": "badge", "preset": "meetup",
         "blocks": [
-            {"type": "heading", "text": "{name}, come to my party!"},
-            {"type": "date", "start": "2026-11-14T17:00"},
-            {"type": "place", "name": "Home", "address": "221B Baker Street, London"},
+            {"type": "heading", "text": "{name}, see you at the meetup"},
+            {"type": "date", "start": "2027-02-11T18:30"},
+            {"type": "place", "name": "The Reading Room", "address": "4 Mill Lane, Bristol"},
         ],
         "guests": [{"name": "Emma"}, {"name": "Noah"}],
     },
