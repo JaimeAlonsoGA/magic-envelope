@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { activeTag } from "./account/here";
 import { changes, fingerprint, linked, namesOf } from "./changes";
 import { getDraft, patchDraft } from "./drafts";
 import { haptic } from "./native";
 import type { Card } from "./model";
 
-export type PublishError = "offline" | "limit" | "failed";
+/** signin: only its account opens it, and nobody is signed in. changed: another device changed it too; look first. */
+export type PublishError = "offline" | "limit" | "failed" | "signin" | "changed";
 class PublishFailure extends Error {
   constructor(readonly why: PublishError) { super(why); }
 }
@@ -15,6 +17,8 @@ class PublishFailure extends Error {
 const running = new Map<string, Promise<string>>();
 
 async function send(draftId: string): Promise<string> {
+  const as = getDraft(draftId)?.saved?.as;
+  if (as && as === activeTag() && navigator.onLine && (await (await import("./account/sync")).freshen(draftId)) === "changed") throw new PublishFailure("changed");
   const d = getDraft(draftId);
   if (!d) throw new PublishFailure("failed");
   if (!navigator.onLine) throw new PublishFailure("offline");
@@ -24,13 +28,13 @@ async function send(draftId: string): Promise<string> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ card: d.card, id: d.publishedId, key: d.editKey, guests }),
   }).catch(() => { throw new PublishFailure(navigator.onLine ? "failed" : "offline"); });
-  if (!r.ok) throw new PublishFailure(r.status === 429 ? "limit" : "failed");
-  const { id, key, card } = (await r.json()) as { id: string; key: string; card?: Card };
+  if (!r.ok) throw new PublishFailure(r.status === 429 ? "limit" : r.status === 401 ? "signin" : "failed");
+  const { id, key, card } = (await r.json()) as { id: string; key?: string; card?: Card };
   // the server may have stored its own copy of the pictures; take it unless the host kept editing meanwhile
   const same = getDraft(draftId)?.card === d.card;
   const now = same && card ? card : d.card;
   patchDraft(draftId, {
-    publishedId: id, editKey: key, publishedAt: Date.now(), publishedCard: fingerprint(now), publishedGuests: namesOf(d.guests, d.publishedGuests), rsvpNew: undefined,
+    publishedId: id, ...(key ? { editKey: key } : {}), publishedAt: Date.now(), publishedCard: fingerprint(now), publishedGuests: namesOf(d.guests, d.publishedGuests), rsvpNew: undefined,
     ...(same && card ? { card } : {}),
   }, false);
   return id;

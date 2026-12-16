@@ -63,8 +63,9 @@ ${rows.map(([k, v]) => `<p style="margin:0 0 6px;font:16px/1.5 ${SANS};color:${s
   };
 }
 
-export function codeEmail({ code, lang, stop }: { code: string; lang: Lang; stop: string }): Out {
-  const t = EMAIL_TEXT[lang], c = t.code;
+/** Says what the code is for, so nobody reads out the one that opens their account thinking it's for something else. */
+export function codeEmail({ code, lang, stop, purpose }: { code: string; lang: Lang; stop: string; purpose: "send" | "account" }): Out {
+  const t = EMAIL_TEXT[lang], c = purpose === "account" ? { ...t.code, ...t.enter } : t.code;
   const body = `
 <tr><td class="pad" align="center" bgcolor="#ffffff" style="background:#ffffff;border-radius:14px;padding:32px 36px;color:#1e1e1e">
 <h1 style="margin:0 0 14px;font:bold 20px/1.3 ${SANS};color:#1e1e1e">${esc(c.title)}</h1>

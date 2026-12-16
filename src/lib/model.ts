@@ -237,6 +237,9 @@ export type SentHow = "chat" | "mail" | "link" | "share" | "email";
 export type MailState = { to: string; at: number; state: "sent" | "unreachable" };
 export type Run = { kind: "invite" | "remind"; left: string[]; of: number };
 
+/** Short hashes of the card and of each guest: enough to tell which side changed. */
+export type Base = { card: string; guests: Record<string, string> };
+
 export type Draft = {
   id: string;
   updatedAt: number;
@@ -255,6 +258,14 @@ export type Draft = {
   /** What guests see now (lib/changes.ts): the published card's fingerprint and the names on the links. */
   publishedCard?: string;
   publishedGuests?: Record<string, string>;
+  /** Its place in the account: whose, which letter there, and what it was like the last time both were the same. */
+  saved?: { as: string; id: string; v: number; digest: string; base: Base | null };
+  /** Its edit links are off: only the account can change it. */
+  locked?: boolean;
+  /** Another device changed it too. This is the version that stayed without the link. */
+  copy?: boolean;
+  /** The other draft here of the two that came out of that, until the host has seen it. */
+  twin?: string;
   /** Published while an RSVP with no contact was still hidden: updating turns its buttons on. */
   rsvpNew?: boolean;
 };

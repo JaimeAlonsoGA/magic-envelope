@@ -1,0 +1,32 @@
+import { after } from "next/server";
+import { removeAccount, tidy } from "@/lib/account/letters.server";
+import { db } from "@/lib/account/db.server";
+import { complain } from "@/lib/account/http.server";
+import { answer, done, fail, open, signedIn } from "@/lib/account/route.server";
+import { closeSession, readSession, rotate } from "@/lib/account/session.server";
+import { listPasskeys } from "@/lib/account/passkeys.server";
+
+/**
+ * Who this browser is signed in as. `?was=`: the account it remembers. If that one was deleted from somewhere else,
+ * it says so, and the browser clears its copies.
+ */
+export const GET = open("read", 600, async (req) => {
+  const s = await readSession();
+  if (!s) {
+    const was = new URL(req.url).searchParams.get("was") ?? "";
+    const gone = /^[\w-]{21}$/.test(was) && (await (await db()).query("select 1 from gone where account_id = $1", [was])).length > 0;
+    return gone ? fail("gone", 410) : fail("signin", 401);
+  }
+  if (s.old) {
+    await rotate(s);
+    after(() => tidy().catch((e) => complain("tidy", e)));
+  }
+  return answer({ tag: s.account, email: s.email, proved: s.proved, passkeys: await listPasskeys(s.account) });
+});
+
+/** Deletes everything: letters, links, guests, replies, pictures, passkeys, sessions and the account. */
+export const DELETE = signedIn("delete", 20, async (_req, s) => {
+  await removeAccount(s.account);
+  await closeSession(null, false);
+  return done();
+}, { proved: true });

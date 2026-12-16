@@ -1,3 +1,4 @@
+import { proofOf } from "@/lib/account/access.server";
 import { leftToday, sentStatus } from "@/lib/email/sending.server";
 import { provider } from "@/lib/email/provider.server";
 import { address } from "@/lib/email/safe";
@@ -14,7 +15,7 @@ export async function GET(req: Request) {
   const id = new URL(req.url).searchParams.get("id");
   const headers = { "cache-control": "no-store" };
   if (!id) return Response.json({ available }, { headers });
-  if (!(await loadCardForEdit(id, req.headers.get("x-edit-key") ?? ""))) return Response.json({ error: "forbidden" }, { status: 403, headers });
+  if (!(await loadCardForEdit(id, await proofOf(req, id, req.headers.get("x-edit-key") ?? "")))) return Response.json({ error: "forbidden" }, { status: 403, headers });
   const host = address(req.headers.get("x-host-email") ?? undefined) ?? undefined;
   return Response.json({ available, guests: await sentStatus(id), left: await leftToday({ address: host, id, ip: ipOf(req) }) }, { headers });
 }

@@ -5,12 +5,13 @@ import type { Draft, RsvpSummary } from "@/lib/model";
 
 /** Who answered, read when the page opens, when the host comes back to it, and on request. */
 export function useReplies(draft: Draft) {
-  const { publishedId: id, editKey: key } = draft;
+  const { publishedId: id, editKey: key = "" } = draft;
+  const own = !!key || !!draft.saved; // the key, or the account it is saved in
   const [data, setData] = useState<RsvpSummary | null>(null);
   const [state, setState] = useState<"idle" | "loading" | "failed">("idle");
 
   const load = useCallback(async () => {
-    if (!id || !key) return;
+    if (!id || !own) return;
     setState("loading");
     try {
       const r = await fetch(`/api/card/${id}`, { headers: { "x-edit-key": key }, cache: "no-store" });
@@ -20,7 +21,7 @@ export function useReplies(draft: Draft) {
     } catch {
       setState("failed");
     }
-  }, [id, key]);
+  }, [id, key, own]);
 
   useEffect(() => {
     const first = setTimeout(load, 0);

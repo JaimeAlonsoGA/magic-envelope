@@ -2,12 +2,13 @@
 
 import { nanoid } from "nanoid";
 import { useCallback, useSyncExternalStore } from "react";
+import { activeTag, forget } from "./account/here";
 import { rsvpContact } from "./blocks";
 import { fingerprint, namesOf } from "./changes";
 import { guessLang } from "./i18n";
 import { Card, LANGS, type Draft, type Lang, type PublicGuest } from "./model";
 
-/* Drafts live in localStorage: no account needed. Changes in other tabs are picked up via the storage event. */
+/* Drafts live in localStorage: no account needed, and with one they still do (lib/account/sync.ts keeps both the same). Changes in other tabs are picked up via the storage event. */
 
 const KEY = "me:drafts";
 const LANG_KEY = "me:lang";
@@ -31,6 +32,14 @@ function adopt(d: Draft): Draft {
     card: { ...d.card, blocks: d.card.blocks.map((b) => (b.type === "rsvp" ? { ...b, collect: true } : b)) },
   };
 }
+
+/** Told of every change, in this tab or another. */
+export const onDrafts = (l: () => void) => subscribe(l);
+
+/** Everything on this device, as it is right now. */
+export const allDrafts = () => read();
+/** Changes the whole list at once. */
+export const putDrafts = (change: (now: Draft[]) => Draft[]) => write(change(read()));
 
 function read(): Draft[] {
   if (cache) return cache;
@@ -90,8 +99,9 @@ export function useDraft(id: string) {
 }
 
 export function createDraft(card: Card, extra?: Partial<Draft>) {
-  const id = nanoid(10);
-  write([{ id, card, updatedAt: Date.now(), ...extra }, ...read()]);
+  const id = nanoid(10), as = activeTag();
+  // made while signed in: it's saved like the rest
+  write([{ id, card, updatedAt: Date.now(), ...(as ? { saved: { as, id, v: 0, digest: "", base: null } } : {}), ...extra }, ...read()]);
   return id;
 }
 
@@ -107,6 +117,7 @@ export const exampleGuest = (d: Draft) => (d.guests ?? []).find((g) => g.name.tr
 /** Delete a letter here; a published one is also taken down (its links stop working). */
 export function deleteDraft(id: string) {
   const d = read().find((x) => x.id === id);
+  if (d?.saved?.v) forget(d.saved);
   write(read().filter((x) => x.id !== id));
   if (d?.publishedId && d.editKey) void fetch(`/api/card/${d.publishedId}`, { method: "DELETE", headers: { "x-edit-key": d.editKey }, keepalive: true }).catch(() => {});
 }

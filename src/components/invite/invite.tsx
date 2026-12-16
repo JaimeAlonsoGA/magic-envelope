@@ -14,8 +14,12 @@ import { hasShareSheet, prefersApp, saveFile, shareFile } from "@/lib/native";
 import { gathers } from "@/lib/occasions";
 import type { usePublish } from "@/lib/publish";
 import type { Suggestion } from "@/lib/suggest";
+import { useAccount } from "@/lib/account/client";
+import { ACCOUNT_TEXT } from "@/lib/ui-account";
 import { INVITE_TEXT } from "@/lib/ui-invite";
-import { ThanksCard } from "../editor/thanks-card";
+import { AfterSending } from "../account/after-sending";
+import { LockLinks, NeedsSignIn } from "../account/notes";
+import { PrivacyLink } from "../account/privacy-link";
 import { Expand } from "../expand";
 import { useLetterImages } from "../export-stage";
 import { SketchButton } from "../sketch";
@@ -61,6 +65,9 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
   const ui = useUI();
   const t = ui.invite, v = INVITE_TEXT[useLang()];
   const { card, id } = draft;
+  const { me } = useAccount();
+  const inAccount = !!me && draft.saved?.as === me.tag;
+  const a = ACCOUNT_TEXT[useLang()];
   const [delivered, setDelivered] = useState(false);
   /** The last change to the list, said and undoable. */
   const [notice, setNotice] = useState<{ text: string; undo: (now: Guest[]) => Guest[] } | null>(null);
@@ -176,6 +183,7 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
       <div className="space-y-2">
         {!can ? <p className="rounded-xl bg-highlight/70 px-4 py-3">{t.empty}</p>
           : status ?? (!draft.publishedId && <p className="text-base text-muted">{t.private}</p>)}
+        <NeedsSignIn draft={draft} />
         <Suggestions list={missing} onPick={onFix} />
 
         {/* once there is a list, its next step leads */}
@@ -249,7 +257,7 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
             ))}
           </ul>
         )}
-        {guests.some((g) => contactOf(g).trim()) && <p className="text-sm text-muted">{mail.on && guests.some((g) => g.email?.trim()) ? v.private : t.onDevice}</p>}
+        {guests.some((g) => contactOf(g).trim()) && <p className="text-sm text-muted">{inAccount ? a.private : mail.on && guests.some((g) => g.email?.trim()) ? v.private : t.onDevice}{inAccount && mail.on && guests.some((g) => g.email?.trim()) && ` ${a.resend}`} <PrivacyLink /></p>}
         {!asks && event && can && <SketchButton size="sm" className="min-h-11" seed="ask" onClick={onAsk}>{t.ask}</SketchButton>}
       </section>
 
@@ -278,13 +286,14 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
               void saveFile(`${fileSlug(listTitle(card))}-guests.csv`, new Blob(["\uFEFF", [`name,phone,email,reply${live ? ",link" : ""}`, ...rows].join("\n")], { type: "text/csv" }));
             }}><FileSpreadsheet size={17} aria-hidden /> {t.csv}</button>
           )}
-          <button type="button" className={quiet} disabled={!can || !!d.busy} onClick={() => void d.copyText("key", (pid) => `${location.origin}/e/${pid}#${getDraft(id)?.editKey}`)}>
+          {(draft.editKey || !draft.publishedId) && <button type="button" className={quiet} disabled={!can || !!d.busy} onClick={() => void d.copyText("key", (pid) => `${location.origin}/e/${pid}#${getDraft(id)?.editKey}`)}>
             {d.copied === "key" ? <Check size={17} aria-hidden /> : <KeyRound size={17} aria-hidden />} {d.copied === "key" ? ui.copied : ui.editElsewhere}
-          </button>
+          </button>}
           <Outcome d={d} where="key" error={pub.error} />
+          <LockLinks draft={draft} className={quiet} />
       </Expand>
 
-      {delivered && <ThanksCard />}
+      {(delivered || !!mail.report?.sent) && !run && !mail.progress && <AfterSending draftId={id} host={mail.host} />}
     </div>
   );
 }

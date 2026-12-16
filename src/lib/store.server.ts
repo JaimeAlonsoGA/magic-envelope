@@ -18,6 +18,7 @@ const LOCAL = path.join(process.cwd(), ".data");
 
 /** `via`: where the letter was made (the web app, or the API / MCP an agent uses). Read by scripts/funnel.mjs. */
 export type Via = "app" | "api";
+/** `key`: a hash. Empty once its owner turned off the edit links: then only their account opens it. */
 type Stored = { card: Card; key: string; createdAt: number; updatedAt: number; guests?: PublicGuest[]; via?: Via };
 
 export const hashKey = (k: string) => createHash("sha256").update(k).digest("hex");
@@ -69,17 +70,28 @@ export async function loadPublished(id: string, guestId?: string): Promise<{ car
   return { card: parsed.data, guestName: guest?.name || undefined, guestId: guest?.id, updatedAt: raw.updatedAt };
 }
 
-const keyMatches = (raw: Stored, editKey: string) => !!editKey && timingSafeEqual(Buffer.from(raw.key), Buffer.from(hashKey(editKey)));
+/**
+ * What opens a letter to its owner: its edit key, or OWNER, which only lib/account/access.server.ts hands out,
+ * after checking that the session's account owns this very letter.
+ */
+export const OWNER = Symbol("owner");
+export type Proof = string | typeof OWNER;
 
-/** The stored letter, only for the holder of its edit key. */
-async function owned(id: string, editKey: string): Promise<Stored | null> {
-  if (!/^[\w-]{6,32}$/.test(id) || !editKey) return null;
+const opens = (raw: Stored, proof: Proof) => {
+  if (proof === OWNER) return true;
+  const is = Buffer.from(raw.key), given = Buffer.from(hashKey(proof as string));
+  return !!proof && is.length === given.length && timingSafeEqual(is, given);
+};
+
+/** The stored letter, only for its owner. */
+async function owned(id: string, proof: Proof): Promise<Stored | null> {
+  if (!/^[\w-]{6,32}$/.test(id) || !proof) return null;
   const raw = (await readJson(`cards/${id}.json`)) as Stored | null;
-  return raw && keyMatches(raw, editKey) ? raw : null;
+  return raw && opens(raw, proof) ? raw : null;
 }
 
-export async function loadCardForEdit(id: string, editKey: string): Promise<Card | null> {
-  const raw = await owned(id, editKey);
+export async function loadCardForEdit(id: string, proof: Proof): Promise<Card | null> {
+  const raw = await owned(id, proof);
   const parsed = Card.safeParse(raw?.card);
   return raw && parsed.success ? parsed.data : null;
 }
@@ -94,7 +106,7 @@ export async function letterVersion(id: string): Promise<number | null> {
 /* ───────────── Deleting ───────────── */
 
 /** Uploaded/generated images a letter uses (they're per-upload, so they go with it). */
-function imagesOf(card: unknown): string[] {
+export function imagesOf(card: unknown): string[] {
   const names = new Set<string>();
   JSON.stringify(card ?? {}, (_k, v) => {
     const m = typeof v === "string" && v.match(/^\/api\/file\/([\w-]+\.\w+)$/);
@@ -110,13 +122,13 @@ async function removePaths(paths: string[]) {
   else await Promise.all(paths.map((p) => rm(path.join(LOCAL, p), { force: true })));
 }
 
-/** Delete a published letter for good: the card, its guest list, its RSVP answers and its images. */
-export async function deleteCard(id: string, editKey: string): Promise<boolean> {
-  const raw = await owned(id, editKey);
+/** Delete a published letter for good: the card, its guest list, its RSVP answers and its images, except those in `keep`. */
+export async function deleteCard(id: string, proof: Proof, keep: string[] = []): Promise<boolean> {
+  const raw = await owned(id, proof);
   if (!raw) return false;
   const answers = (await listPaths(`rsvp/${id}/`)).map((a) => a.pathname);
   const rating = (await listPaths("ratings/")).filter((p) => isLetterRating(p.pathname, id)).map((p) => p.pathname);
-  await removePaths([...answers, ...rating, ...imagesOf(raw.card).map((n) => `img/${n}`), `mail/sent/${id}.json`, `cards/${id}.json`]);
+  await removePaths([...answers, ...rating, ...imagesOf(raw.card).filter((n) => !keep.includes(n)).map((n) => `img/${n}`), `mail/sent/${id}.json`, `cards/${id}.json`]);
   return true;
 }
 
@@ -190,13 +202,22 @@ export async function loadGuests(id: string): Promise<PublicGuest[] | null> {
   return raw ? raw.guests ?? [] : null;
 }
 
-/** Create (no existing) or overwrite (matching edit key) a published card. */
-export async function saveCard(id: string, card: Card, editKey: string, guests: PublicGuest[] = [], via?: Via) {
+/** Only its account can change it now. */
+export const isLocked = async (id: string) => ((await readJson(`cards/${id}.json`)) as Stored | null)?.key === "";
+
+/** Turns off every edit link there is, for good: no key opens it again. The links of its guests don't change. */
+export async function lockCard(id: string) {
+  const raw = await owned(id, OWNER);
+  if (raw) await writeJson(`cards/${id}.json`, { ...raw, key: "" } satisfies Stored);
+}
+
+/** Create (no existing) or overwrite (by its owner) a published card. A new one needs a key. */
+export async function saveCard(id: string, card: Card, proof: Proof, guests: PublicGuest[] = [], via?: Via) {
   const existing = (await readJson(`cards/${id}.json`)) as Stored | null;
-  if (existing && !keyMatches(existing, editKey)) return false;
+  if (existing ? !opens(existing, proof) : typeof proof !== "string") return false;
   const now = Date.now();
   await writeJson(`cards/${id}.json`, {
-    card, guests, key: hashKey(editKey), createdAt: existing?.createdAt ?? now, updatedAt: now, via: existing?.via ?? via,
+    card, guests, key: existing?.key ?? hashKey(proof as string), createdAt: existing?.createdAt ?? now, updatedAt: now, via: existing?.via ?? via,
   } satisfies Stored);
   return true;
 }
@@ -277,3 +298,19 @@ export async function ratingSummary({ includeApi = false } = {}): Promise<{ coun
     .map((p) => Number(p.pathname.slice("ratings/".length).split("~")[0])).filter((n) => n >= 1 && n <= 5);
   return { count: stars.length, average: stars.length ? stars.reduce((a, b) => a + b, 0) / stars.length : 0 };
 }
+
+/* ───────────── Working copies of accounts ─────────────
+ * mine/<account>/<letter>~<random>. Never overwritten: the database says which one counts.
+ */
+const minePath = (account: string, rest = "") => `mine/${account}/${rest}`;
+
+export async function saveCopy(account: string, letter: string, data: unknown): Promise<string> {
+  const pathname = minePath(account, `${letter}~${randomBytes(9).toString("base64url")}`);
+  await writeJson(pathname, data);
+  return pathname;
+}
+export const readCopy = (pathname: string) => readJson(pathname);
+export const dropCopies = (paths: string[]) => removePaths(paths);
+/** Every copy of an account, also any left behind by a save that stopped halfway. */
+export const copiesOf = async (account: string) => (await listPaths(minePath(account))).map((p) => p.pathname);
+export const dropImages = (names: string[]) => removePaths(names.filter((n) => /^[\w-]+\.\w+$/.test(n)).map((n) => `img/${n}`));

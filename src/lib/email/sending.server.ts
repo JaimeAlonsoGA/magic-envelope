@@ -10,6 +10,7 @@ import { give, left, take, type Asker, type Tally } from "./limits";
 import { dailyCap, fromAddress, provider, type Mail, type Sent } from "./provider.server";
 import { keyed, personOf, stopToken } from "./secret.server";
 import { codeEmail, guestEmail } from "./template";
+import type { Purpose } from "../verify.server";
 import type { Lang } from "../model";
 
 /**
@@ -107,14 +108,14 @@ async function each<T>(list: T[], work: (x: T) => Promise<void>, at = 3) {
 }
 
 /** The code that proves an address. It counts against the same limits as everything else. */
-export async function sendCode(address: string, code: string, lang: Lang, ip: string): Promise<"sent" | "unreachable" | "full" | "failed"> {
+export async function sendCode(address: string, code: string, lang: Lang, ip: string, purpose: Purpose = "send"): Promise<"sent" | "unreachable" | "full" | "failed"> {
   const p = provider(), person = personOf(address);
   if (!p) return "failed";
   const who = { ip: ipId(ip) };
   if (!(await reserve(who, [person]))[0]) return "full";
   const r = await p.send({
     key: `code/${keyed("mail", `${address}:${code}:${Date.now()}`)}`, to: address, from: { name: "Magic Envelope", address: fromAddress() },
-    ...codeEmail({ code, lang, stop: stopLink(person, lang) }), headers: headersFor(person),
+    ...codeEmail({ code, lang, purpose, stop: stopLink(person, lang) }), headers: headersFor(person),
   });
   if (r !== "sent") await refund(who, [person]);
   return r === "sent" ? "sent" : r === "bad" ? "unreachable" : r === "full" ? "full" : "failed";

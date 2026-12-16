@@ -45,6 +45,8 @@ export const homePath = (lang: Lang) => (lang === "en" ? "/" : `/${lang}`);
 export const faqPath = (lang: Lang) => (lang === "en" ? "/faq" : `/${lang}/faq`);
 const INDEX: Record<Lang, string> = { en: "/for", es: "/es/ocasiones", fr: "/fr/occasions", pt: "/pt/ocasioes", it: "/it/occasioni", de: "/de/anlaesse" };
 const GALLERY: Record<Lang, string> = { en: "/styles", es: "/es/estilos", fr: "/fr/styles", pt: "/pt/estilos", it: "/it/stili", de: "/de/stile" };
+const PRIVACY: Record<Lang, string> = { en: "/privacy", es: "/es/privacidad", fr: "/fr/confidentialite", pt: "/pt/privacidade", it: "/it/privacy", de: "/de/datenschutz" };
+export const privacyPath = (lang: Lang) => PRIVACY[lang];
 /** Every occasion, and every style, to look through. */
 export const indexPath = (lang: Lang) => INDEX[lang];
 export const galleryPath = (lang: Lang) => GALLERY[lang];

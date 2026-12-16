@@ -6,7 +6,7 @@ import { rsvpContact } from "./blocks";
 import type { Block, Card, Draft, Guest } from "./model";
 
 /** Same content, same string: keys sorted, unset values dropped. */
-function canonical(v: unknown): string {
+export function canonical(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(canonical).join()}]`;
   if (v && typeof v === "object")
     return `{${Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => `${k}:${canonical(x)}`).join()}}`;
@@ -14,7 +14,7 @@ function canonical(v: unknown): string {
 }
 
 /** cyrb53: small, fast, and plenty to tell two versions of one letter apart. */
-function hash(s: string) {
+export function hash(s: string) {
   let a = 0xdeadbeef, b = 0x41c6ce57;
   for (let i = 0; i < s.length; i++) {
     const c = s.charCodeAt(i);

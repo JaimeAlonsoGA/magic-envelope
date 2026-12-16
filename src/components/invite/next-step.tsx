@@ -6,6 +6,7 @@ import { channelOf, labelOf } from "@/lib/guests";
 import { useLang } from "@/lib/locale";
 import type { Guest, Run } from "@/lib/model";
 import { INVITE_TEXT } from "@/lib/ui-invite";
+import { PrivacyLink } from "../account/privacy-link";
 import { SketchButton } from "../sketch";
 import { Outcome } from "./outcome";
 import type { Delivery } from "./use-delivery";
@@ -139,6 +140,7 @@ function Sign({ mail, sign }: { mail: Email; sign: string }) {
       <div className="flex flex-wrap items-center gap-x-4">
         <SketchButton type="submit" tone="primary" size="sm" className="min-h-11" seed="code" aria-disabled={checking}>{wait} {t.getCode}</SketchButton>
         <button type="button" className={link} onClick={mail.cancel}>{t.stopRun}</button>
+        <PrivacyLink />
       </div>
     </form>
   );

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { proofOf } from "@/lib/account/access.server";
 import { asksRsvp, hasContent } from "@/lib/blocks";
 import { provider } from "@/lib/email/provider.server";
 import { address, hostName } from "@/lib/email/safe";
@@ -17,7 +18,7 @@ const Body = z.object({
 const fail = (error: string, status: number) => Response.json({ error }, { status });
 
 /**
- * Writes to guests of a letter. It takes its edit key and a confirmed address of the host's. The words are
+ * Writes to guests of a letter. It takes its edit key, or the account it is saved in, and a confirmed address of the host's. The words are
  * ours and the guest's name and link come from the stored letter; only the addresses come with the request.
  */
 export async function POST(req: Request) {
@@ -26,7 +27,7 @@ export async function POST(req: Request) {
   const body = Body.safeParse(await req.json().catch(() => null));
   if (!body.success) return fail("bad", 400);
   const { id, kind, guests } = body.data;
-  const card = await loadCardForEdit(id, req.headers.get("x-edit-key") ?? "");
+  const card = await loadCardForEdit(id, await proofOf(req, id, req.headers.get("x-edit-key") ?? ""));
   if (!card) return fail("forbidden", 403);
   const email = address(body.data.host.email), name = hostName(body.data.host.name);
   if (!email || !(await confirmed("send", email, req.headers.get("x-host-pass") ?? ""))) return fail("confirm", 401);

@@ -1,15 +1,18 @@
 "use client";
 
-import { CalendarDays, CopyPlus, Link2, Mail, Send, Star, Trash2, Users } from "lucide-react";
+import { CalendarDays, CircleUserRound, CopyPlus, Link2, Mail, Send, Star, Trash2, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { loose, useAccount } from "@/lib/account/client";
 import { eventDate, listTitle } from "@/lib/blocks";
 import { deleteDraft, duplicateDraft, useDrafts } from "@/lib/drafts";
 import { useFlash } from "@/lib/hooks";
 import { useLang, useUI } from "@/lib/locale";
 import type { Draft } from "@/lib/model";
 import { haptic } from "@/lib/native";
+import { ACCOUNT_TEXT } from "@/lib/ui-account";
+import { AccountDialog, type Step } from "./account/account-dialog";
 import { Assistant } from "./assistant";
 import { CardPreview } from "./card/card-preview";
 import { OccasionTiles } from "./occasion-tiles";
@@ -73,6 +76,7 @@ function DraftTile({ dr }: { dr: Draft }) {
             ? <span className="inline-flex items-center gap-1 whitespace-nowrap"><CalendarDays size={13} />{shortDate(when, lang)}</span>
             : <span>{ui.tile.edited(relative(dr.updatedAt, now, lang))}</span>}
           {!!guests && <span className="inline-flex items-center gap-1"><Users size={13} />{guests}</span>}
+          {dr.copy && <span>{ACCOUNT_TEXT[lang].copy}</span>}
           {dr.publishedId && <span className="inline-flex items-center gap-1 text-violet"><Link2 size={13} />{ui.tile.published}</span>}
         </span>
       </Link>
@@ -85,13 +89,22 @@ export function Home({ rating, children }: { rating?: { count: number; average: 
   const ui = useUI();
   const lang = useLang();
   const drafts = useDrafts();
+  const { on, me } = useAccount();
+  const a = ACCOUNT_TEXT[lang];
+  const [account, setAccount] = useState<Step | null>(null);
+  const onlyHere = me && !me.out ? loose().length : 0;
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-[84rem] flex-col items-center px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(.5rem,env(safe-area-inset-top))] font-hand lg:px-8">
       {/* whoever comes back for an invitation finds the way to it before anything else */}
-      <div className="flex h-11 w-full justify-end">
+      <div className="flex min-h-11 w-full flex-wrap items-center">
+        {(on || me) && (
+          <button type="button" onClick={() => setAccount("account")} className={`inline-flex min-h-11 min-w-0 max-w-full items-center gap-2 px-2 text-left text-base leading-tight text-muted hover:text-ink ${focusRing}`}>
+            <CircleUserRound size={18} className="shrink-0" aria-hidden /> <span className="min-w-0 truncate">{!me ? a.entry : me.out ? a.out : me.email}</span>
+          </button>
+        )}
         {drafts.length > 0 && (
-          <a href="#yours" className={`inline-flex min-h-11 items-center gap-2 px-2 text-lg text-muted hover:text-ink ${focusRing}`}>
+          <a href="#yours" className={`ml-auto inline-flex min-h-11 items-center gap-2 px-2 text-lg text-muted hover:text-ink ${focusRing}`}>
             <Mail size={18} aria-hidden /> {ui.landing.yours} <span className="tabular-nums">({drafts.length})</span>
           </a>
         )}
@@ -127,8 +140,14 @@ export function Home({ rating, children }: { rating?: { count: number; average: 
           <ul className="grid grid-cols-2 gap-x-4 gap-y-8 [--h:13rem] [--z:.34] sm:grid-cols-3 sm:gap-x-6 sm:[--h:19rem] sm:[--z:.5] lg:grid-cols-4">
             {drafts.map((dr) => <DraftTile key={dr.id} dr={dr} />)}
           </ul>
+          {onlyHere > 0 && (
+            <p className="mt-6 flex flex-wrap items-center gap-x-3 text-base text-muted">{a.onlyHere(onlyHere)}
+              <button type="button" className={`min-h-11 text-violet underline-offset-4 hover:underline ${focusRing}`} onClick={() => setAccount("also")}>{a.saveThese(onlyHere)}</button>
+            </p>
+          )}
         </section>
       )}
+      {account && <AccountDialog start={account} onClose={() => setAccount(null)} />}
 
       {children}
 

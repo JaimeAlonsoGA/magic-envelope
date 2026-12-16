@@ -41,7 +41,8 @@ const addressOf = (d: Draft | undefined, gid: string) => {
  */
 export function useEmail(draft: Draft, pub: ReturnType<typeof usePublish>) {
   const lang = useLang();
-  const { id, publishedId, editKey } = draft;
+  const { id, publishedId, editKey = "" } = draft;
+  const own = !!editKey || !!draft.saved; // the key, or the account it is saved in
   const [on, setOn] = useState<boolean | null>(null);
   const [left, setLeft] = useState<number | null>(null);
   const [host, setHostState] = useState(recallHost);
@@ -59,7 +60,7 @@ export function useEmail(draft: Draft, pub: ReturnType<typeof usePublish>) {
   };
 
   const load = useCallback(async () => {
-    const owner = publishedId && editKey;
+    const owner = publishedId && own;
     const r = await fetch(`/api/email${owner ? `?id=${publishedId}` : ""}`, { cache: "no-store", headers: owner ? { "x-edit-key": editKey, "x-host-email": recallHost().email } : {} }).catch(() => null);
     const s = r?.ok ? ((await r.json().catch(() => null)) as Status | null) : null;
     if (!s) { setOn((was) => was ?? false); return; }
@@ -79,7 +80,7 @@ export function useEmail(draft: Draft, pub: ReturnType<typeof usePublish>) {
       changed = true;
     }
     if (changed) patchDraft(id, { mail, sent, how, reminded }, false);
-  }, [id, publishedId, editKey]);
+  }, [id, publishedId, editKey, own]);
 
   useEffect(() => {
     const first = setTimeout(load, 0);
@@ -116,8 +117,8 @@ export function useEmail(draft: Draft, pub: ReturnType<typeof usePublish>) {
         rest = rest.slice(BATCH);
         const guests = now.flatMap((gid) => { const email = addressOf(d, gid); return email ? [{ id: gid, email }] : []; });
         if (!guests.length) continue;
-        const r = pid && d?.editKey ? await fetch("/api/email/send", {
-          method: "POST", headers: { "content-type": "application/json", "x-edit-key": d.editKey, "x-host-pass": from.pass },
+        const r = pid && d && (d.editKey || d.saved) ? await fetch("/api/email/send", {
+          method: "POST", headers: { "content-type": "application/json", "x-edit-key": d.editKey ?? "", "x-host-pass": from.pass },
           body: JSON.stringify({ id: pid, kind, host: { name: from.name, email: from.email }, guests }),
         }).catch(() => null) : null;
         const body = (await r?.json().catch(() => null)) as { results?: Record<string, Outcome>; left?: number; error?: string } | null;

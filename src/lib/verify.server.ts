@@ -11,7 +11,8 @@ import { keyed, same } from "./email/secret.server";
  * it is kept: one asked for to send invitations is worth nothing anywhere else, and the reverse.
  * No address is stored, only keyed hashes.
  */
-export const PURPOSES = ["send"] as const;
+/** send: emails to guests. account: getting into what is saved. */
+export const PURPOSES = ["send", "account"] as const;
 export type Purpose = (typeof PURPOSES)[number];
 
 const MINUTE = 60_000, DAY = 24 * 60 * MINUTE;
@@ -41,9 +42,10 @@ export async function newCode(purpose: Purpose, address: string): Promise<{ code
   return error ? { error } : { code };
 }
 
-/** The code back: a pass if it's right. Each try counts, and a code works once. */
-export async function confirm(purpose: Purpose, address: string, code: string): Promise<{ pass: string } | { error: "wrong" | "expired" | "tries" }> {
-  let result: "ok" | "wrong" | "expired" | "tries" = "expired";
+export type CodeResult = "ok" | "wrong" | "expired" | "tries";
+/** The code back. Each try counts, and a code works once. */
+export async function checkCode(purpose: Purpose, address: string, code: string): Promise<CodeResult> {
+  let result: CodeResult = "expired";
   await update<Code>(codePath(purpose, address), (now) => {
     if (!now?.hash || now.until < Date.now()) { result = "expired"; return null; }
     if (now.tries >= CODE_TRIES) { result = "tries"; return null; }
@@ -51,7 +53,13 @@ export async function confirm(purpose: Purpose, address: string, code: string): 
     result = now.tries + 1 >= CODE_TRIES ? "tries" : "wrong";
     return { ...now, tries: now.tries + 1 };
   });
-  if ((result as string) !== "ok") return { error: result as "wrong" | "expired" | "tries" };
+  return result;
+}
+
+/** The code back, for a pass this browser keeps. */
+export async function confirm(purpose: Purpose, address: string, code: string): Promise<{ pass: string } | { error: Exclude<CodeResult, "ok"> }> {
+  const result = await checkCode(purpose, address, code);
+  if (result !== "ok") return { error: result };
   const until = new Date(Date.now() + PASS_DAYS * DAY).toISOString().slice(0, 10).replaceAll("-", "");
   const pass = `${until}.${randomBytes(32).toString("base64url")}`;
   await update<Pass>(passPath(purpose, pass)!, () => ({ who: whoIs(purpose, address) }));
