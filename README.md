@@ -60,6 +60,21 @@ CAP_SERVER_URL=http://192.168.1.20:3000 pnpm cap:android   # or cap:ios (opens A
 | `BLOB_READ_WRITE_TOKEN` | Vercel Blob store for published cards (private) and images (public) |
 | `NEXT_PUBLIC_SITE_URL` | Canonical URL, e.g. `https://magic-envelope.com` (QR codes, OG images) |
 | `IMAGE_MODEL` | Optional override, default `bfl/flux-2-klein-4b` (cheap and fast) |
+| `RESEND_API_KEY` | Sends the emails to guests. Production only, with permission to send and nothing else |
+| `RESEND_WEBHOOK_SECRET` | Signature of Resend's webhook (`/api/email/events`), which reports bounces and complaints |
+| `EMAIL_SECRET` | 32 random characters or more. Hashes every address we have to recognise later. **Never change it**: opt-outs would be forgotten |
+| `EMAIL_FROM` | Optional, default `invitations@magic-envelope.com`. Its domain has to be verified in Resend |
+| `EMAIL_DAILY_CAP` | Optional, default `100` (Resend's free plan). Raise it with the plan |
+| `EMAIL_OUTBOX` | `on` writes emails to `.data/outbox` in a local production build, for tests. Ignored on Vercel |
+
+## Email
+
+Hosts can send each guest an email with their name and their own link. The three first variables are needed together; with any missing, the app says it can't send emails and opens them in the host's own mail instead. In `pnpm dev` without a key, they land in `.data/outbox` as `.json` and `.html`, codes included, and nothing leaves.
+
+- **Who can send**: whoever holds the letter's edit key and has confirmed their own address with a six-digit code (10 minutes, 5 tries). The text is fixed; from the letter it takes the title, date and place, cleaned of links and markup.
+- **Limits a day** (`lib/email/limits.ts`, UTC): the global cap; a host or an invitation, 60% of it and 300 at most; a connection, 80% and 400 at most; a mailbox, 4 from everyone. A guest gets an invitation once and a reminder a day at most, and none after answering.
+- **What is kept**: no address, only keyed hashes. Per letter, who was written to and when, deleted with it; opt-outs, bounces and complaints, for good (that's what honours them); counts, 2 days; codes, about a day; a host's confirmation, 90 days. Resend keeps addresses and content 30 days.
+- **Another provider**: implement `EmailProvider` in `lib/email/provider.server.ts`.
 
 ## Architecture
 
@@ -80,12 +95,16 @@ src/lib/themes.ts       6 themes (parchment, midnight, rose, forest, sky, ink)
 src/lib/actions.ts      calendar (.ics / Google), maps, RSVP deep links, music embeds
 src/lib/drafts.ts       drafts in localStorage (no account needed)
 src/lib/store.server.ts Vercel Blob storage, or .data/ in local dev
+src/lib/guests.ts       reading a pasted list: names, emails and phones; nobody twice
+src/lib/ui-invite.ts    the words of Invite
+src/lib/email/          emails to guests: provider, what was sent, limits, opt-outs, template and its six languages
+src/lib/verify.server.ts  "this address is mine": codes and passes, each for one purpose
 
 src/components/sketch.tsx         Excalidraw-style rough.js frames and buttons
 src/components/card/blocks.tsx    renderer per block type
 src/components/craft.tsx          wax seal, envelope art, envelope opener
 src/components/editor/            the one screen: invitation and envelope, with the panel that edits or invites
-src/components/invite/            the panel's invite side: shared link, guests, replies, downloads
+src/components/invite/            the panel's invite side: WhatsApp, the box for guests, the next step, replies, downloads
 src/components/card/rsvp.tsx      answering on the letter
 src/components/wizard.tsx         starting without AI: occasion → style
 
@@ -97,6 +116,8 @@ src/components/wizard.tsx         starting without AI: occasion → style
 /c/[id]           public envelope (+ OG image for WhatsApp/iMessage previews)
 /e/[id]#key       "edit on another device": imports the card into local drafts
 /api/publish      save/overwrite a card (id + secret edit key)
+/stop             "don't email me again", from any host
+/api/email        can we send? who was written to; /code, /confirm, /send, /stop, /events (Resend's webhook)
 /api/rsvp         a guest's answer (personal link, or a name on the shared one)
 /api/upload       image upload (resized client-side)
 /api/imagine      AI image → stored → URL
@@ -127,7 +148,8 @@ TypeScript's exhaustive switches flag every step you missed.
 - 15 blocks: title, text, image, date, place + map, countdown, RSVP (guests answer on the letter; a WhatsApp/SMS/email contact is optional), QR, link, schedule, dress code moodboard (colors, emojis, words, pictures), gifts (IBAN copy / registry), music (Spotify/YouTube/SoundCloud), signature, divider
 - AI images in 4 styles (storybook, medieval, sketch, photo) and photo upload
 - Six themes, custom wax-seal glyph, an envelope addressed "To: …"
-- Invite (the same screen, another side of the panel): one link for everyone, plus guests (typed, pasted or from contacts; `{name}` in any text addresses each one)
+- Invite (the same screen, another side of the panel): WhatsApp with the message written (a computer also shows a code to do it from the phone), or a list of people in one box: names, emails or phones, typed, pasted, from a spreadsheet, from contacts or from an earlier invitation (`{name}` in any text addresses each one)
+  - from the list, one thing to do at a time: send the emails, then the WhatsApp chats one after another (kept after a reload), then remind whoever hasn't answered
   - every guest gets their own link (`/c/<id>?g=<guest>`); only *their* name is ever sent to their browser
   - the link is created on the first send, share or copy, never by opening the page or downloading (except an image with a QR to the letter itself). After later edits it says guests don't see them yet, with one tap to update.
   - per guest: send by their channel (WhatsApp / email / share sheet), copy the link, download the image, see sent and answered

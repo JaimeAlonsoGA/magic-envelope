@@ -37,7 +37,7 @@ const en = {
   fit: (n: number) => (n === 0 ? "No more emails can go out today. Tomorrow, yes." : `${n} fit today. The rest, tomorrow.`),
   failed: (names: string) => `It didn't go out to: ${names}.`, retry: "Try again",
   remind: (n: number) => (n === 1 ? "Remind the one who hasn't answered" : `Remind the ${n} who haven't answered`),
-  private: "Phones stay on this device. To send an email, the address goes through our server, which doesn't keep it, and Resend, which delivers it.",
+  private: "Phones stay on this device. To send an email, the address goes through our server, which doesn't keep it, and Resend, which delivers it and keeps it for 30 days.",
 };
 export type InviteText = typeof en;
 
@@ -77,7 +77,7 @@ const es: InviteText = {
   fit: (n) => (n === 0 ? "Hoy no pueden salir más emails. Mañana sí." : n === 1 ? "Hoy cabe 1. El resto, mañana." : `Hoy caben ${n}. El resto, mañana.`),
   failed: (names) => `No ha salido para: ${names}.`, retry: "Intentar otra vez",
   remind: (n) => (n === 1 ? "Recordárselo a quien no ha respondido" : `Recordárselo a los ${n} que no han respondido`),
-  private: "Los teléfonos se quedan en este dispositivo. Para enviar un email, la dirección pasa por nuestro servidor, que no la guarda, y por Resend, que lo entrega.",
+  private: "Los teléfonos se quedan en este dispositivo. Para enviar un email, la dirección pasa por nuestro servidor, que no la guarda, y por Resend, que lo entrega y la guarda 30 días.",
 };
 
 const fr: InviteText = {
@@ -116,7 +116,7 @@ const fr: InviteText = {
   fit: (n) => (n === 0 ? "Plus aucun e-mail ne peut partir aujourd'hui. Demain, oui." : n === 1 ? "1 peut partir aujourd'hui. Le reste, demain." : `${n} peuvent partir aujourd'hui. Le reste, demain.`),
   failed: (names) => `Pas envoyé à : ${names}.`, retry: "Réessayer",
   remind: (n) => (n === 1 ? "Relancer la personne qui n'a pas répondu" : `Relancer les ${n} qui n'ont pas répondu`),
-  private: "Les téléphones restent sur cet appareil. Pour envoyer un e-mail, l'adresse passe par notre serveur, qui ne la garde pas, et par Resend, qui le distribue.",
+  private: "Les téléphones restent sur cet appareil. Pour envoyer un e-mail, l'adresse passe par notre serveur, qui ne la garde pas, et par Resend, qui le distribue et la garde 30 jours.",
 };
 
 const pt: InviteText = {
@@ -155,7 +155,7 @@ const pt: InviteText = {
   fit: (n) => (n === 0 ? "Hoje não podem sair mais e-mails. Amanhã, sim." : n === 1 ? "Hoje cabe 1. O resto, amanhã." : `Hoje cabem ${n}. O resto, amanhã.`),
   failed: (names) => `Não saiu para: ${names}.`, retry: "Tentar de novo",
   remind: (n) => (n === 1 ? "Lembrar quem não respondeu" : `Lembrar os ${n} que não responderam`),
-  private: "Os telefones ficam neste aparelho. Para enviar um e-mail, o endereço passa pelo nosso servidor, que não o guarda, e pelo Resend, que faz a entrega.",
+  private: "Os telefones ficam neste aparelho. Para enviar um e-mail, o endereço passa pelo nosso servidor, que não o guarda, e pelo Resend, que faz a entrega e o guarda por 30 dias.",
 };
 
 const it: InviteText = {
@@ -194,7 +194,7 @@ const it: InviteText = {
   fit: (n) => (n === 0 ? "Oggi non possono partire altre email. Domani sì." : n === 1 ? "Oggi ne parte 1. Il resto, domani." : `Oggi ne partono ${n}. Il resto, domani.`),
   failed: (names) => `Non è partita per: ${names}.`, retry: "Riprova",
   remind: (n) => (n === 1 ? "Ricordalo a chi non ha risposto" : `Ricordalo ai ${n} che non hanno risposto`),
-  private: "I telefoni restano su questo dispositivo. Per inviare un'email, l'indirizzo passa dal nostro server, che non lo conserva, e da Resend, che la consegna.",
+  private: "I telefoni restano su questo dispositivo. Per inviare un'email, l'indirizzo passa dal nostro server, che non lo conserva, e da Resend, che la consegna e lo conserva per 30 giorni.",
 };
 
 const de: InviteText = {
@@ -233,7 +233,7 @@ const de: InviteText = {
   fit: (n) => (n === 0 ? "Heute können keine E-Mails mehr raus. Morgen wieder." : n === 1 ? "Heute geht noch 1 raus. Der Rest morgen." : `Heute gehen noch ${n} raus. Der Rest morgen.`),
   failed: (names) => `Nicht gesendet an: ${names}.`, retry: "Noch einmal versuchen",
   remind: (n) => (n === 1 ? "Die Person erinnern, die nicht geantwortet hat" : `Die ${n} erinnern, die nicht geantwortet haben`),
-  private: "Telefonnummern bleiben auf diesem Gerät. Für eine E-Mail geht die Adresse über unseren Server, der sie nicht speichert, und über Resend, das sie zustellt.",
+  private: "Telefonnummern bleiben auf diesem Gerät. Für eine E-Mail geht die Adresse über unseren Server, der sie nicht speichert, und über Resend, das sie zustellt und die Adresse 30 Tage speichert.",
 };
 
 export const INVITE_TEXT: Record<Lang, InviteText> = { en, es, fr, pt, it, de };

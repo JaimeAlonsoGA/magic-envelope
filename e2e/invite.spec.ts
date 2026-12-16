@@ -187,9 +187,9 @@ test("if the browser needs a new tap, the link is ready for it", async ({ page }
     Object.defineProperty(navigator, "share", { value: async () => { if (!calls++) throw new DOMException("late", "NotAllowedError"); } });
   });
   await page.goto(`/edit/${id}/invite`);
-  await page.getByRole("button", { name: "Compartir", exact: true }).click();
+  await page.getByRole("button", { name: "Compartir enlace" }).click();
   await expect(page.getByText("Enlace listo.")).toBeVisible();
-  await page.getByRole("status").getByRole("button", { name: "Compartir", exact: true }).click();
+  await page.getByRole("status").getByRole("button", { name: "Compartir enlace" }).click();
   await expect(page.getByText("Enlace listo.")).toHaveCount(0);
   await expect(page.getByText(/¿Qué tal\?/)).toBeVisible();
 });

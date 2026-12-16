@@ -173,6 +173,7 @@ test("don't email me again: it asks first, and then nobody can", async ({ page }
 test("codes have limits", async ({ page }) => {
   once();
   const email = someone("vera"), ask = (e: string) => page.request.post("/api/email/code", { data: { email: e } });
+  expect((await page.request.post("/api/email/code", { data: { email: someone("y"), purpose: "sign-in" } })).status()).toBe(400);
   expect((await ask(email)).status()).toBe(204);
   const again = await ask(email);
   expect([again.status(), await again.json()]).toEqual([429, { error: "soon" }]);
@@ -180,7 +181,6 @@ test("codes have limits", async ({ page }) => {
   for (let i = 0; i < 12; i++) statuses.push((await ask(someone("x"))).status());
   expect(statuses.at(-1)).toBe(429);
   expect((await page.request.post("/api/email/confirm", { data: { email, code: "12" } })).status()).toBe(400);
-  expect((await page.request.post("/api/email/code", { data: { email: someone("y"), purpose: "sign-in" } })).status()).toBe(400);
 });
 
 test("more than fit in a day: some today, and it says what happens to the rest", async ({ page }) => {

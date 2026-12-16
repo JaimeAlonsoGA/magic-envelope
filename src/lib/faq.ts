@@ -16,7 +16,7 @@ const en: Page = {
   items: {
     free: { q: "Is it really free?", a: "Yes. There is no account, no ads and no watermark, for any number of invitations." },
     names: { q: "Does each guest see their own name?", a: "Yes, on the envelope and, if you like, in the text. Add your guests and each one gets their own link." },
-    many: { q: "How do I invite a lot of people?", a: "Paste your guest list. Each guest has a Send button that opens WhatsApp or email with the message written, and you can copy every link at once. For a group chat, share the link for everyone." },
+    many: { q: "How do I invite a lot of people?", a: "Paste your guest list. Each guest has a Send button for WhatsApp or email with the message already written, and you can copy every link at once. For a group chat, share the link for everyone." },
     coming: { q: "How do I know who's coming?", a: "Guests answer yes, maybe or no on the invitation itself. You see each reply next to their name." },
     print: { q: "Can I print it?", a: "Yes. Download it as an image, one for each guest if you like, to print or to send in any chat." },
     agent: { q: "Can an AI make it?", a: "Yes. AI agents can create, change and export invitations through the API or the MCP server. The instructions are at /developers." },
@@ -48,7 +48,7 @@ const fr: Page = {
   items: {
     free: { q: "C’est vraiment gratuit ?", a: "Oui. Sans inscription, sans publicité et sans filigrane, quel que soit le nombre d’invitations." },
     names: { q: "Chaque invité voit-il son nom ?", a: "Oui, sur l’enveloppe et, si vous voulez, dans le texte. Ajoutez vos invités et chacun reçoit son propre lien." },
-    many: { q: "Comment inviter beaucoup de monde ?", a: "Collez votre liste d’invités. Pour chacun, un bouton ouvre WhatsApp ou l’e-mail avec le message déjà écrit, et vous pouvez copier tous les liens d’un coup. Pour un groupe, partagez le lien pour tous." },
+    many: { q: "Comment inviter beaucoup de monde ?", a: "Collez votre liste d’invités. Pour chacun, un bouton l’envoie par WhatsApp ou par e-mail avec le message déjà écrit, et vous pouvez copier tous les liens d’un coup. Pour un groupe, partagez le lien pour tous." },
     coming: { q: "Comment savoir qui vient ?", a: "Chaque invité répond oui, peut-être ou non sur l’invitation. Vous voyez sa réponse à côté de son nom." },
     print: { q: "Peut-on l’imprimer ?", a: "Oui. Téléchargez-la en image, une par invité si vous voulez, pour l’imprimer ou l’envoyer dans n’importe quelle messagerie." },
     agent: { q: "Une IA peut-elle la créer ?", a: "Oui. Les agents IA peuvent créer, modifier et exporter des invitations avec l’API ou le serveur MCP. Le mode d’emploi est sur /developers." },
@@ -64,7 +64,7 @@ const pt: Page = {
   items: {
     free: { q: "É grátis mesmo?", a: "Sim. Sem cadastro, sem anúncios e sem marca d’água, para quantos convites você quiser." },
     names: { q: "Cada convidado vê o próprio nome?", a: "Sim, no envelope e, se quiser, também no texto. Adicione os convidados e cada um recebe o seu link." },
-    many: { q: "Como convido muita gente?", a: "Cole a sua lista de convidados. Cada um tem um botão que abre o WhatsApp ou o e-mail com a mensagem pronta, e você pode copiar todos os links de uma vez. Para um grupo, compartilhe o link para todos." },
+    many: { q: "Como convido muita gente?", a: "Cole a sua lista de convidados. Cada um tem um botão para enviar por WhatsApp ou e-mail com a mensagem pronta, e você pode copiar todos os links de uma vez. Para um grupo, compartilhe o link para todos." },
     coming: { q: "Como sei quem vem?", a: "Cada convidado responde sim, talvez ou não no próprio convite. Você vê a resposta ao lado do nome." },
     print: { q: "Dá para imprimir?", a: "Sim. Baixe como imagem, uma por convidado se quiser, para imprimir ou mandar em qualquer conversa." },
     agent: { q: "Uma IA pode criar?", a: "Sim. Agentes de IA podem criar, mudar e exportar convites pela API ou pelo servidor MCP. As instruções estão em /developers." },
@@ -80,7 +80,7 @@ const it: Page = {
   items: {
     free: { q: "È davvero gratis?", a: "Sì. Senza registrazione, senza pubblicità e senza filigrana, per tutti gli inviti che vuoi." },
     names: { q: "Ogni ospite vede il suo nome?", a: "Sì, sulla busta e, se vuoi, anche nel testo. Aggiungi gli ospiti e ognuno avrà il suo link." },
-    many: { q: "Come invito tante persone?", a: "Incolla l’elenco degli ospiti. Per ognuno c’è un pulsante che apre WhatsApp o l’email con il messaggio già scritto, e puoi copiare tutti i link insieme. Per un gruppo, condividi il link per tutti." },
+    many: { q: "Come invito tante persone?", a: "Incolla l’elenco degli ospiti. Per ognuno c’è un pulsante per inviarlo su WhatsApp o via email con il messaggio già scritto, e puoi copiare tutti i link insieme. Per un gruppo, condividi il link per tutti." },
     coming: { q: "Come so chi viene?", a: "Ogni ospite risponde sì, forse o no direttamente sull’invito. Vedi la risposta accanto al nome." },
     print: { q: "Posso stamparlo?", a: "Sì. Scaricalo come immagine, una per ospite se vuoi, da stampare o mandare in qualsiasi chat." },
     agent: { q: "Può crearlo un’IA?", a: "Sì. Gli agenti IA possono creare, modificare ed esportare inviti con l’API o il server MCP. Le istruzioni sono su /developers." },
@@ -96,7 +96,7 @@ const de: Page = {
   items: {
     free: { q: "Ist das wirklich kostenlos?", a: "Ja. Ohne Anmeldung, ohne Werbung und ohne Wasserzeichen, egal wie viele Einladungen du machst." },
     names: { q: "Sieht jeder Gast seinen Namen?", a: "Ja, auf dem Umschlag und, wenn du magst, auch im Text. Füge deine Gäste hinzu und jeder bekommt seinen eigenen Link." },
-    many: { q: "Wie lade ich viele Leute ein?", a: "Füge deine Gästeliste ein. Für jeden Gast gibt es einen Knopf, der WhatsApp oder E-Mail mit der fertigen Nachricht öffnet, und du kannst alle Links auf einmal kopieren. Für eine Gruppe teilst du den Link für alle." },
+    many: { q: "Wie lade ich viele Leute ein?", a: "Füge deine Gästeliste ein. Für jeden Gast gibt es einen Knopf zum Senden per WhatsApp oder E-Mail mit der fertigen Nachricht, und du kannst alle Links auf einmal kopieren. Für eine Gruppe teilst du den Link für alle." },
     coming: { q: "Woher weiß ich, wer kommt?", a: "Jeder Gast antwortet direkt auf der Einladung mit Ja, Vielleicht oder Nein. Du siehst die Antwort neben dem Namen." },
     print: { q: "Kann ich sie drucken?", a: "Ja. Lade sie als Bild herunter, auf Wunsch eins pro Gast, zum Drucken oder für jeden Chat." },
     agent: { q: "Kann eine KI sie erstellen?", a: "Ja. KI-Agenten können Einladungen über die API oder den MCP-Server erstellen, ändern und exportieren. Die Anleitung steht unter /developers." },
