@@ -1,12 +1,14 @@
 "use client";
 
-import { ArrowDown, ArrowUp, CopyPlus, Eye, Home, Mail, Palette, Plus, RotateCw, ScrollText, Send, Trash2, Undo2, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, CopyPlus, Eye, Home, Mail, Palette, PencilLine, Plus, RotateCw, ScrollText, Send, Trash2, Undo2, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { BLOCK_ICON, PALETTE, addBlock, hasContent, listTitle, newBlock } from "@/lib/blocks";
 import { changes } from "@/lib/changes";
 import { exampleGuest, useDraft } from "@/lib/drafts";
-import { useHydrated, useOrigin, usePageMeta } from "@/lib/hooks";
+import { envelopeOf } from "@/lib/envelope";
+import { useHydrated, useOrigin, usePageMeta, useWide } from "@/lib/hooks";
 import { useLang, useUI } from "@/lib/locale";
 import type { Block, BlockType, Card } from "@/lib/model";
 import { haptic } from "@/lib/native";
@@ -15,9 +17,11 @@ import { homePath } from "@/lib/seo";
 import { suggestions, type Focus } from "@/lib/suggest";
 import { AssistantNote } from "../assistant";
 import { CardView } from "../card/card-view";
+import { EnvelopeFlip } from "../craft";
+import { InvitePanel } from "../invite/invite";
 import { useErrorText } from "../invite/outcome";
 import { NoDraft } from "../no-draft";
-import { Sheet } from "../sheet";
+import { Sheet, SidePanel } from "../sheet";
 import { SketchButton, SketchLink } from "../sketch";
 import { Behind, Suggestions } from "../suggestions";
 import { BlockEditor } from "./block-editor";
@@ -28,40 +32,53 @@ import { useHistory } from "./use-history";
 type Panel = "add" | "theme" | null;
 type Canvas = "letter" | "envelope";
 
-/** `fix`: a block to open right away (a suggestion tapped on the invite page). */
-export function Editor({ id, fix }: { id: string; fix?: string }) {
+export function Editor({ id }: { id: string }) {
   const hydrated = useHydrated();
   const [draft, save] = useDraft(id);
   if (!hydrated) return <div className="min-h-dvh" aria-busy />;
   if (!draft) return <NoDraft />;
-  return <Workbench draft={draft} save={save} fix={fix} />;
+  return <Workbench draft={draft} save={save} />;
 }
 
 /**
- * Three zones, one job each: the top says where you are and goes on to invite; the middle is the thing
- * itself, edited by tapping it; the bottom holds the tools.
+ * One screen: the invitation and its envelope, edited by tapping them, and a panel with what can be done.
+ * The main button switches the panel between editing and inviting; /invite is the same screen, inviting.
+ * Wide screens keep the panel on the right. On a phone it comes up from the bottom.
  */
-function Workbench({ draft, save, fix }: { draft: NonNullable<ReturnType<typeof useDraft>[0]>; save: ReturnType<typeof useDraft>[1]; fix?: string }) {
+function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDraft>[0]>; save: ReturnType<typeof useDraft>[1] }) {
   const ui = useUI();
   const lang = useLang();
+  const wide = useWide();
   const t = ui.editor;
   const { id, card } = draft;
+  const inviting = usePathname().endsWith("/invite");
   const list = suggestions(card, ui);
-  const [selected, setSelected] = useState<{ id: string; focus?: Focus } | null>(() =>
-    fix && card.blocks.some((b) => b.id === fix) ? { id: fix, focus: list.find((s) => s.blockId === fix)?.focus } : null);
-  const [canvas, setCanvas] = useState<Canvas>("letter");
+  const [selected, setSelected] = useState<{ id: string; focus?: Focus } | null>(null);
+  const [canvas, setCanvas] = useState<Canvas>("letter"); // a phone shows one at a time
   const [side, setSide] = useState<"front" | "back">("front");
   const [envTarget, setEnvTarget] = useState<EnvTarget | null>(null); // an envelope slot or the seal
   const [panel, setPanel] = useState<Panel>(null);
-  const [updated, setUpdated] = useState(false);
+  const [who, setWho] = useState<string | null>(null); // the guest the invitation is shown for
+  const [update, setUpdate] = useState<"done" | "failed" | null>(null);
   const origin = useOrigin();
   const pub = usePublish(id);
   const errorText = useErrorText();
   const history = useHistory(id, card, (next) => save({ card: next }));
-  usePageMeta(lang, t.title);
+  usePageMeta(lang, inviting ? ui.invite.title : t.title);
 
-  // the address goes back to plain /edit/<id>: reloading shouldn't open the same block again
-  useEffect(() => { if (fix) window.history.replaceState(null, "", `/edit/${id}`); }, [fix, id]);
+  // Both addresses are this same screen, so the switch needs no trip to the server (and works offline).
+  const at = useRef<Record<"edit" | "invite", number>>({ edit: 0, invite: 0 });
+  const go = (to: "edit" | "invite") => {
+    at.current[to === "invite" ? "edit" : "invite"] = scrollY;
+    if (to === "invite") at.current.invite = 0;
+    window.history.pushState(null, "", `/edit/${id}${to === "invite" ? "/invite" : ""}`);
+  };
+  const first = useRef(true);
+  useLayoutEffect(() => {
+    if (first.current) { first.current = false; return; }
+    // on a phone the two states have different heights; side by side, the invitation never moves
+    if (!matchMedia("(min-width: 64rem)").matches) scrollTo(0, at.current[inviting ? "invite" : "edit"]);
+  }, [inviting]);
 
   const from = useRef<HTMLElement | null>(null);
   const close = useCallback(() => { setSelected(null); setPanel(null); setEnvTarget(null); }, []);
@@ -74,9 +91,9 @@ function Workbench({ draft, save, fix }: { draft: NonNullable<ReturnType<typeof 
     return () => removeEventListener("keydown", onKey);
   }, []);
 
-  const setCard = (patch: Partial<Card>, key = Object.keys(patch).join()) => { setUpdated(false); history.commit({ ...card, ...patch }, key); };
+  const setCard = (patch: Partial<Card>, key = Object.keys(patch).join()) => { setUpdate(null); history.commit({ ...card, ...patch }, key); };
   const setBlocks = (blocks: Block[], key?: string) => setCard({ blocks }, key ?? "");
-  const guest = exampleGuest(draft);
+  const guest = (draft.guests ?? []).find((g) => g.id === who && g.name.trim()) ?? exampleGuest(draft);
   const sel = card.blocks.find((b) => b.id === selected?.id) ?? null;
   const idx = sel ? card.blocks.indexOf(sel) : -1;
   const shareUrl = draft.publishedId ? `${origin}/c/${draft.publishedId}` : origin;
@@ -98,8 +115,7 @@ function Workbench({ draft, save, fix }: { draft: NonNullable<ReturnType<typeof 
     // just above the signature, else at the end
     next.splice(sig >= 0 && type !== "signature" ? sig : next.length, 0, b);
     setBlocks(next);
-    setPanel(null);
-    setSelected({ id: b.id });
+    return b.id;
   };
   const duplicate = () => {
     if (!sel) return;
@@ -117,18 +133,82 @@ function Workbench({ draft, save, fix }: { draft: NonNullable<ReturnType<typeof 
   };
   const openPanel = (p: Panel) => { setSelected(null); setEnvTarget(null); setPanel(p); };
   const show = (c: Canvas) => { close(); setCanvas(c); };
-  const update = () => { pub.ensure().then(() => { setUpdated(true); haptic("success"); }, () => {}); };
+  /** Tapping the invitation edits it, also while inviting. */
+  const select = (blockId: string, focus?: Focus) => {
+    setPanel(null); setEnvTarget(null); setCanvas("letter"); setSelected({ id: blockId, focus });
+    if (inviting) go("edit");
+  };
+  const selectSlot = (target: EnvTarget) => {
+    setPanel(null); setSelected(null); setEnvTarget(target);
+    if (inviting) go("edit");
+  };
+  const runUpdate = () => { setUpdate(null); pub.ensure().then(() => { setUpdate("done"); haptic("success"); }, () => setUpdate("failed")); };
+  const status = behind
+    ? <Behind rsvpNew={draft.rsvpNew} busy={pub.busy} error={update === "failed" ? errorText(pub.error) : null} onUpdate={runUpdate} />
+    : update === "done" ? <p role="status" className="text-base text-muted">{t.updated}</p> : null;
 
-  // an empty letter always offers what to add: there is nothing else to do yet
-  const shown: Panel = panel ?? (!sel && !envTarget && card.blocks.length === 0 && canvas === "letter" ? "add" : null);
+  // with nothing selected, a wide panel offers the styles; an empty letter always offers what to add
+  const idle: Panel = card.blocks.length === 0 && (wide || canvas === "letter") ? "add" : wide ? "theme" : null;
+  const shown: Panel = sel || envTarget ? null : panel ?? idle;
+  const open = !inviting && !!(sel || shown || envTarget);
   const SelIcon = sel ? BLOCK_ICON[sel.type] : null;
-  const sheetLabel = sel ? ui.blocks[sel.type] : shown === "add" ? ui.add : shown === "theme" ? ui.theme : envTarget === "seal" ? ui.seal : envTarget ? ui.names.slots[envTarget] : "";
+  const editLabel = sel ? ui.blocks[sel.type] : shown === "add" ? ui.add : shown === "theme" ? ui.theme : envTarget === "seal" ? ui.seal : envTarget ? ui.names.slots[envTarget] : "";
+
+  const tools = (
+    <>
+      {wide || canvas === "letter"
+        ? <Tool icon={Plus} label={ui.add} on={wide ? shown === "add" : undefined} onClick={() => openPanel("add")} />
+        : <Tool icon={RotateCw} label={ui.turnOver} onClick={() => setSide(side === "front" ? "back" : "front")} />}
+      <Tool icon={Palette} label={ui.theme} on={wide ? shown === "theme" : undefined} onClick={() => openPanel("theme")} />
+      <Tool icon={Eye} label={t.asGuest} href={hasContent(card) ? `/edit/${id}/preview` : undefined} />
+    </>
+  );
+  const editing = (
+    <>
+      {envTarget && <EnvelopeTargetEditor key={envTarget} target={envTarget} card={card} setCard={(p) => setCard(p, `env:${envTarget}`)} />}
+      {sel && SelIcon && (
+        <>
+          <div className="mb-3 flex flex-wrap items-center gap-0.5">
+            <SelIcon size={20} className="mr-1.5 shrink-0 text-violet" aria-hidden />
+            <h2 className="mr-auto truncate text-lg text-muted">{ui.blocks[sel.type]}</h2>
+            <IconBtn label={ui.moveUp} onClick={() => move(-1)} disabled={idx === 0}><ArrowUp size={18} /></IconBtn>
+            <IconBtn label={ui.moveDown} onClick={() => move(1)} disabled={idx === card.blocks.length - 1}><ArrowDown size={18} /></IconBtn>
+            <IconBtn label={ui.duplicate} onClick={duplicate}><CopyPlus size={18} /></IconBtn>
+            <IconBtn label={ui.delete} onClick={remove} danger><Trash2 size={18} /></IconBtn>
+          </div>
+          <BlockEditor key={`${sel.id}:${selected?.focus ?? ""}`} b={sel} set={patchBlock} card={card} focus={selected?.focus} />
+        </>
+      )}
+      {shown === "add" && (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,5.25rem),1fr))] gap-2">
+          {PALETTE.map((type) => {
+            const I = BLOCK_ICON[type];
+            return (
+              <SketchButton key={type} seed={type} className="!px-1 !py-3" onClick={() => select(add(type))}>
+                <span className="flex flex-col items-center gap-1.5"><I size={24} aria-hidden /><span className="text-sm">{ui.blocks[type]}</span></span>
+              </SketchButton>
+            );
+          })}
+        </div>
+      )}
+      {shown === "theme" && <StylePanel card={card} setCard={setCard} envelope={wide || canvas === "envelope"} />}
+    </>
+  );
+  const inviteList = (
+    <InvitePanel draft={draft} save={save} pub={pub} status={status} who={guest?.id ?? null} onWho={setWho}
+      onAsk={() => add("rsvp")} missing={wide ? [] : list} onFix={(s) => select(s.blockId, s.focus)} />
+  );
+  const letter = (
+    <CardView card={card} shareUrl={shareUrl} selected={sel?.id} quiet={inviting} onSelect={select} todo={list} guestName={guest?.name} />
+  );
+  const envelope = <EnvelopeCanvas card={card} guestName={guest?.name} side={side} selected={inviting ? null : envTarget} onSelect={selectSlot} />;
+  const outside = (e: MouseEvent) => { if (e.target === e.currentTarget) close(); };
 
   return (
-    <div className="flex min-h-dvh flex-col font-hand" onFocusCapture={(e) => { if (!e.target.closest("[role=dialog]")) from.current = e.target; }}>
-      <header className="no-print sticky top-0 z-20 flex flex-wrap items-center gap-x-2 gap-y-2 bg-bg/90 px-3 pb-2 pt-[max(.5rem,env(safe-area-inset-top))] backdrop-blur sm:grid sm:grid-cols-[1fr_auto_1fr]">
-        {/* the page's name for a screen reader: the invitation being edited */}
-        <h1 className="sr-only">{`${t.title}: ${listTitle(card)}`}</h1>
+    <div className="flex min-h-dvh flex-col font-hand" onFocusCapture={(e) => { if (!e.target.closest("[data-panel]")) from.current = e.target; }}>
+      <header className={`no-print sticky top-0 z-20 flex flex-wrap items-center gap-2 bg-bg/90 px-3 pb-2 pt-[max(.5rem,env(safe-area-inset-top))] backdrop-blur ${wide ? "px-4" : "sm:grid sm:grid-cols-[1fr_auto_1fr]"}`}>
+        {/* the page's name for a screen reader: what is being done, and to which invitation */}
+        <h1 className="sr-only">{`${inviting ? ui.invite.title : t.title}: ${listTitle(card)}`}</h1>
         <div className="flex items-center gap-2">
           <SketchLink href={homePath(lang)} size="icon" seed="home" aria-label={ui.home} title={ui.home}><Home size={20} aria-hidden /></SketchLink>
           {/* aria-disabled, not disabled: after the last undo, the keyboard stays where it was */}
@@ -136,86 +216,82 @@ function Workbench({ draft, save, fix }: { draft: NonNullable<ReturnType<typeof 
             <Undo2 size={19} aria-hidden /> <span className="max-[339px]:sr-only">{ui.undo}</span>
           </SketchButton>
         </div>
-        <div className="order-last flex w-full justify-center sm:order-none sm:w-auto">
-          <div role="group" aria-label={t.editing} className="grid w-full max-w-sm grid-cols-[repeat(auto-fit,minmax(min(100%,8.25rem),1fr))] rounded-3xl bg-ink/[.06] p-1 sm:w-auto sm:min-w-72">
-            {([["letter", t.letter, ScrollText], ["envelope", ui.envelope, Mail]] as const).map(([c, label, I]) => (
-              <button key={c} type="button" aria-pressed={canvas === c} onClick={() => show(c)}
-                className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-full px-4 text-lg leading-none transition-colors focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-2 focus-visible:outline-violet ${canvas === c ? "bg-sheet text-ink shadow-sm ring-1 ring-ink/15 dark:bg-violet-soft" : "text-muted hover:text-ink"}`}>
-                <I size={17} aria-hidden /> {label}
-              </button>
-            ))}
+        {!wide && !inviting && (
+          <div className="order-last flex w-full justify-center sm:order-none sm:w-auto">
+            <div role="group" aria-label={t.editing} className="grid w-full max-w-sm grid-cols-[repeat(auto-fit,minmax(min(100%,8.25rem),1fr))] rounded-3xl bg-ink/[.06] p-1 sm:w-auto sm:min-w-72">
+              {([["letter", t.letter, ScrollText], ["envelope", ui.envelope, Mail]] as const).map(([c, label, I]) => (
+                <button key={c} type="button" aria-pressed={canvas === c} onClick={() => show(c)}
+                  className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-full px-4 text-lg leading-none transition-colors focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-2 focus-visible:outline-violet ${canvas === c ? "bg-sheet text-ink shadow-sm ring-1 ring-ink/15 dark:bg-violet-soft" : "text-muted hover:text-ink"}`}>
+                  <I size={17} aria-hidden /> {label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-        <SketchLink href={`/edit/${id}/invite`} tone="wax" seed="invite" className="ml-auto justify-self-end"><Send size={18} aria-hidden /> {t.invite}</SketchLink>
+        )}
+        <SketchLink href={`/edit/${id}${inviting ? "" : "/invite"}`} tone={inviting ? "plain" : "wax"} seed="switch" className="ml-auto sm:col-start-3 sm:justify-self-end"
+          onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); go(inviting ? "edit" : "invite"); }}>
+          {inviting ? <><PencilLine size={18} aria-hidden /> {ui.edit}</> : <><Send size={18} aria-hidden /> {t.invite}</>}
+        </SketchLink>
       </header>
 
-      <main className={`flex-1 px-3 pt-3 ${sel || shown || envTarget ? "pb-[60dvh]" : "pb-32"}`} onClick={(e) => e.target === e.currentTarget && close()}>
-        <div className="mx-auto mb-4 max-w-[36rem] space-y-4 empty:hidden">
-          {behind ? <Behind rsvpNew={draft.rsvpNew} busy={pub.busy} error={pub.error && errorText(pub.error)} onUpdate={update} />
-            : updated && <p role="status" className="text-base text-muted">{t.updated}</p>}
-          <AssistantNote draftId={id} />
-          {canvas === "letter" && <Suggestions list={list} onPick={(s) => { setPanel(null); setSelected({ id: s.blockId, focus: s.focus }); }} />}
+      {wide ? (
+        <div className="grid flex-1 grid-cols-[minmax(0,1fr)_clamp(22rem,30vw,28rem)] gap-x-4">
+          <main className="px-4 pb-16 pt-2" onClick={outside}>
+            {!inviting && <div className="mx-auto mb-4 max-w-[36rem] space-y-3 empty:hidden">{status}<AssistantNote draftId={id} /></div>}
+            {/* with room to spare the envelope waits beside the letter, always in sight; otherwise, above it */}
+            <div className="mx-auto grid justify-center gap-6 min-[86rem]:grid-cols-[minmax(0,24rem)_minmax(0,36rem)]" onClick={outside}>
+              <div className="mx-auto w-full max-w-72 self-start text-center min-[86rem]:sticky min-[86rem]:top-20 min-[86rem]:max-w-none">
+                {envelope}
+                <button type="button" onClick={() => setSide(side === "front" ? "back" : "front")}
+                  className="mt-1 inline-flex min-h-10 items-center gap-2 rounded-md px-3 text-base text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-violet">
+                  <RotateCw size={16} aria-hidden /> {ui.turnOver}
+                </button>
+              </div>
+              <div className="w-full max-w-[36rem]">{letter}</div>
+            </div>
+          </main>
+          <SidePanel wide label={inviting ? ui.invite.title : editLabel} shows={inviting ? "invite" : sel?.id ?? envTarget ?? shown ?? ""} onClose={inviting ? () => {} : close} from={from}>
+            {inviting ? inviteList : (
+              <>
+                <nav aria-label={t.tools} className="mb-4 grid grid-cols-3 gap-1 border-b border-dashed border-ink/15 pb-3">{tools}</nav>
+                {editing}
+              </>
+            )}
+          </SidePanel>
         </div>
-        {canvas === "envelope" ? (
-          <EnvelopeCanvas card={card} guestName={guest?.name} side={side} selected={envTarget} onSelect={(target) => { setPanel(null); setSelected(null); setEnvTarget(target); }} />
-        ) : (
-          <CardView card={card} shareUrl={shareUrl} selected={sel?.id} onSelect={(bid) => { setPanel(null); setSelected({ id: bid }); }} guestName={guest?.name} />
-        )}
-      </main>
-
-      {(sel || shown || envTarget) && (
-        <Sheet key={sel ? "block" : shown ?? "envelope"} onClose={close} label={sheetLabel} from={from}>
-          {envTarget && <EnvelopeTargetEditor key={envTarget} target={envTarget} card={card} setCard={(p) => setCard(p, `env:${envTarget}`)} />}
-          {sel && SelIcon && (
-            <>
-              <div className="mb-3 flex flex-wrap items-center gap-0.5">
-                <SelIcon size={20} className="mr-1.5 shrink-0 text-violet" aria-hidden />
-                <h2 className="mr-auto truncate text-lg text-muted">{ui.blocks[sel.type]}</h2>
-                <IconBtn label={ui.moveUp} onClick={() => move(-1)} disabled={idx === 0}><ArrowUp size={18} /></IconBtn>
-                <IconBtn label={ui.moveDown} onClick={() => move(1)} disabled={idx === card.blocks.length - 1}><ArrowDown size={18} /></IconBtn>
-                <IconBtn label={ui.duplicate} onClick={duplicate}><CopyPlus size={18} /></IconBtn>
-                <IconBtn label={ui.delete} onClick={remove} danger><Trash2 size={18} /></IconBtn>
-              </div>
-              <BlockEditor key={`${sel.id}:${selected?.focus ?? ""}`} b={sel} set={patchBlock} card={card} focus={selected?.focus} />
-            </>
-          )}
-          {shown === "add" && (
-            <>
-              <h2 className="mb-3 text-lg text-muted">{ui.add}</h2>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,5.25rem),1fr))] gap-2 sm:grid-cols-5">
-                {PALETTE.map((type) => {
-                  const I = BLOCK_ICON[type];
-                  return (
-                    <SketchButton key={type} seed={type} className="!px-1 !py-3" onClick={() => add(type)}>
-                      <span className="flex flex-col items-center gap-1.5"><I size={24} aria-hidden /><span className="text-sm">{ui.blocks[type]}</span></span>
-                    </SketchButton>
-                  );
-                })}
-              </div>
-            </>
-          )}
-          {shown === "theme" && <StylePanel card={card} setCard={setCard} envelope={canvas === "envelope"} />}
-        </Sheet>
+      ) : inviting ? (
+        <main className="flex flex-1 flex-col">
+          {/* the envelope stays put and the panel slides over it, with the page's own scroll */}
+          <div aria-hidden className="sticky top-16 mx-auto mb-5 mt-2 w-[min(18rem,50dvh)] [filter:drop-shadow(0_6px_10px_rgb(0_0_0/.18))]"><EnvelopeFlip env={envelopeOf(card, guest?.name)} side="front" /></div>
+          <SidePanel wide={false} label={ui.invite.title} shows="invite" onClose={() => {}} from={from}>{inviteList}</SidePanel>
+        </main>
+      ) : (
+        <>
+          <main className={`flex-1 px-3 pt-3 ${open ? "pb-[60dvh]" : "pb-32"}`} onClick={outside}>
+            <div className="mx-auto mb-4 max-w-[36rem] space-y-4 empty:hidden">
+              {status}
+              <AssistantNote draftId={id} />
+              {canvas === "letter" && <Suggestions list={list} onPick={(s) => select(s.blockId, s.focus)} />}
+            </div>
+            {canvas === "envelope" ? envelope : letter}
+          </main>
+          {open && <Sheet key={sel ? "block" : shown ?? "envelope"} onClose={close} label={editLabel} from={from}>{editing}</Sheet>}
+          {/* hidden, not removed, under a sheet: closing it gives the keyboard back to the tool that opened it */}
+          <nav aria-label={t.tools} className={`no-print fixed inset-x-0 bottom-0 z-30 justify-center px-2 pb-[max(.5rem,env(safe-area-inset-bottom))] ${open ? "hidden" : "flex"}`}>
+            <div className="grid w-full max-w-md grid-cols-3 gap-1 rounded-2xl border border-ink/10 bg-sheet p-1.5 shadow-[0_8px_30px_-8px_rgb(0_0_0/.35)]">{tools}</div>
+          </nav>
+        </>
       )}
-        {/* hidden, not removed, under a sheet: closing it gives the keyboard back to the tool that opened it */}
-        <nav aria-label={t.tools} className={`no-print fixed inset-x-0 bottom-0 z-30 justify-center px-2 pb-[max(.5rem,env(safe-area-inset-bottom))] ${sel || shown || envTarget ? "hidden" : "flex"}`}>
-          <div className="grid w-full max-w-md grid-cols-3 gap-1 rounded-2xl border border-ink/10 bg-sheet p-1.5 shadow-[0_8px_30px_-8px_rgb(0_0_0/.35)]">
-            {canvas === "letter"
-              ? <Tool icon={Plus} label={ui.add} onClick={() => openPanel("add")} />
-              : <Tool icon={RotateCw} label={ui.turnOver} onClick={() => setSide(side === "front" ? "back" : "front")} />}
-            <Tool icon={Palette} label={ui.theme} onClick={() => openPanel("theme")} />
-            <Tool icon={Eye} label={t.asGuest} href={hasContent(card) ? `/edit/${id}/preview` : undefined} />
-          </div>
-        </nav>
     </div>
   );
 }
 
 const tool = "flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center text-[.95rem] leading-tight transition-colors hover:bg-ink/5 active:bg-ink/10 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-violet";
-function Tool({ icon: I, label, onClick, href }: { icon: LucideIcon; label: string; onClick?: () => void; href?: string }) {
+/** `on`: it's one of several views of the panel, and this one is showing. */
+function Tool({ icon: I, label, on, onClick, href }: { icon: LucideIcon; label: string; on?: boolean; onClick?: () => void; href?: string }) {
   const body = <><I size={21} aria-hidden /> {label}</>;
   if (href) return <Link href={href} className={tool}>{body}</Link>;
-  return <button type="button" disabled={!onClick} onClick={() => { haptic(); onClick?.(); }} className={`${tool} disabled:opacity-40`}>{body}</button>;
+  return <button type="button" aria-pressed={on} disabled={!onClick} onClick={() => { haptic(); onClick?.(); }} className={`${tool} disabled:opacity-40 aria-pressed:bg-violet-soft/50`}>{body}</button>;
 }
 
 function IconBtn({ children, label, onClick, disabled, danger }: { children: ReactNode; label: string; onClick: () => void; disabled?: boolean; danger?: boolean }) {

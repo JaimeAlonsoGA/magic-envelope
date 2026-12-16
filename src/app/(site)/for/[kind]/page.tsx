@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { OccasionLanding } from "@/components/occasion-landing";
 import { KINDS, type Kind } from "@/lib/model";
-import { OG_IMAGE, OCCASIONS, SITE_NAME, languageAlternates, occasionPath } from "@/lib/seo";
+import { OCCASIONS, SITE_NAME, languageAlternates, occasionPath, ogImage } from "@/lib/seo";
 
 export const dynamicParams = false;
+export const revalidate = 86400; // the examples' dates stay in the future
 export const generateStaticParams = () => KINDS.map((kind) => ({ kind }));
 
 const occasion = (k: string) => (KINDS.includes(k as Kind) ? (k as Kind) : null);
@@ -17,7 +18,7 @@ export async function generateMetadata({ params }: PageProps<"/for/[kind]">): Pr
     title: o.title,
     description: o.intro,
     alternates: languageAlternates((l) => occasionPath(l, k), "en"),
-    openGraph: { type: "website", siteName: "Magic Envelope", title: `${o.title} · ${SITE_NAME}`, description: o.intro, url: occasionPath("en", k), locale: "en", images: [OG_IMAGE] },
+    openGraph: { type: "website", siteName: "Magic Envelope", title: `${o.title} · ${SITE_NAME}`, description: o.intro, url: occasionPath("en", k), locale: "en", images: [ogImage("en")] },
   };
 }
 

@@ -38,6 +38,8 @@
   --color-muted: var(--muted);
   --color-violet: var(--violet);
   --color-on-violet: var(--on-violet);
+  --color-violet-soft: var(--violet-soft);
+  --color-highlight: var(--highlight);
   --color-wax: var(--wax);
   --color-on-wax: var(--on-wax);
   --color-sheet: var(--sheet);

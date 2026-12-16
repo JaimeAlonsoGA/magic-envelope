@@ -24,7 +24,9 @@ export function Choice<V extends string>({ value, options, onChange, label }: { 
 
 type FieldProps = {
   kind?: FieldKind; value: string; onChange: (v: string) => void;
-  label?: string; placeholder?: string; autoFocus?: boolean; maxLength?: number; error?: string | false;
+  label?: string;
+  /** Accessible name when there's no visible label. */
+  name?: string; placeholder?: string; autoFocus?: boolean; maxLength?: number; error?: string | false;
   /** Offer inserting the guest's name ({name}) at the cursor. */
   guestName?: boolean;
 };
@@ -33,7 +35,7 @@ type FieldProps = {
  * One input for every block. Input type, keyboard and validation come from the field kind (lib/fields.ts),
  * so a value the card would ignore is always flagged here, the same way, everywhere.
  */
-export function Field({ kind = "text", value, onChange, label, placeholder, autoFocus, maxLength, error, guestName }: FieldProps) {
+export function Field({ kind = "text", value, onChange, label, name, placeholder, autoFocus, maxLength, error, guestName }: FieldProps) {
   const ui = useUI();
   const [touched, setTouched] = useState(false);
   const ref = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
@@ -47,7 +49,7 @@ export function Field({ kind = "text", value, onChange, label, placeholder, auto
   const hints: Partial<Record<FieldKind, string>> = ui.names.hints;
   const message = error || (touched && invalid(kind, value) && hints[kind]);
   const common = {
-    value, placeholder, autoFocus, "aria-invalid": !!message || undefined, "aria-label": label ?? placeholder,
+    value, placeholder, autoFocus, "aria-invalid": !!message || undefined, "aria-label": label ?? name ?? placeholder,
     onBlur: () => setTouched(true),
     className: `field text-lg ${message ? "!border-wax" : ""}`,
   };

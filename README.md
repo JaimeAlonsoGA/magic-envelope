@@ -1,7 +1,7 @@
 # ✉ Magic Envelope
 
 Free invitations and letters: birthdays, weddings, parties, dinners, letters…
-Pick a ready-made template or build one from typed blocks. Send a link and the guest opens a sealed envelope.
+Pick a ready-made template or build one from typed blocks. Send a link: each guest opens an envelope with their name on it and replies in one tap.
 
 Not an editor. Everything is typed and modular.
 

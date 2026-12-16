@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Home } from "@/components/home";
+import { HomeExamples } from "@/components/home-examples";
 import { LangProvider } from "@/lib/locale";
 import { LANGS, type Lang } from "@/lib/model";
-import { OG_IMAGE, homePath, languageAlternates, siteCopy, siteJsonLd } from "@/lib/seo";
+import { homePath, languageAlternates, ogImage, siteCopy, siteJsonLd } from "@/lib/seo";
 import { ratingSummary } from "@/lib/store.server";
 
 type Local = Exclude<Lang, "en">;
@@ -22,8 +23,8 @@ export async function generateMetadata({ params }: PageProps<"/[lang]">): Promis
     title: { absolute: c.title },
     description: c.description,
     alternates: languageAlternates(homePath, lang),
-    openGraph: { type: "website", siteName: "Magic Envelope", title: c.title, description: c.description, url: homePath(lang), locale: lang, images: [OG_IMAGE] },
-    twitter: { title: c.title, description: c.description, images: [OG_IMAGE.url] },
+    openGraph: { type: "website", siteName: "Magic Envelope", title: c.title, description: c.description, url: homePath(lang), locale: lang, images: [ogImage(lang)] },
+    twitter: { title: c.title, description: c.description, images: [ogImage(lang).url] },
   };
 }
 
@@ -34,8 +35,8 @@ export default async function LocalHome({ params }: PageProps<"/[lang]">) {
   const rating = await ratingSummary().catch(() => undefined);
   return (
     <LangProvider lang={lang}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(siteJsonLd(lang, rating)) }} />
-      <Home rating={rating} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(siteJsonLd(lang, rating)).replace(/</g, "\\u003c") }} />
+      <Home rating={rating}><HomeExamples lang={lang} /></Home>
     </LangProvider>
   );
 }

@@ -46,3 +46,12 @@ export function usePageMeta(lang: string, title?: string) {
     if (title) document.title = `${title} · Magic Envelope`;
   }, [title]);
 }
+
+/** Room for the invitation and the panel side by side (Tailwind's `lg`, so it follows the text size too). */
+const WIDE = "(min-width: 64rem)";
+const wideSub = (l: () => void) => {
+  const m = matchMedia(WIDE);
+  m.addEventListener("change", l);
+  return () => m.removeEventListener("change", l);
+};
+export const useWide = () => useSyncExternalStore(wideSub, () => matchMedia(WIDE).matches, () => false);

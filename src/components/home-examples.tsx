@@ -1,0 +1,22 @@
+import { Examples } from "@/components/examples";
+import { Questions } from "@/components/questions";
+import { brief } from "@/lib/faq";
+import type { Kind, Lang } from "@/lib/model";
+import { sampleCard } from "@/lib/samples";
+import { occasionPath } from "@/lib/seo";
+import { UI_TEXT } from "@/lib/ui";
+
+const SHOWN: [Kind, 0 | 1 | 2][] = [["birthday", 2], ["wedding", 0], ["party", 0]];
+
+/** Below the one thing to do on the home page: what people make here, and what they ask. */
+export function HomeExamples({ lang }: { lang: Lang }) {
+  const ui = UI_TEXT[lang];
+  return (
+    <>
+      <div className="mt-14 w-full">
+        <Examples label={ui.site.examples} items={SHOWN.map(([kind, i]) => ({ card: sampleCard(kind, lang, i), href: occasionPath(lang, kind), name: ui.kinds[kind] }))} />
+      </div>
+      <Questions className="mt-14 w-full max-w-2xl" items={brief(lang)} />
+    </>
+  );
+}

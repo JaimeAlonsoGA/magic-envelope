@@ -37,10 +37,9 @@ export function AddGuests({ guests, setGuests }: { guests: Guest[]; setGuests: (
   return (
     <div className="space-y-2">
       <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); addOne(); }}>
-        <label className="min-w-0 flex-[1_1_9rem]">
-          <span className="block text-sm text-muted">{t.nameLabel}</span>
-          <input ref={input} className="field min-h-11 text-lg" value={name} placeholder={t.namePh} maxLength={200} autoComplete="off" enterKeyHint="done" onChange={(e) => setName(e.target.value)} />
-        </label>
+        <div className="min-w-0 flex-[1_1_9rem]">
+          <input ref={input} aria-label={t.nameLabel} className="field min-h-11 text-lg" value={name} placeholder={t.namePh} maxLength={200} autoComplete="off" enterKeyHint="done" onChange={(e) => setName(e.target.value)} />
+        </div>
         <SketchButton type="submit" tone="primary" seed="add-guest"><Plus size={18} aria-hidden /> {t.add}</SketchButton>
       </form>
       <div className="flex flex-wrap gap-x-4">
@@ -76,8 +75,10 @@ export function AddGuests({ guests, setGuests }: { guests: Guest[]; setGuests: (
 const iconBtn = "[&>svg]:shrink-0 inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-base text-muted hover:bg-ink/5 hover:text-ink disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-violet";
 
 /** One guest: who, where things stand, the one way to reach them, and the rest a tap away. */
-export function GuestRow({ guest: g, sentAt, answer, twin, delivery: d, drawing, onChange, onSent, onRemove, onDownload }: {
-  guest: Guest; sentAt?: number; answer?: RsvpAnswer; twin: boolean; delivery: Delivery; drawing: boolean;
+export function GuestRow({ guest: g, showing, onShow, sentAt, answer, twin, delivery: d, drawing, onChange, onSent, onRemove, onDownload }: {
+  guest: Guest;
+  /** The invitation on screen is addressed to this guest. */
+  showing: boolean; onShow: () => void; sentAt?: number; answer?: RsvpAnswer; twin: boolean; delivery: Delivery; drawing: boolean;
   onChange: (g: Guest) => void; onSent: (on: boolean) => void; onRemove: () => void; onDownload: () => void;
 }) {
   const ui = useUI();
@@ -98,25 +99,22 @@ export function GuestRow({ guest: g, sentAt, answer, twin, delivery: d, drawing,
 
   return (
     <li className="py-2" data-guest={name}>
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="min-w-0 flex-[1_1_7rem]">
-          <div className={`truncate text-lg leading-tight ${name ? "" : "text-muted"}`}>{name || t.noName}</div>
-          <div className="mt-0.5 text-sm">
-            {answer
-              ? <span className={`inline-flex items-center gap-1 ${ANSWER_TONE[answer]}`}>{ANSWER_ICON[answer]} {ui.rsvp[answer]}</span>
-              : sentAt
-                ? <span className="inline-flex items-center gap-1 text-violet"><Check size={15} aria-hidden /> {t.sent}</span>
-                : <span className="text-muted">{t.notSent}</span>}
-          </div>
-        </div>
-        <div className="ml-auto flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-2">
+        <button type="button" aria-pressed={showing} title={t.showFor(name || t.noName)} aria-label={t.showFor(name || t.noName)} onClick={onShow}
+          className={`min-h-11 min-w-0 flex-[1_1_4.5rem] truncate rounded-md px-2 text-left text-lg leading-tight hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-violet aria-pressed:bg-violet-soft/40 ${name ? "" : "text-muted"}`}>
+          {name || t.noName}
+        </button>
+        {answer
+          ? <span className={`inline-flex items-center gap-1 text-sm ${ANSWER_TONE[answer]}`}>{ANSWER_ICON[answer]} {ui.rsvp[answer]}</span>
+          : sentAt && <span className="inline-flex items-center gap-1 text-sm text-violet"><Check size={15} aria-hidden /> {t.sent}</span>}
+        <div className="ml-auto flex items-center gap-1">
         <SketchButton size="sm" tone={sentAt || answer ? "plain" : "wax"} seed={g.id} disabled={!name || busy} className="min-h-11" onClick={() => void go()}
           aria-label={channel ? `${t.via(via)} · ${name}` : `${copies ? ui.copy : t.send} · ${name}`}>
           {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : d.copied === where ? <Check size={16} aria-hidden /> : channel?.via === "email" ? <Mail size={16} aria-hidden /> : channel ? <MessageCircle size={16} aria-hidden /> : copies ? <Copy size={16} aria-hidden /> : <Share2 size={16} aria-hidden />}
-          {d.copied === where ? ui.copied : copies ? ui.copy : t.send}
+          {d.copied === where ? ui.copied : copies ? ui.copyShort : t.send}
         </SketchButton>
-        <button type="button" aria-expanded={open} aria-label={t.options(name || t.noName)} title={t.options(name || t.noName)} onClick={() => setOpen(!open)}
-          className="grid h-11 w-9 shrink-0 place-items-center rounded-md text-muted hover:bg-ink/5 hover:text-ink focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-violet sm:w-11">
+        <button type="button" aria-expanded={open} aria-label={t.options(name || t.noName)} title={t.options(name || t.noName)} onClick={() => { setOpen(!open); if (!open) onShow(); }}
+          className="grid h-11 w-9 shrink-0 place-items-center rounded-md text-muted hover:bg-ink/5 hover:text-ink focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-violet ">
           <ChevronDown size={20} aria-hidden className={`transition-transform ${open ? "rotate-180" : ""}`} />
         </button>
         </div>
@@ -127,7 +125,7 @@ export function GuestRow({ guest: g, sentAt, answer, twin, delivery: d, drawing,
 
       {open && (
         <div className="mt-2 space-y-3 rounded-lg bg-ink/[.035] p-3">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 @md:grid-cols-2">
             <label className="block"><span className="block text-sm text-muted">{t.nameLabel}</span>
               <input className="field text-lg" value={g.name} maxLength={80} autoComplete="off" onChange={(e) => onChange({ ...g, name: e.target.value })} />
               {twin && <span className="mt-1 block text-sm text-muted">{ui.duplicateName}</span>}

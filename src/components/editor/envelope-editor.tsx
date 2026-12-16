@@ -86,7 +86,7 @@ export function EnvelopeTargetEditor({ target, card, setCard }: { target: EnvTar
     <>
       <div className="mb-3 flex items-center gap-1.5">
         <I size={20} className="shrink-0 text-violet" />
-        <span className="mr-auto truncate font-hand text-lg text-muted">{ui.blocks[b.type]} <span className="text-base opacity-70">· {ui.names.slots[target]}</span></span>
+        <span className="mr-auto truncate font-hand text-lg text-muted">{ui.names.slots[target]}</span>
         {/* slots are fixed: clearing leaves the block in place, blank */}
         <button type="button" aria-label={ui.clear} title={ui.clear} disabled={isEmpty(b, card)}
           onClick={() => put({ ...newBlock(SLOT_TYPE[target]), id: target } as Block)}
@@ -148,7 +148,7 @@ function SealEditor({ card, setCard }: { card: Card; setCard: (p: Partial<Card>)
         </div>
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-2">
+      <section className="grid gap-3 @md:grid-cols-2">
         <label className={`flex items-center gap-2 rounded-full py-1 pl-1 pr-3 ${mark.kind === "initials" ? "ring-2 ring-violet" : "ring-1 ring-ink/15"}`}>
           <Seal value={`ini:${initials || "ABC"}`} shape={shape} color={wax} size={40} className={initials ? "" : "opacity-50"} />
           <input value={initials} maxLength={3} placeholder={ui.initials} aria-label={ui.names.initials}

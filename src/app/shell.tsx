@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Bebas_Neue, Cinzel, Courier_Prime, Fredoka, IM_Fell_English, Inter, Kalam, MedievalSharp, Monoton, Playfair_Display, Press_Start_2P, Righteous, Space_Grotesk, VT323 } from "next/font/google";
 import { NativeShell } from "@/components/native-shell";
 import { Telemetry } from "@/components/telemetry";
-import { DESCRIPTION, OG_IMAGE, SITE_NAME, TAGLINE } from "@/lib/seo";
+import { DESCRIPTION, SITE_NAME, TAGLINE, ogImage } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 import type { Lang } from "@/lib/model";
 import "./globals.css";
@@ -35,15 +35,15 @@ const fontVars = [kalam, medieval, fell, playfair, inter, grotesk, monoton, righ
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: `${SITE_NAME} — ${TAGLINE}`, template: `%s · ${SITE_NAME}` },
+  title: { default: `${TAGLINE} · ${SITE_NAME}`, template: `%s · ${SITE_NAME}` },
   description: DESCRIPTION,
   applicationName: SITE_NAME,
-  keywords: ["invitations", "wedding invitations", "birthday invitations", "party invitations", "online invitations", "free invitations", "RSVP", "digital envelope", "wax seal", "invitaciones", "invitaciones de boda", "invitaciones online"],
+  keywords: ["invitations", "wedding invitations", "birthday invitations", "party invitations", "online invitations", "free invitations", "RSVP", "invitaciones", "invitaciones de boda", "invitaciones online"],
   authors: [{ name: "Jaime Alonso", url: "https://jaimealonso.dev" }],
   creator: "Jaime Alonso",
   alternates: { canonical: "/" },
-  openGraph: { type: "website", siteName: SITE_NAME, title: `${SITE_NAME} — ${TAGLINE}`, description: DESCRIPTION, url: "/", images: [OG_IMAGE] },
-  twitter: { card: "summary_large_image", title: `${SITE_NAME} — ${TAGLINE}`, description: DESCRIPTION, images: [OG_IMAGE.url] },
+  openGraph: { type: "website", siteName: SITE_NAME, title: `${TAGLINE} · ${SITE_NAME}`, description: DESCRIPTION, url: "/", images: [ogImage("en")] },
+  twitter: { card: "summary_large_image", title: `${TAGLINE} · ${SITE_NAME}`, description: DESCRIPTION, images: [ogImage("en").url] },
   appleWebApp: { capable: true, title: SITE_NAME, statusBarStyle: "default" },
   formatDetection: { telephone: false },
   verification: { google: "0Ry0LUlnmH6gsbo3HStK0rYVFb7n7faZntGZ7T4C53w" },

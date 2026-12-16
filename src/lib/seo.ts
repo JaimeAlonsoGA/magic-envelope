@@ -6,8 +6,9 @@ import { KINDS, LANGS, type Kind, type Lang } from "./model";
 import { LOCALIZED } from "./seo-locales";
 import { SITE_URL } from "./site";
 import type { StyleId } from "./styles";
+import { UI_TEXT } from "./ui";
 
-export type Occasion = { title: string; h1: string; intro: string; styles: StyleId[]; points: string[] };
+export type Occasion = { title: string; h1: string; intro: string; styles: StyleId[] };
 
 /** The words a person actually says. An agent matches the request to this list, then uses that preset. */
 export const PRESET_FOR: Record<Kind, readonly string[]> = {
@@ -23,84 +24,78 @@ export const PRESET_FOR: Record<Kind, readonly string[]> = {
 };
 export type SiteCopy = { title: string; description: string };
 
-/** Link preview for every public page (app/og.png). Pages that set openGraph must list it: Next replaces the whole object. */
-export const OG_IMAGE = { url: "/og.png", width: 1200, height: 630, type: "image/png", alt: "Magic Envelope" };
+/** Link preview, in the page's language. Pages that set openGraph must list it: Next replaces the whole object. */
+export const ogImage = (lang: Lang) => ({ url: lang === "en" ? "/og.png" : `/${lang}/og.png`, width: 1200, height: 630, type: "image/png", alt: `${tagline(lang)} · ${SITE_NAME}` });
 
 export const SITE_NAME = "Magic Envelope";
-export const TAGLINE = "Free invitations that arrive in a sealed envelope";
+export const TAGLINE = "Free online invitations";
 export const DESCRIPTION =
-  "Create beautiful invitations and letters for free — weddings, birthdays, parties, baby showers and more. Each guest gets their own link with their name on the envelope, one-tap RSVP, map and calendar. Or download them as images. No account.";
+  "Make free online invitations for weddings, birthdays, parties and more. Each guest sees their name on the envelope and replies in one tap. No account, no ads.";
 
 export const OCCASIONS: Record<Kind, Occasion> = {
   wedding: {
     title: "Free wedding invitations online",
-    h1: "Wedding invitations, sealed with wax",
+    h1: "Free wedding invitations",
     intro: "Send each guest their own wedding invitation: their name on the envelope, the ceremony and reception times, a map, a dress code moodboard, your gift list and one-tap RSVP.",
     styles: ["parchment", "romance", "deco"],
-    points: ["Personal link for every guest", "RSVP by WhatsApp, SMS or email", "Schedule, dress code and gift list", "Download as images to print or share"],
   },
   birthday: {
     title: "Free birthday invitations online",
-    h1: "Birthday invitations they'll actually open",
+    h1: "Free birthday invitations",
     intro: "A birthday invitation that arrives in an envelope with the guest's name, a countdown to the party, the place on a map and one-tap replies.",
     styles: ["notebook", "bubblegum", "confetti"],
-    points: ["Live countdown to the party", "Add to calendar in one tap", "Personal link per friend", "Free, no account"],
   },
   party: {
     title: "Free party invitations online",
-    h1: "Party invitations with style",
+    h1: "Free party invitations",
     intro: "A house party, a get-together or a night out: pick a look, add the place, the music and a dress code, and send everyone their own invitation. It can be tonight.",
     styles: ["groovy", "launch", "midnight"],
-    points: ["Playlist and dress code", "Map and directions", "One-tap RSVP", "Share as a link or an image"],
   },
   baby: {
     title: "Free baby shower invitations online",
-    h1: "Baby shower invitations",
+    h1: "Free baby shower invitations",
     intro: "Soft, warm baby shower invitations with the date, the place, a gift list and replies straight to your phone.",
     styles: ["bubblegum", "romance", "botanical"],
-    points: ["Gift list or bank details", "Personal link per guest", "RSVP to your phone", "Download as images"],
   },
   dinner: {
     title: "Free dinner invitations online",
-    h1: "Dinner invitations",
+    h1: "Free dinner party invitations",
     intro: "Invite people to your table with a letter: the menu or schedule, the address and a simple way to say yes.",
     styles: ["botanical", "ivory", "minimal"],
-    points: ["Schedule or menu", "Address with map", "One-tap RSVP", "Free, no account"],
   },
   graduation: {
     title: "Free graduation party invitations online",
-    h1: "Graduation invitations",
+    h1: "Free graduation invitations",
     intro: "Celebrate the milestone: a graduation invitation with a countdown, the place and replies from everyone you want there.",
     styles: ["midnight", "parchment", "launch"],
-    points: ["Countdown to the day", "Map and calendar", "Personal link per guest", "Download as images"],
   },
   event: {
     title: "Free event invitations online",
-    h1: "Event invitations",
+    h1: "Free event invitations",
     intro: "A film club, a workshop, a talk or a meetup: a clean invitation with the agenda, the place, links and a QR code to check in.",
     styles: ["launch", "minimal", "brutal"],
-    points: ["Agenda and links", "QR code", "Personal invitation per attendee", "API for agents and automations"],
   },
   launch: {
     title: "Launch, release and opening invitations",
-    h1: "Let them see it first",
+    h1: "Launch invitations",
     intro: "A product launch, a beta, a new single or an exhibition opening: each person gets their own envelope with their name on it, a countdown to the day and the link. It reads like being on the list, not on a mailing list.",
     styles: ["launch", "midnight", "brutal"],
-    points: ["Countdown to the release", "Link, QR code and cover image", "Personal link for every guest", "An agent can send it through the API"],
   },
   letter: {
-    title: "Write a letter online, sealed in an envelope",
-    h1: "A letter, sealed in an envelope",
-    intro: "Some things only fit in a letter. Write it, seal it with wax, and send it — it opens like real mail.",
+    title: "Write a letter online, free and ready to send",
+    h1: "Write a letter online",
+    intro: "Some things only fit in a letter. Write it, choose the paper and send it: it opens like real mail, and you can print it too.",
     styles: ["parchment", "typewriter", "ivory"],
-    points: ["Opens like real mail", "Wax seal with your initials", "Printable", "Free, no account"],
   },
 };
 
 /* ───────────── Languages ───────────── */
 
 export const siteCopy = (lang: Lang): SiteCopy =>
-  lang === "en" ? { title: `${SITE_NAME} — ${TAGLINE}`, description: DESCRIPTION } : LOCALIZED[lang].site;
+  lang === "en" ? { title: `${TAGLINE} · ${SITE_NAME}`, description: DESCRIPTION } : LOCALIZED[lang].site;
+
+/** What the app is, in a few words: the home page's title. */
+export const tagline = (lang: Lang) => UI_TEXT[lang].site.tagline;
 
 export const occasionCopy = (lang: Lang, kind: Kind): Occasion => (lang === "en" ? OCCASIONS[kind] : LOCALIZED[lang].occasions[kind]);
 
@@ -128,12 +123,11 @@ export const siteJsonLd = (lang: Lang, rating?: { count: number; average: number
   "@type": "WebApplication",
   name: SITE_NAME,
   url: `${SITE_URL}${homePath(lang)}`,
-  description: siteCopy(lang).description,
+  description: `${tagline(lang)}. ${UI_TEXT[lang].site.noAds}.`, // as the page says it
   inLanguage: lang,
   applicationCategory: "LifestyleApplication",
-  operatingSystem: "Web, iOS, Android",
+  operatingSystem: "Web",
   offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-  availableLanguage: LANGS,
   author: { "@type": "Person", name: "Jaime Alonso", url: "https://jaimealonso.dev" },
   potentialAction: { "@type": "CreateAction", target: `${SITE_URL}/new` },
   ...(rating && rating.count >= 3

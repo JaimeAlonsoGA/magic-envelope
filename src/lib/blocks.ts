@@ -65,7 +65,7 @@ export function newBlock(type: BlockType): Block {
  */
 
 /** Seal glyph that suits each occasion. */
-const SEAL: Record<Kind, string> = {
+export const SEAL: Record<Kind, string> = {
   birthday: "icon:cake", wedding: "icon:ring", party: "icon:cheers", baby: "icon:moon", dinner: "icon:flower",
   graduation: "icon:cap", event: "icon:star", letter: "icon:heart", launch: "icon:crown",
 };

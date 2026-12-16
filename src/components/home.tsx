@@ -3,7 +3,7 @@
 import { CalendarDays, CopyPlus, Link2, Mail, Send, Star, Trash2, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { eventDate, listTitle } from "@/lib/blocks";
 import { deleteDraft, duplicateDraft, useDrafts } from "@/lib/drafts";
 import { envelopeOf } from "@/lib/envelope";
@@ -85,13 +85,13 @@ function DraftTile({ dr }: { dr: Draft }) {
 }
 
 /** One thing to do here: say what you're celebrating. Everything else is further down, or quieter. */
-export function Home({ rating }: { rating?: { count: number; average: number } }) {
+export function Home({ rating, children }: { rating?: { count: number; average: number }; children?: ReactNode }) {
   const ui = useUI();
   const lang = useLang();
   const drafts = useDrafts();
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-4xl flex-col items-center px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(.5rem,env(safe-area-inset-top))] font-hand sm:px-5">
+    <main className="mx-auto flex min-h-dvh max-w-[84rem] flex-col items-center px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(.5rem,env(safe-area-inset-top))] font-hand lg:px-8">
       {/* whoever comes back for an invitation finds the way to it before anything else */}
       <div className="flex h-11 w-full justify-end">
         {drafts.length > 0 && (
@@ -102,10 +102,11 @@ export function Home({ rating }: { rating?: { count: number; average: number } }
       </div>
 
       {/* wordmark in the app's own hand: Kalam + a hand-drawn wax-red stroke (letters keep their own styles) */}
-      <h1 className="mt-3 text-center text-5xl font-bold leading-none tracking-tight sm:mt-6 sm:text-7xl">
+      <p className="text-center text-2xl font-bold leading-none tracking-tight sm:text-3xl">
         Magic <span className="relative inline-block">Envelope<RoughUnderline seed="wordmark" stroke="var(--wax)" /></span>
-      </h1>
-      <p className="mt-4 text-balance text-center text-lg leading-snug text-muted">{ui.site.tagline}</p>
+      </p>
+      <h1 className="mt-7 text-balance text-center text-4xl font-bold leading-tight tracking-tight sm:text-6xl">{ui.site.tagline}</h1>
+      <p className="mt-2 text-center text-lg leading-snug text-muted">{ui.site.noAds}</p>
       {rating && rating.count >= 3 && (
         <p className="mt-1.5 flex items-center justify-center gap-1.5 text-sm text-muted">
           <Star size={14} className="text-[#d29a12]" fill="currentColor" aria-hidden />
@@ -114,7 +115,7 @@ export function Home({ rating }: { rating?: { count: number; average: number } }
         </p>
       )}
 
-      <div className="mt-8 flex w-full justify-center sm:mt-10">
+      <div className="mt-6 flex w-full justify-center sm:mt-8">
         {/* on once the model provider is set up; without it, the occasions are the way in */}
         {process.env.NEXT_PUBLIC_ASSISTANT === "on" ? <Assistant /> : (
           <section aria-labelledby="occasions" className="w-full max-w-2xl">
@@ -132,6 +133,8 @@ export function Home({ rating }: { rating?: { count: number; average: number } }
           </ul>
         </section>
       )}
+
+      {children}
 
       <div className="mt-auto w-full"><SiteFooter lang={lang} /></div>
     </main>

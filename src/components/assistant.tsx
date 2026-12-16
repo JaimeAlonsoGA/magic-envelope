@@ -110,12 +110,12 @@ export function Assistant() {
   return (
     <div className="w-full max-w-xl font-hand">
       <form noValidate aria-busy={busy} onSubmit={(e) => { e.preventDefault(); void go(); }}>
-        <label htmlFor="describe" className="mb-2 block text-center text-2xl leading-tight sm:text-3xl">{t.ask}</label>
+        <label htmlFor="describe" className="sr-only">{t.ask}</label>
         <div className={`rounded-2xl border bg-sheet p-3 shadow-[0_2px_14px_-6px_rgb(0_0_0/.2)] focus-within:border-violet focus-within:ring-2 focus-within:ring-violet/25 ${problem ? "border-wax" : "border-ink/30"}`}>
           <textarea ref={area} id="describe" value={text} onChange={(e) => write(e.target.value)} onClick={onTap} readOnly={busy}
             onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void go(); } }}
-            rows={4} maxLength={2000} placeholder={t.placeholder} aria-invalid={state === "short" || state === "gaps" || undefined} aria-describedby="describe-status"
-            className="block w-full resize-none bg-transparent px-1 text-lg leading-snug outline-none [field-sizing:content] max-h-72 min-h-28 placeholder:text-muted/80 read-only:opacity-60" />
+            rows={3} maxLength={2000} placeholder={t.placeholder} aria-invalid={state === "short" || state === "gaps" || undefined} aria-describedby="describe-status"
+            className="block w-full resize-none bg-transparent px-1 text-lg leading-snug outline-none [field-sizing:content] max-h-72 min-h-20 placeholder:text-muted/80 read-only:opacity-60" />
         </div>
         <div id="describe-status" role="status" className="mt-2 text-center text-base empty:hidden">
           {busy && <span className="sr-only">{t.working}</span>}
@@ -129,10 +129,9 @@ export function Assistant() {
         </SketchButton>
       </form>
 
-      <section aria-labelledby="ideas" className="mt-7">
-        <h2 id="ideas" className="mb-2.5 text-center text-base text-muted">{t.ideas}</h2>
-        <ul className="flex flex-wrap justify-center gap-2">
-          {OCCASIONS_FIRST.map((k) => (
+      <section aria-label={t.ideas} className="mt-5">
+        <ul className="flex flex-wrap justify-center gap-2 lg:-mx-24">
+          {OCCASIONS_FIRST.slice(0, 6).map((k) => (
             <li key={k}>
               <button type="button" disabled={busy} aria-pressed={idea === k && isIdea(text)} onClick={() => pickIdea(k)}
                 className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-dashed border-ink/30 px-3.5 text-base transition-colors hover:border-solid hover:border-ink/60 hover:bg-ink/[.03] disabled:opacity-40 aria-pressed:border-solid aria-pressed:border-violet aria-pressed:bg-violet-soft/40 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-2 focus-visible:outline-violet">

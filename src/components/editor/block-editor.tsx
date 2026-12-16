@@ -96,7 +96,7 @@ function BlockFields({ b, set, card, limit, focus }: { b: Block; set: (patch: Pa
     case "qr":
       return (
         <div className="space-y-4">
-          <Field label={ui.qrData} value={b.data} onChange={(data) => set({ data })} maxLength={2048} />
+          <Field label={ui.qrData} placeholder={ui.qrDataPh} value={b.data} onChange={(data) => set({ data })} maxLength={2048} />
           <Field label={ui.qrCaption} value={b.caption ?? ""} onChange={(caption) => set({ caption: caption || undefined })} />
         </div>
       );
@@ -105,7 +105,6 @@ function BlockFields({ b, set, card, limit, focus }: { b: Block; set: (patch: Pa
       const icons = { whatsapp: <MessageCircle size={16} />, sms: <MessageSquare size={16} />, email: <Mail size={16} /> };
       return (
         <div className="space-y-5">
-          <p className="text-base">{ui.editor.rsvpHow}</p>
           <Field kind="date" label={ui.deadline} value={b.deadline ?? ""} onChange={(deadline) => set({ deadline: deadline || undefined })} />
           {/* answers arrive in the app; a message on top of that is the host's choice */}
           <fieldset className="space-y-3 border-t border-dashed border-ink/15 pt-4">
@@ -113,7 +112,7 @@ function BlockFields({ b, set, card, limit, focus }: { b: Block; set: (patch: Pa
             <div className="clear-both"><Choice label={ui.replyChannel} value={b.channel} onChange={(channel) => set({ channel })}
               options={RSVP_CHANNELS.map((c) => [c, <>{icons[c]} {c === "whatsapp" ? "WhatsApp" : c === "sms" ? "SMS" : ui.email}</>])} /></div>
             {/* each channel keeps its own contact, so switching never carries a value into the wrong format */}
-            <Field key={b.channel} kind={kind} label={ui.rsvpTo[b.channel]} value={b.contacts[b.channel]}
+            <Field key={b.channel} kind={kind} name={ui.rsvpTo[b.channel]} value={b.contacts[b.channel]}
               onChange={(v) => set({ contacts: { ...b.contacts, [b.channel]: v } })} placeholder={kind === "email" ? ui.names.hints.email : "+34 600 000 000"} autoFocus={focus === "contact"} />
           </fieldset>
         </div>
@@ -135,7 +134,7 @@ function BlockFields({ b, set, card, limit, focus }: { b: Block; set: (patch: Pa
       return <Choice label={ui.dividerStyle} value={b.style} onChange={(style) => set({ style })} options={[["flourish", ui.dividers.flourish], ["stars", ui.dividers.stars], ["line", ui.dividers.line]]} />;
     case "stamp":
       return (
-        <div className="grid grid-cols-5 gap-2 sm:grid-cols-7" role="radiogroup" aria-label={ui.stamp}>
+        <div className="grid grid-cols-5 gap-2 @md:grid-cols-7" role="radiogroup" aria-label={ui.stamp}>
           {STAMP_IDS.map((id) => (
             <button key={id} type="button" role="radio" aria-checked={b.stamp === id} aria-label={ui.names.stamps[id]} title={ui.names.stamps[id]} onClick={() => set({ stamp: id })}
               className={`rounded-md p-1 transition ${b.stamp === id ? "bg-violet-soft/50 ring-2 ring-violet" : "hover:bg-ink/5"}`}>
@@ -237,7 +236,7 @@ export function EmojiPicker({ onPick }: { onPick: (e: string) => void }) {
       {EMOJI_SETS.map(([name, list]) => (
         <div key={name}>
           <span className="text-xs text-muted">{ui.emojiSets[name]}</span>
-          <div className="grid grid-cols-6 gap-1 sm:grid-cols-12">
+          <div className="grid grid-cols-6 gap-1 @md:grid-cols-12">
             {list.map((e) => (
               <button key={e} type="button" onClick={() => onPick(e)} aria-label={e}
                 className="grid aspect-square place-items-center rounded-md text-2xl transition-colors hover:bg-ink/5 active:bg-ink/10">{e}</button>
@@ -275,7 +274,7 @@ function DressEditor({ b, set }: { b: BlockOf<"dress">; set: Setter<"dress"> }) 
     <div className="space-y-4">
       <Field label={ui.dressText} value={b.text} onChange={(text) => set({ text })} autoFocus />
       {b.board.length > 0 && (
-        <ul className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+        <ul className="grid grid-cols-4 gap-2 @md:grid-cols-6">
           {b.board.map((it, i) => (
             <li key={i} className="relative aspect-square">
               {it.kind === "color" && (
@@ -354,7 +353,7 @@ function ImageEditor({ b, set }: { b: BlockOf<"image">; set: Setter<"image"> }) 
         </div>
       )}
 
-      <Field kind="url" label={ui.linkUrl} value={b.src} onChange={(src) => set({ src })} placeholder="https://" />
+      <Field kind="url" label={ui.linkUrl} value={b.src} onChange={(src) => set({ src })} />
 
       <div className="flex flex-wrap gap-2">
         <SketchButton disabled={!!busy} onClick={() => photo("camera")}><Camera size={18} /> {ui.camera}</SketchButton>
@@ -364,8 +363,8 @@ function ImageEditor({ b, set }: { b: BlockOf<"image">; set: Setter<"image"> }) 
       </div>
 
       <div className="space-y-3 border-t border-dashed border-ink/15 pt-4">
-        <Field kind="long" value={prompt} onChange={setPrompt} placeholder={ui.describe} maxLength={400} />
-        <Choice label={ui.illustrationStyle} value={style} onChange={setStyle} options={STYLES.map((s) => [s, ui.styles[s]])} />
+        <Field kind="long" name={ui.describeLabel} value={prompt} onChange={setPrompt} placeholder={ui.describe} maxLength={400} />
+        {prompt.trim() && <Choice label={ui.illustrationStyle} value={style} onChange={setStyle} options={STYLES.map((s) => [s, ui.styles[s]])} />}
         <SketchButton tone="primary" disabled={!!busy || prompt.trim().length < 3} onClick={() => run("ai", () => imagine(prompt, style, b.shape))}>
           {busy === "ai" ? <Loader2 className="animate-spin" size={18} /> : <Wand2 size={18} />} {busy === "ai" ? ui.imagining : ui.imagine}
         </SketchButton>
