@@ -8,11 +8,9 @@ import { changes, named } from "@/lib/changes";
 import { getDraft } from "@/lib/drafts";
 import { contactOf } from "@/lib/guests";
 import { useUI } from "@/lib/locale";
-import { envelopeBlocks } from "@/lib/mail";
 import type { Draft, Guest, RsvpAnswer } from "@/lib/model";
 import { gathers } from "@/lib/occasions";
 import { hasShareSheet, saveFile, shareFile } from "@/lib/native";
-import { fallbackName, hasName, usesName } from "@/lib/personalize";
 import type { usePublish } from "@/lib/publish";
 import type { Suggestion } from "@/lib/suggest";
 import { ThanksCard } from "../editor/thanks-card";
@@ -88,7 +86,6 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
 
   const twins = new Map<string, number>();
   for (const g of people) { const k = g.name.trim().toLowerCase(); twins.set(k, (twins.get(k) ?? 0) + 1); }
-  const writesName = usesName(card) || Object.values(envelopeBlocks(card)).some((b) => "text" in b && hasName(b.text));
   const live = draft.publishedId && !state.unsynced ? draft.publishedId : null;
   const spin = (key: string, icon: ReactNode) => (drawing?.key === key ? <Loader2 size={18} className="animate-spin" aria-hidden /> : icon);
 
@@ -165,12 +162,6 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
       </section>
 
       <Expand className="border-t border-dashed border-ink/15 pt-2" buttonClass="w-full" bodyClass="flex flex-col items-start">
-          {writesName && (
-            <label className="mb-2 block w-full"><span className="block text-sm text-muted">{t.fallback}</span>
-              <input className="field text-lg" value={card.nameFallback ?? ""} placeholder={fallbackName({ ...card, nameFallback: undefined })} maxLength={60}
-                onChange={(e) => save({ card: { ...card, nameFallback: e.target.value || undefined } })} />
-            </label>
-          )}
           {people.length > 0 && (
             <button type="button" className={quiet} disabled={!can || !!drawing} onClick={() => download("all", people, people.length > 1)}>{spin("all", <Images size={17} aria-hidden />)} {t.all}</button>
           )}

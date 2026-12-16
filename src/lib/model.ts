@@ -1,7 +1,7 @@
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { SEAL_SHAPES } from "./craft";
-import { STAMP_IDS, type StampId } from "./mail";
+import { STAMP_IDS, type StampId } from "./stamps";
 import { FONT_IDS, STYLE_IDS, type FontId, type StyleId } from "./styles";
 import { parseWhen } from "./when";
 
@@ -212,6 +212,7 @@ export const Card = z.preprocess(
     sealShape: z.enum(SEAL_SHAPES).default("scallop"),
     envelope: Envelope.optional(), // absent = the style's default envelope (lib/mail.ts)
     nameFallback: z.string().max(60).optional(), // replaces {name} when there is no guest (generic link/image)
+    recipient: z.string().max(60).optional(), // who the envelope is for, as written on it; a guest's own link says their name instead
     blocks: z.array(Block).max(60),
   }),
 );

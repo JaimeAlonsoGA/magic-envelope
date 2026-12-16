@@ -48,6 +48,8 @@ async function moreLess(page: Page, scope: Locator, more: string | RegExp = "Má
   const body = page.locator(`[id="${id}"]`);
   await expect(button).toHaveAttribute("aria-expanded", "false");
   await expect(body).toBeHidden();
+  // a phone's panel slides up: measured once it has arrived
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
   await button.scrollIntoViewIfNeeded();
   await button.focus();
   const top = async () => Math.round((await handle!.boundingBox())!.y);

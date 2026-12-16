@@ -14,18 +14,24 @@ type Props = {
   from: RefObject<HTMLElement | null>;
 };
 
+/** Typing straight onto the envelope: the panel brings its options and leaves the cursor where it is. */
+const writing = () => !!document.activeElement?.matches("[data-inline]");
+
 /**
  * Bottom sheet, beside the canvas rather than over it (what it edits stays visible and tappable, so it
  * isn't modal). Focus moves in when it opens and back to what opened it when it closes.
  */
-export function Sheet({ children, onClose, label, from }: Props) {
+export function Sheet({ children, onClose, label, from, steady = false }: Props & {
+  /** One height whatever it shows: it hangs from the bottom, so growing would move what was just tapped. */
+  steady?: boolean;
+}) {
   const ui = useUI();
   const close = useEffectEvent(onClose);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = box.current!, opener = from.current;
     // a field inside may have taken focus already (autoFocus)
-    if (!el.contains(document.activeElement)) el.focus({ preventScroll: true });
+    if (!el.contains(document.activeElement) && !writing()) el.focus({ preventScroll: true });
     const k = (e: KeyboardEvent) => e.key === "Escape" && close();
     addEventListener("keydown", k);
     const off = onBack(() => (close(), true));
@@ -40,7 +46,7 @@ export function Sheet({ children, onClose, label, from }: Props) {
     <div ref={box} role="dialog" aria-label={label} tabIndex={-1} data-panel
       className="no-print fixed inset-x-0 bottom-0 z-40 mx-auto max-w-2xl px-2 pb-[max(.5rem,env(safe-area-inset-bottom))] outline-none sheet-in">
       <SketchBox seed="sheet" fill="var(--sheet)" fillStyle="solid" className="rounded-xl shadow-[0_-12px_40px_-12px_rgb(0_0_0/.35)]">
-        <div className="@container max-h-[52dvh] overflow-y-auto overscroll-contain p-4 pr-14 sm:p-5 sm:pr-16">
+        <div className={`@container ${steady ? "h-[52dvh]" : "max-h-[52dvh]"} overflow-y-auto overscroll-contain p-4 pr-14 sm:p-5 sm:pr-16`}>
           {children}
         </div>
         <button type="button" aria-label={ui.done} title={ui.done} onClick={onClose}
@@ -70,7 +76,7 @@ export function SidePanel({ children, onClose, label, shows, from, about, wide }
     was.current = shows;
     const el = box.current!;
     el.querySelector("[data-scroll]")?.scrollTo(0, 0);
-    if (!left.current && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+    if (!left.current && !el.contains(document.activeElement) && !writing()) el.focus({ preventScroll: true });
     left.current = false;
   }, [shows]);
   const escape = useEffectEvent((e: KeyboardEvent) => {

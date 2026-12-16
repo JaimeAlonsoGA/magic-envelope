@@ -25,23 +25,26 @@ type Setter<T extends Block["type"]> = (patch: Partial<BlockOf<T>>) => void;
 
 /* ───────────── Editors ───────────── */
 
+/** `looks`: the words are written elsewhere (on the envelope itself), so only how they look. */
+type Looks = { looks?: boolean };
+
 /** `limit`: a character/line budget (envelope slots). Letters grow freely and pass none. */
-export function BlockEditor({ b, set, card, limit, focus }: { b: Block; set: (patch: Partial<Block>) => void; card: Card; limit?: { chars: number; lines: number }; focus?: Focus }) {
+export function BlockEditor({ b, set, card, limit, focus, looks }: Looks & { b: Block; set: (patch: Partial<Block>) => void; card: Card; limit?: { chars: number; lines: number }; focus?: Focus }) {
   const bounded = (patch: Partial<Block>) => {
     if (limit && "text" in patch && typeof patch.text === "string")
       patch = { ...patch, text: patch.text.split("\n").slice(0, limit.lines).join("\n").slice(0, limit.chars) } as Partial<Block>;
     set(patch);
   };
-  return <BlockFields b={b} set={bounded} card={card} limit={limit} focus={focus} />;
+  return <BlockFields b={b} set={bounded} card={card} limit={limit} focus={focus} looks={looks} />;
 }
 
-function BlockFields({ b, set, card, limit, focus }: { b: Block; set: (patch: Partial<Block>) => void; card: Card; limit?: { chars: number; lines: number }; focus?: Focus }) {
+function BlockFields({ b, set, card, limit, focus, looks }: Looks & { b: Block; set: (patch: Partial<Block>) => void; card: Card; limit?: { chars: number; lines: number }; focus?: Focus }) {
   const ui = useUI();
   switch (b.type) {
     case "heading":
       return (
         <div className="space-y-4">
-          <Field value={b.text} onChange={(text) => set({ text })} placeholder={ui.headingPh} autoFocus guestName maxLength={limit?.chars} />
+          {!looks && <Field value={b.text} onChange={(text) => set({ text })} placeholder={ui.headingPh} autoFocus guestName maxLength={limit?.chars} />}
           <Choice label={ui.size} value={b.size} onChange={(size) => set({ size })} options={[["md", ui.sizes.md], ["lg", ui.sizes.lg], ["xl", ui.sizes.xl]]} />
           <Switch checked={b.italic} onChange={(italic) => set({ italic })}>{ui.italic}</Switch>
         </div>

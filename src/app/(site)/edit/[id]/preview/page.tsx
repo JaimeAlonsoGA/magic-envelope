@@ -2,12 +2,13 @@
 
 import { ArrowLeft, RotateCcw, Send } from "lucide-react";
 import { use, useState } from "react";
+import { backdrop } from "@/lib/backdrop";
 import { Reveal } from "@/components/card/reveal";
 import { NoDraft } from "@/components/no-draft";
 import { SketchButton, SketchLink } from "@/components/sketch";
 import { exampleGuest, useDraft } from "@/lib/drafts";
 import { cardStyle } from "@/lib/envelope";
-import { useHydrated, useOrigin, usePageMeta } from "@/lib/hooks";
+import { useHydrated, useOrigin, usePageMeta, useThemeColor } from "@/lib/hooks";
 import { useLang, useUI } from "@/lib/locale";
 
 /**
@@ -23,6 +24,7 @@ export default function PreviewPage({ params }: PageProps<"/edit/[id]/preview">)
   const origin = useOrigin();
   const [take, setTake] = useState(0); // replay: seals the envelope again
   usePageMeta(lang, ui.editor.asGuest);
+  useThemeColor(draft ? backdrop(cardStyle(draft.card)).color : undefined);
   if (!hydrated) return <div className="min-h-dvh" aria-busy />;
   if (!draft) return <NoDraft />;
 
@@ -32,7 +34,7 @@ export default function PreviewPage({ params }: PageProps<"/edit/[id]/preview">)
   const solid = "rounded-md bg-bg/95";
 
   return (
-    <div className="min-h-dvh" style={{ background: cardStyle(card).page }}>
+    <div className="min-h-dvh">
       <header className="no-print fixed inset-x-0 top-0 z-40 flex flex-wrap items-center justify-end gap-2 px-3 pb-2 pt-[max(.5rem,env(safe-area-inset-top))]">
         <h1 className="sr-only">{guest ? ui.editor.guestNow(guest.name) : ui.editor.guestAny}</h1>
         <SketchLink href={`/edit/${id}`} seed="back" className={`mr-auto ${solid}`}><ArrowLeft size={18} aria-hidden /> {ui.editor.backToEdit}</SketchLink>
