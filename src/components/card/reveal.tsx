@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Download, PenLine, Share2, Sparkles, Star } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cardTitle } from "@/lib/blocks";
 import { backdrop } from "@/lib/backdrop";
 import { cardStyle, envelopeOf } from "@/lib/envelope";
@@ -12,6 +12,9 @@ import { homePath } from "@/lib/paths";
 import type { Card } from "@/lib/model";
 import { hasFront } from "@/lib/mail";
 import { share } from "@/lib/native";
+import { Keepsake } from "../closure/keepsake";
+import { usePicture } from "../closure/still";
+import { useClosure } from "../closure/use-closure";
 import { EnvelopeOpener, LAYER, POCKET } from "../craft";
 import { SketchButton, SketchLink } from "../sketch";
 import { CardView } from "./card-view";
@@ -22,7 +25,8 @@ import { CardView } from "./card-view";
  * the pocket — between the envelope's inside and its pockets (craft.tsx LAYER) — and travels back to
  * where it already is. Nothing re-lays out at the end: the last frame is the page itself.
  *
- *   0–620     the flap swings open in 3D (the seal is pressed on it and goes with it); it drops
+ *   before    what closes it comes off (closure/): peeled, broken or torn
+ *   0–620     the flap swings open in 3D (what stays stuck to it goes with it); it drops
  *             behind the letter when it's edge-on
  *   340–1000  the letter rises out of the pocket
  *   800–1720  the letter grows into its place while the envelope, grown alongside it (as if we leant in),
@@ -118,7 +122,8 @@ function playOpening(envelope: HTMLElement, sheet: HTMLElement): Animation[] {
 }
 
 /* ───────────── "Open me" ─────────────
- * Nothing on screen says the envelope opens, so its flap does: it lifts after a pause and stays ajar. Added on top of the opening's own first frame, which it gives way to. */
+ * Nothing on screen says the envelope opens, so the envelope does: its closure starts to give (closure/use-closure.ts) or,
+ * with nothing on it, its flap lifts after a pause and stays ajar. Added on top of the opening's own first frame, which it gives way to. */
 const AJAR = 40; // degrees
 
 function liftFlap(envelope: HTMLElement, delay: number): Animation {
@@ -198,6 +203,12 @@ export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, ba
   const s = cardStyle(card);
   const behind = backdrop(s);
   const flap = useRef<Animation>(undefined);
+  const drawn = envelopeOf(card, guestName);
+  const src = usePicture(drawn.closure, rsvpKey?.id);
+  const env = drawn.closure.type === "sticker" ? { ...drawn, closure: { ...drawn.closure, src } } : drawn;
+  const openRef = useRef(() => {});
+  const closure = useClosure(envelope, env.closure, useCallback(() => openRef.current(), []));
+  const { held, redraw } = closure;
 
   // As soon as the back shows, slip the letter into the pocket (first frame of the opening, paused): it's
   // drawn while nothing moves, so the opening starts on the very frame of the tap. Re-measured on resize.
@@ -209,8 +220,11 @@ export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, ba
       anims.current.forEach((a) => a.cancel());
       anims.current = playOpening(envelope, sheet);
       anims.current.forEach((a) => a.pause());
+      redraw();
       const was = flap.current?.currentTime;
       flap.current?.cancel();
+      flap.current = undefined;
+      if (held) return; // what closes it asks to be opened, not the flap
       flap.current = liftFlap(envelope, 700);
       if (was != null) flap.current.currentTime = was;
     };
@@ -218,16 +232,19 @@ export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, ba
     setPhase("ready");
     addEventListener("resize", build);
     return () => removeEventListener("resize", build);
-  }, [envelope]);
+  }, [envelope, held, redraw]);
 
   const open = () => {
     if (phase !== "ready") return;
     setPhase("opening");
-    const list = anims.current;
-    if (envelope && flap.current) letGo(envelope, flap.current);
-    list.forEach((a) => a.play());
-    Promise.all(list.map((a) => a.finished)).then(() => setPhase("open"), () => {});
+    closure.takeOff(() => {
+      const list = anims.current;
+      if (envelope && flap.current) letGo(envelope, flap.current);
+      list.forEach((a) => a.play());
+      Promise.all(list.map((a) => a.finished)).then(() => setPhase("open"), () => {});
+    });
   };
+  useEffect(() => { openRef.current = open; });
 
   // the last frame is the page itself, so letting go of the animations changes nothing on screen
   useLayoutEffect(() => {
@@ -244,6 +261,7 @@ export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, ba
   }, [print]);
 
   const hint = () => {
+    if (phase === "ready") closure.ask();
     const a = flap.current;
     if (!a || phase !== "ready" || a.playState === "running" && (a.currentTime as number) >= 700) return;
     a.currentTime = 700;
@@ -264,8 +282,8 @@ export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, ba
           on the way: absolute, not fixed — the page can't scroll until the letter is out). */}
       {phase !== "open" && (
         <div className="absolute inset-x-0 top-0 h-dvh overflow-hidden">
-          <EnvelopeOpener env={envelopeOf(card, guestName)} startFront={hasFront(card, guestName)} words={g}
-            onReady={setEnvelope} onOpen={open} onHint={hint} />
+          <EnvelopeOpener env={env} startFront={hasFront(card, guestName)} words={g}
+            onReady={setEnvelope} onOpen={open} onHint={hint} grip={closure.grip} pulled={closure.pulled} />
         </div>
       )}
       {/* The letter is laid out in its final place from the start (centred if shorter than the screen,
@@ -274,6 +292,7 @@ export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, ba
         className={`flex flex-col [justify-content:safe_center] px-3 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-[max(2rem,env(safe-area-inset-top))] sm:px-6 sm:py-16 ${phase === "open" ? "min-h-dvh" : "h-dvh overflow-hidden"} ${phase === "sealed" ? "invisible" : ""}`}>
         <div ref={letterRef} className="relative" style={{ zIndex: LAYER.letter }}>
           <CardView card={card} shareUrl={shareUrl} style={s} guestName={guestName} flat={print} rsvpKey={rsvpKey} isPage={!bare} />
+          {phase === "open" && <Keepsake card={card} src={src} land={!print} inside={print} />}
         </div>
         {!bare && <footer inert={phase !== "open"} className={`no-print mx-auto mt-10 flex max-w-[36rem] flex-wrap items-center justify-center gap-2 transition-opacity duration-300 ${phase === "open" ? "" : "opacity-0"}`}
           style={{ color: behind.ink, "--ink": behind.ink, "--violet": behind.ink, "--violet-soft": `color-mix(in srgb, ${behind.ink} 24%, transparent)` } as React.CSSProperties}>

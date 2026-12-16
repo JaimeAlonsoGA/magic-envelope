@@ -1,16 +1,54 @@
 import { ImageResponse } from "next/og";
+import sharp from "sharp";
+import { backdrop } from "@/lib/backdrop";
+import { cardTitle } from "@/lib/blocks";
+import { placeOf, type Look } from "@/lib/closure/look";
+import { draw } from "@/lib/closure/picture.server";
+import { BARS_H, BARS_Y, TICKET, TICKET_BARS, TICKET_BODY, TICKET_STUB, ticketLayout, type TicketView } from "@/lib/closure/ticket";
+import { ENV, envelopePalette } from "@/lib/craft";
 import { cardStyle, envelopeOf } from "@/lib/envelope";
-import { STAMPS } from "@/lib/mail";
 import { ogFont } from "@/lib/og-fonts.server";
 import { loadPublished } from "@/lib/store.server";
 
 const W = 1200, H = 630;
-const EW = 840, EH = 560; // the app's 3:2 envelope, as large as the frame allows
+const K = 2.96, EW = 300 * K, EH = 200 * K; // the app's 3:2 envelope, as large as the frame allows
+
+/** The sticker and its shadow, as pictures. A preview without it is better than none. */
+async function picture(look: Look) {
+  try {
+    const drawn = await draw(look, 480), png = await drawn.clone().png().toBuffer();
+    const dark = await sharp(png).ensureAlpha().linear([0, 0, 0, 0.42], [0, 0, 0, 0]).blur(9).png().toBuffer();
+    const url = (b: Buffer) => `data:image/png;base64,${b.toString("base64")}`;
+    return { src: url(png), shadow: url(dark) };
+  } catch (e) {
+    console.error("closure not drawn", e);
+    return null;
+  }
+}
+
+function TicketPicture({ view, k }: { view: TicketView; k: number }) {
+  const t = ticketLayout(view), w = TICKET.w * k, h = TICKET.h * k;
+  return (
+    <div style={{ position: "relative", display: "flex", width: w, height: h, transform: `rotate(${TICKET.tilt}deg)`, fontFamily: "bebas", color: t.ink }}>
+      <svg width={w} height={h + 4 * k} viewBox={`0 0 ${TICKET.w} ${TICKET.h + 4}`} style={{ position: "absolute", left: 0, top: 0 }}>
+        {[2.4, 1.6, 0.8].map((y) => [TICKET_BODY, TICKET_STUB].map((d) => <path key={d + y} d={d} transform={`translate(0 ${y})`} fill="#000" fillOpacity="0.1" />))}
+        <path d={TICKET_BODY} fill={t.light} />
+        <path d={TICKET_STUB} fill={view.color} />
+        <rect x={t.frame.x} y={t.frame.y} width={t.frame.w} height={t.frame.h} fill="none" stroke={t.ink} strokeOpacity="0.5" strokeWidth="0.6" />
+        {TICKET_BARS.map((b) => <rect key={b.x} x={b.x} y={BARS_Y} width={b.w} height={BARS_H} fill={t.ink} />)}
+      </svg>
+      {[...t.body, ...t.stub].map((l, i) => (
+        // a line's baseline sits 0.9 of the way down Bebas Neue's own line box
+        <div key={i} style={{ position: "absolute", left: 0, width: w, top: (l.y - l.size * 0.95) * k, height: l.size * 1.2 * k, fontSize: l.size * k, lineHeight: 1.2, display: "flex", justifyContent: "center", whiteSpace: "nowrap" }}>{l.text}</div>
+      ))}
+    </div>
+  );
+}
 
 /**
- * Link preview (WhatsApp, iMessage, Telegram…): the front of the envelope the guest will open,
- * addressed to them (?g=), in the style's own colours and handwriting, with its stamp.
- * Large, centred type, so it stays legible even in a small square crop.
+ * Link preview (WhatsApp, iMessage, Telegram…): the back of the envelope the guest will open, with what closes it
+ * larger than life and who it's for under it. In a chat this is as wide as three fingers, so it shows those two
+ * things and nothing else.
  */
 export async function GET(req: Request, ctx: RouteContext<"/c/[id]/preview.png">) {
   const { id } = await ctx.params;
@@ -18,52 +56,49 @@ export async function GET(req: Request, ctx: RouteContext<"/c/[id]/preview.png">
   const g = q.get("g") ?? undefined;
   const data = await loadPublished(id, g);
   if (!data) return new Response("Not found", { status: 404 });
-  const env = envelopeOf(data.card, data.guestName);
-  const hand = cardStyle(data.card).sign;
-  const slots = env.slots;
-  const name = slots["front-center"]?.kind === "heading" ? slots["front-center"].text : "";
-  const sender = slots["front-tl"]?.kind === "text" ? slots["front-tl"].text : "";
-  const note = slots["front-bl"]?.kind === "text" ? slots["front-bl"].text : "";
-  const stamp = slots["front-tr"]?.kind === "stamp" ? STAMPS[slots["front-tr"].id] : null;
-  const font = await ogFont(hand, `${name}${sender}${note}${stamp?.value ?? ""}`);
-  const size = Math.max(56, Math.min(120, Math.floor(1500 / Math.max(6, name.length + 2))));
+  const style = cardStyle(data.card), env = envelopeOf(data.card, data.guestName), behind = backdrop(style), c = envelopePalette(env.paper);
+  const front = env.slots["front-center"];
+  const name = ((front?.kind === "heading" && front.text) || cardTitle(data.card, data.guestName)).replace(/\s+/g, " ").trim();
+  const { closure } = env;
+  const ticket: TicketView | null = closure.type === "ticket" ? { ...closure.text, color: closure.color } : null;
+  const t = ticket && ticketLayout(ticket);
+  const [font, bebas, pic] = await Promise.all([
+    ogFont(style.sign, name),
+    t ? ogFont("bebas", [...t.body, ...t.stub].map((l) => l.text).join("")) : null,
+    closure.type === "sticker" ? picture(closure.look) : null,
+  ]);
+  const at = closure.type === "sticker" ? placeOf(closure.look) : null;
+  const side = at ? at.size * (at.size > 100 ? 1.5 : 1.36) * K : 0, middle = (at ? 88 : 80) * K;
+  const size = Math.max(40, Math.min(92, Math.floor((EW * 0.86) / (Math.max(4, name.length) * 0.5))));
+  const edge = { stroke: c.edge, strokeWidth: 0.8, strokeLinejoin: "round" as const };
+  const fonts = [font, bebas].filter((f) => !!f);
 
   // Buffer the PNG. A streamed body has no Content-Length, and a chat crawler that times out
   // on the first (cold) draw keeps that failure. `v` matches the letter's revision.
   const image = new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: "#f3eee3" }}>
-        <div style={{
-          position: "relative", width: EW, height: EH, display: "flex", alignItems: "center", justifyContent: "center",
-          background: env.paper, borderRadius: 14, boxShadow: "0 2px 4px rgba(0,0,0,.08), 0 30px 60px -24px rgba(0,0,0,.35)",
-          fontFamily: font ? hand : undefined, color: env.ink,
-        }}>
-          {sender && <div style={{ position: "absolute", top: 36, left: 44, fontSize: 30, maxWidth: 420, opacity: 0.85, display: "flex" }}>{sender}</div>}
-          {stamp && (
-            <div style={{ position: "absolute", top: 32, right: 40, display: "flex", alignItems: "center", gap: 12 }}>
-              {/* postmark: rings and waves in the envelope's ink */}
-              <svg width="150" height="90" viewBox="0 0 150 90" style={{ opacity: 0.45 }}>
-                <circle cx="45" cy="45" r="34" fill="none" stroke={env.ink} strokeWidth="3" />
-                <circle cx="45" cy="45" r="25" fill="none" stroke={env.ink} strokeWidth="2" />
-                {[30, 45, 60].map((y) => <path key={y} d={`M80 ${y} q 9 -7 18 0 t 18 0 t 18 0`} fill="none" stroke={env.ink} strokeWidth="3" />)}
-              </svg>
-              <div style={{ width: 128, height: 150, background: "#fffdf8", padding: 9, display: "flex", borderRadius: 4, boxShadow: "0 1px 3px rgba(0,0,0,.18)" }}>
-                <div style={{ flex: 1, background: stamp.bg, display: "flex", alignItems: "center", justifyContent: "center", position: "relative", border: `2px solid ${stamp.ink}33` }}>
-                  <div style={{ fontSize: 64, display: "flex" }}>{stamp.motif}</div>
-                  <div style={{ position: "absolute", right: 6, bottom: 2, fontSize: 20, color: stamp.ink, display: "flex" }}>{stamp.value}</div>
-                </div>
-              </div>
+      <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", backgroundColor: behind.color, backgroundImage: `radial-gradient(circle at 50% 50%, ${behind.glow} 0%, ${behind.color} 70%)` }}>
+        <div style={{ position: "relative", width: EW, height: EH, display: "flex", borderRadius: 6 * K, boxShadow: `0 0 0 ${behind.rim.envelope ? 2 : 0}px ${behind.rim.envelope ?? "transparent"}, 0 24px 50px rgba(0,0,0,.4)`, color: env.ink }}>
+          <svg width={EW} height={EH} viewBox="0 0 300 200" style={{ position: "absolute", left: 0, top: 0, borderRadius: 6 * K }}>
+            <rect width="300" height="200" rx="6" fill={c.bottom} />
+            <path d={ENV.left} fill={c.side} {...edge} />
+            <path d={ENV.right} fill={c.side} {...edge} />
+            <path d={ENV.bottom} fill={c.bottom} {...edge} />
+            <path d={ENV.flap} fill={c.flap} {...edge} />
+          </svg>
+          {name && (
+            <div style={{ position: "absolute", left: EW * 0.05, width: EW * 0.9, bottom: 8 * K, height: 34 * K, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+              <div style={{ display: "block", maxWidth: EW * 0.9, fontFamily: font ? style.sign : undefined, fontSize: size, lineHeight: 1.15, textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</div>
             </div>
           )}
-          {name && <div style={{ fontSize: size, lineHeight: 1.1, maxWidth: EW - 120, textAlign: "center", display: "flex", marginTop: 40 }}>{name}</div>}
-          {note && <div style={{ position: "absolute", bottom: 34, left: 44, fontSize: 28, maxWidth: 520, opacity: 0.85, display: "flex" }}>{note}</div>}
+          {/* eslint-disable @next/next/no-img-element, jsx-a11y/alt-text -- drawn by next/og, not a page */}
+          {pic && [["shadow", 10], ["src", 0]].map(([k, y]) => <img key={k} src={pic[k as "src"]} width={side} height={side} style={{ position: "absolute", left: EW / 2 - side / 2, top: middle - side / 2 + (y as number) }} />)}
+          {/* eslint-enable */}
+          {ticket && <div style={{ position: "absolute", left: 0, top: 6 * K, width: EW, display: "flex", justifyContent: "center" }}><TicketPicture view={ticket} k={K * 1.1} /></div>}
         </div>
       </div>
     ),
-    {
-      width: W, height: H, emoji: "twemoji",
-      fonts: font ? [font] : undefined,
-    },
+    { width: W, height: H, emoji: "twemoji", fonts: fonts.length ? fonts : undefined },
   );
   let bytes: ArrayBuffer;
   try {

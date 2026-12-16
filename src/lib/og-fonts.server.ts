@@ -13,12 +13,12 @@ const FAMILY: Record<FontId, string> = {
  * One font, subset to the text being drawn, as TTF for next/og (Google serves TTF to clients that
  * don't ask for WOFF2). Cached by fetch; null when unavailable so the image still renders.
  */
-export async function ogFont(font: FontId, text: string) {
+export async function ogFont(font: FontId, text: string, weight: 400 | 600 = 400) {
   try {
-    const css = await (await fetch(`https://fonts.googleapis.com/css2?family=${encodeURIComponent(FAMILY[font])}&text=${encodeURIComponent(text)}`, { cache: "force-cache" })).text();
+    const css = await (await fetch(`https://fonts.googleapis.com/css2?family=${encodeURIComponent(FAMILY[font])}${weight === 400 ? "" : `:wght@${weight}`}&text=${encodeURIComponent(text)}`, { cache: "force-cache" })).text();
     const url = css.match(/src: url\((.+?)\) format\('(?:opentype|truetype)'\)/)?.[1];
     if (!url) return null;
-    return { name: font, data: await (await fetch(url, { cache: "force-cache" })).arrayBuffer(), style: "normal" as const, weight: 400 as const };
+    return { name: font, data: await (await fetch(url, { cache: "force-cache" })).arrayBuffer(), style: "normal" as const, weight };
   } catch {
     return null;
   }

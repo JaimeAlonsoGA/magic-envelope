@@ -4,6 +4,7 @@ import { lookup } from "dns";
 import { isIP, type LookupFunction } from "net";
 import { Agent, fetch } from "undici";
 import { hostOf, safeUrl } from "./actions";
+import { DEFAULT } from "./closure/defaults";
 import { directImageUrl, isOwnImage } from "./media";
 import type { Block, Card } from "./model";
 import { deleteImage, readImage, saveImage } from "./store.server";
@@ -230,5 +231,11 @@ export async function copyCardImages(card: Card): Promise<{ card: Card; warnings
       blocks.push({ ...b, board });
     } else blocks.push(b);
   }
-  return { card: { ...card, blocks }, warnings };
+  let { closure } = card;
+  if (closure?.type === "sticker" && closure.art.type === "image") {
+    const src = await copy(closure.art.src, "The closure's photo");
+    // the envelope can only carry a photo we hold: without one it closes as its occasion does
+    closure = isOwnImage(src) ? { ...closure, art: { type: "image", src } } : DEFAULT[card.kind].closure;
+  }
+  return { card: { ...card, blocks, ...(closure ? { closure } : {}) }, warnings };
 }

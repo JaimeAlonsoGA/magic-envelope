@@ -63,7 +63,7 @@ export function newBlock(type: BlockType): Block {
 
 /** Default start: a blank letter (title + text placeholders). */
 export function blankCard(style: StyleId, lang: Lang): Card {
-  return { v: 1, lang, kind: "letter", style, seal: "icon:sparkle", sealShape: "scallop", blocks: [newBlock("heading"), newBlock("text")] };
+  return { v: 1, lang, kind: "letter", style, seal: "icon:sparkle", sealShape: "scallop", closure: { type: "sticker", art: { type: "emoji", emoji: "✨" }, finish: "wax" }, blocks: [newBlock("heading"), newBlock("text")] };
 }
 
 /**
