@@ -1,9 +1,11 @@
 import "server-only";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { mkdir, readFile, readdir, rm, stat, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { del, get, list, put } from "@vercel/blob";
+import { nanoid } from "nanoid";
 import { Card, PublicGuest, RSVP_ANSWERS, type RsvpAnswer } from "./model";
+import { take, update } from "./records.server";
 
 export { RSVP_ANSWERS, type RsvpAnswer };
 
@@ -18,7 +20,11 @@ const LOCAL = path.join(process.cwd(), ".data");
 
 /** `via`: where the letter was made (the web app, or the API / MCP an agent uses). Read by scripts/funnel.mjs. */
 export type Via = "app" | "api";
-type Stored = { card: Card; key: string; createdAt: number; updatedAt: number; guests?: PublicGuest[]; via?: Via };
+type Stored = {
+  card: Card; key: string; createdAt: number; updatedAt: number; guests?: PublicGuest[]; via?: Via;
+  /** Every picture this letter has used, so deleting it lets go of them all. Missing on letters from before this was kept. */
+  pics?: string[];
+};
 
 export const hashKey = (k: string) => createHash("sha256").update(k).digest("hex");
 
@@ -33,22 +39,6 @@ async function readJson(pathname: string): Promise<unknown | null> {
   } catch {
     return null;
   }
-}
-
-async function writeJson(pathname: string, data: unknown) {
-  const body = JSON.stringify(data);
-  if (useBlob) {
-    await put(pathname, body, {
-      access: "private",
-      contentType: "application/json",
-      addRandomSuffix: false,
-      allowOverwrite: true,
-    });
-    return;
-  }
-  const file = path.join(LOCAL, pathname);
-  await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(file, body);
 }
 
 export async function loadCard(id: string): Promise<Card | null> {
@@ -90,18 +80,91 @@ export async function letterVersion(id: string): Promise<number | null> {
   return raw ? raw.updatedAt : null;
 }
 
-/* ───────────── Deleting ───────────── */
+/* ───────────── Pictures ─────────────
+ * The same picture can be in several letters: a duplicate, a letter an agent copied, or two letters that
+ * link to the same remote picture. pics/<file>.json says which ones, and the file goes with the last of
+ * them. A letter is added here before it is stored, so a picture in use is always known to be.
+ * When it isn't certain that nobody uses a picture, it stays.
+ */
+type Pic = {
+  /** Published letters that use it. */
+  letters: string[];
+  /** From before this was kept: other letters may use it too. scripts/pictures.mts finds out and clears this. */
+  partial?: boolean;
+  /** Someone has its address without a published letter: a draft in a browser, or an agent that asked for a copy. */
+  handed?: boolean;
+  /** A letter that used it was deleted. */
+  released?: boolean;
+};
+const picRecord = (name: string) => `pics/${name}.json`;
+const isPicName = (name: string) => /^[\w-]{1,80}\.\w{1,5}$/.test(name);
 
-/** Uploaded/generated images a letter uses (they're per-upload, so they go with it). */
+/** Pictures of ours anywhere in a letter, however their address is written. */
 function imagesOf(card: unknown): string[] {
   const names = new Set<string>();
   JSON.stringify(card ?? {}, (_k, v) => {
-    const m = typeof v === "string" && v.match(/^\/api\/file\/([\w-]+\.\w+)$/);
-    if (m) names.add(m[1]);
+    if (typeof v === "string") for (const m of v.matchAll(/\/api\/file\/([\w-]+\.\w+)/g)) if (isPicName(m[1])) names.add(m[1]);
     return v;
   });
   return [...names];
 }
+
+const holdImages = (id: string, names: string[]) => Promise.all(names.map((name) =>
+  update<Pic>(picRecord(name), (p) => (!p ? { letters: [id], partial: true } : p.letters.includes(id) ? null : { ...p, letters: [...p.letters, id] }))));
+
+/** Keep a picture whatever happens to the letters that use it. */
+export async function handImage(name: string) {
+  if (isPicName(name)) await update<Pic>(picRecord(name), (p) => (!p ? { letters: [], partial: true, handed: true } : p.handed ? null : { ...p, handed: true }));
+}
+
+const unused = (p: Pic) => !p.letters.length && !p.partial && !p.handed;
+
+/** Remove a picture nobody uses. If a letter takes it up in the meantime, it goes back where it was. */
+async function dropImage(name: string) {
+  const data = await readImage(name);
+  await removePaths([`img/${name}`]);
+  if ((await take<Pic>(picRecord(name), unused)) || !data) return;
+  if (await readJson(picRecord(name))) await writeImage(name, data, imageType(name), true);
+}
+
+async function releaseImage(id: string, name: string) {
+  const left = await update<Pic>(picRecord(name), (p) => (p ? { ...p, letters: p.letters.filter((l) => l !== id), released: true } : { letters: [], partial: true, released: true }));
+  if (left && unused(left)) await dropImage(name);
+}
+
+/**
+ * Once, after this goes live: write down which letters use each picture from before. Then the pictures of
+ * letters deleted in between can go, and later deletions take theirs with them. Safe to run again.
+ */
+export async function settlePictures(): Promise<{ letters: number; pictures: number; removed: number }> {
+  const letters = (await listPaths("cards/")).map((p) => p.pathname).filter((p) => p.endsWith(".json"));
+  for (const pathname of letters) {
+    const id = pathname.slice("cards/".length, -".json".length);
+    const raw = (await readJson(pathname)) as Stored | null;
+    if (!raw) continue;
+    const names = imagesOf(raw.card);
+    await holdImages(id, names);
+    // deleted while we were at it: it must not hold its pictures for ever
+    if (!(await readJson(pathname))) for (const name of names) await releaseImage(id, name);
+  }
+  const records = (await listPaths("pics/")).map((p) => p.pathname).filter((p) => p.endsWith(".json"));
+  let removed = 0;
+  for (const pathname of records) {
+    const p = await update<Pic>(pathname, (now) => {
+      if (!now?.partial) return null;
+      const rest = { ...now };
+      delete rest.partial;
+      return rest;
+    });
+    if (p?.released && unused(p)) {
+      await dropImage(pathname.slice("pics/".length, -".json".length));
+      removed++;
+    }
+  }
+  return { letters: letters.length, pictures: records.length, removed };
+}
+
+/* ───────────── Deleting ───────────── */
 
 async function removePaths(paths: string[]) {
   if (!paths.length) return;
@@ -109,13 +172,33 @@ async function removePaths(paths: string[]) {
   else await Promise.all(paths.map((p) => rm(path.join(LOCAL, p), { force: true })));
 }
 
-/** Delete a published letter for good: the card, its guest list, its RSVP answers and its images. */
-export async function deleteCard(id: string, editKey: string): Promise<boolean> {
-  const raw = await owned(id, editKey);
-  if (!raw) return false;
+/** What guests and the owner left about a letter. */
+async function removeTraces(id: string) {
   const answers = (await listPaths(`rsvp/${id}/`)).map((a) => a.pathname);
   const rating = (await listPaths("ratings/")).filter((p) => isLetterRating(p.pathname, id)).map((p) => p.pathname);
-  await removePaths([...answers, ...rating, ...imagesOf(raw.card).map((n) => `img/${n}`), `cards/${id}.json`]);
+  await removePaths([...answers, ...rating]);
+}
+
+/**
+ * Delete a published letter for good: the card, its guest list, its RSVP answers and the pictures no other
+ * letter uses. Its id stays closed: nothing but a new letter creates one, and that always gets a new id.
+ * `keep`: pictures of this letter that unpublished drafts of the same person still show.
+ */
+export async function deleteCard(id: string, editKey: string, keep: string[] = []): Promise<boolean> {
+  if (!(await owned(id, editKey))) return false;
+  await removeTraces(id); // first: if this fails, the key still works and deleting can be tried again
+  const raw = await take<Stored>(`cards/${id}.json`, (now) => keyMatches(now, editKey));
+  if (!raw) return false;
+  await removeTraces(id).catch((e) => console.error("answers left behind", e)); // what arrived meanwhile
+  // The letter is gone from here on. A picture that can't be dealt with stays.
+  for (const name of new Set([...(raw.pics ?? []), ...imagesOf(raw.card)])) {
+    try {
+      if (keep.includes(name)) await handImage(name);
+      await releaseImage(id, name);
+    } catch (e) {
+      console.error("picture left behind", e);
+    }
+  }
   return true;
 }
 
@@ -138,7 +221,9 @@ async function listPaths(prefix: string): Promise<{ pathname: string; at: Date }
   }
   const dir = path.join(LOCAL, prefix);
   const files = await readdir(dir).catch(() => [] as string[]);
-  return Promise.all(files.map(async (f) => ({ pathname: `${prefix}${f}`, at: (await stat(path.join(dir, f))).mtime })));
+  // a file can go between listing the folder and looking at it
+  const found = await Promise.all(files.map(async (f) => ({ pathname: `${prefix}${f}`, at: (await stat(path.join(dir, f)).catch(() => null))?.mtime })));
+  return found.filter((f): f is { pathname: string; at: Date } => !!f.at);
 }
 
 /** Record a guest's answer (guestId null = someone on the generic link). */
@@ -153,6 +238,7 @@ export async function saveRsvp(id: string, guestId: string | null, answer: RsvpA
     await mkdir(path.join(LOCAL, `rsvp/${id}`), { recursive: true });
     await writeFile(path.join(LOCAL, pathname), new Date().toISOString());
   }
+  if (!(await readJson(`cards/${id}.json`))) await removePaths([pathname]); // deleted while this was being saved
 }
 
 export async function listRsvps(id: string): Promise<RsvpRecord[]> {
@@ -170,35 +256,64 @@ export async function loadGuests(id: string): Promise<PublicGuest[] | null> {
   return raw ? raw.guests ?? [] : null;
 }
 
-/** Create (no existing) or overwrite (matching edit key) a published card. */
-export async function saveCard(id: string, card: Card, editKey: string, guests: PublicGuest[] = [], via?: Via) {
-  const existing = (await readJson(`cards/${id}.json`)) as Stored | null;
-  if (existing && !keyMatches(existing, editKey)) return false;
-  const now = Date.now();
-  await writeJson(`cards/${id}.json`, {
-    card, guests, key: hashKey(editKey), createdAt: existing?.createdAt ?? now, updatedAt: now, via: existing?.via ?? via,
-  } satisfies Stored);
-  return true;
+/** Publish a new letter, always at a new id. */
+export async function createCard(card: Card, guests: PublicGuest[] = [], via?: Via): Promise<{ id: string; key: string; updatedAt: number }> {
+  const id = nanoid(10), key = nanoid(32), now = Date.now();
+  const pics = imagesOf(card);
+  await holdImages(id, pics);
+  const made = await update<Stored>(`cards/${id}.json`, (was) => (was ? null : { card, guests, key: hashKey(key), createdAt: now, updatedAt: now, via, pics }));
+  if (!made) throw new Error("id taken");
+  return { id, key, updatedAt: now };
 }
 
-/** Store an image and return a URL usable in <img src>. Names are random, so the URL is the capability. */
-export async function saveImage(name: string, data: Uint8Array | Blob, contentType: string) {
+/**
+ * Change a letter that exists, with its edit key. It never creates one, so a deleted letter stays deleted.
+ * `from`: only if it is still the version (updatedAt) this change was worked out from; "changed" if it isn't.
+ */
+export async function saveCard(id: string, card: Card, editKey: string, guests: PublicGuest[] = [], from?: number): Promise<{ updatedAt: number } | "changed" | null> {
+  const now = await owned(id, editKey);
+  if (!now) return null;
+  if (from !== undefined && now.updatedAt !== from) return "changed";
+  const pics = imagesOf(card);
+  await holdImages(id, pics);
+  let changed = false;
+  const saved = await update<Stored>(`cards/${id}.json`, (was) => {
+    changed = false;
+    if (!was || !keyMatches(was, editKey)) return null;
+    if (from !== undefined && was.updatedAt !== from) { changed = true; return null; }
+    return {
+      ...was, card, guests,
+      updatedAt: Math.max(Date.now(), was.updatedAt + 1), // always later: it tells versions apart
+      pics: [...new Set([...(was.pics ?? imagesOf(was.card)), ...pics])],
+    };
+  });
+  if (saved) return { updatedAt: saved.updatedAt };
+  if (changed) return "changed"; // the pictures stay held: the caller tries again, and a doubt keeps them
+  for (const name of pics) await releaseImage(id, name).catch((e) => console.error("picture left behind", e)); // deleted meanwhile
+  return null;
+}
+
+const imageType = (name: string) => (name.endsWith(".jpg") ? "image/jpeg" : `image/${name.split(".").pop()}`);
+
+async function writeImage(name: string, data: Uint8Array | Blob, contentType: string, overwrite = false) {
   if (useBlob) {
     // one private store for everything; images are served through /api/file like in local dev
-    await put(`img/${name}`, data instanceof Blob ? data : Buffer.from(data), { access: "private", contentType, addRandomSuffix: false });
+    await put(`img/${name}`, data instanceof Blob ? data : Buffer.from(data), { access: "private", contentType, addRandomSuffix: false, allowOverwrite: overwrite });
   } else {
     const file = path.join(LOCAL, "img", name);
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data);
   }
-  return `/api/file/${name}`;
 }
 
-/** Drop a stored image. Used when a sharper copy replaces a thumbnail of the same source. */
-export async function deleteImage(name: string) {
-  if (!/^[\w-]+\.\w+$/.test(name)) return;
-  if (useBlob) await del(`img/${name}`).catch(() => {});
-  else await unlink(path.join(LOCAL, "img", name)).catch(() => {});
+/**
+ * Store an image and return a URL usable in <img src>. Names are random, so the URL is the capability.
+ * `replaces`: there is already a file with this name (a smaller copy of the same remote picture).
+ */
+export async function saveImage(name: string, data: Uint8Array | Blob, contentType: string, replaces = false) {
+  await update<Pic>(picRecord(name), (p) => p ?? (replaces ? { letters: [], partial: true } : { letters: [] }));
+  await writeImage(name, data, contentType, replaces);
+  return `/api/file/${name}`;
 }
 
 export async function readImage(name: string): Promise<Uint8Array | null> {
@@ -249,6 +364,7 @@ export async function saveLetterRating(id: string, stars: number) {
     await mkdir(path.join(LOCAL, "ratings"), { recursive: true });
     await writeFile(path.join(LOCAL, pathname), at);
   }
+  if (!(await readJson(`cards/${id}.json`))) await removePaths([pathname]); // deleted while this was being saved
 }
 
 export async function ratingSummary({ includeApi = false } = {}): Promise<{ count: number; average: number }> {

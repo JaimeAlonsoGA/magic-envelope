@@ -30,7 +30,7 @@ export async function PATCH(req: Request, ctx: RouteContext<"/api/v1/letters/[id
   }
 }
 
-/** Delete for good: links stop working; guest names, answers and images are erased. */
+/** Delete for good: links stop working; guest names, answers and the images no other letter uses are erased. */
 export async function DELETE(req: Request, ctx: RouteContext<"/api/v1/letters/[id]">) {
   if (limited(req, "api-update", 120, 60 * 60 * 1000)) return Response.json({ error: { code: "rate_limited" } }, { status: 429, headers: CORS });
   try {
