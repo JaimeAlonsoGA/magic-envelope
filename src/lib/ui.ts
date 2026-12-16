@@ -131,7 +131,7 @@ const en = {
     tagline: "Free online invitations",
     ratings: (n: number) => `${n} rating${n === 1 ? "" : "s"}`,
     apiDocs: "API & MCP",
-    noAds: "Events, launches, letters and parties. No account, no ads",
+    noAds: "Events, launches, letters and parties. No account",
     styles: "Styles",
     allOccasions: "All occasions",
     coffee: "Buy me a coffee",

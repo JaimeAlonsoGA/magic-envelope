@@ -117,7 +117,8 @@ test("on a phone, going to invite and back returns to the same place", async ({ 
   test.skip(isWide(page));
   const id = await seed(page, { guests: [{ id: "leo001", name: "Leo" }] });
   await page.goto(`/edit/${id}`);
-  await page.evaluate(() => scrollTo(0, 250));
+  // once the invitation is there to scroll
+  await expect.poll(() => page.evaluate(() => { scrollTo(0, 250); return scrollY; })).toBe(250);
   await page.getByRole("link", { name: "Invitar" }).click();
   await expect(panel(page)).toBeFocused();
   expect(await page.evaluate(() => scrollY)).toBe(0);

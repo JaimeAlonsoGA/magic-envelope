@@ -22,7 +22,7 @@ export function StylesGallery({ lang }: { lang: Lang }) {
     <PublicPage lang={lang} here={{ name: ui.site.styles, path }} h1={around.gallery.h1} intro={around.gallery.intro} jsonLd={jsonLd} paths={galleryPath}>
       <ul className="grid grid-cols-2 gap-x-4 gap-y-10 [--h:15rem] [--z:.36] sm:grid-cols-3 sm:gap-x-6 sm:[--h:21rem] sm:[--z:.5] lg:grid-cols-4">
         {all.map(({ style, card, kinds }) => (
-          <li key={style} id={style} className="scroll-mt-6 [contain-intrinsic-size:auto_calc(var(--h)+6rem)] [content-visibility:auto]">
+          <li key={style} id={style} className="min-w-0 scroll-mt-6 hyphens-auto break-words [contain-intrinsic-size:auto_calc(var(--h)+6rem)] [content-visibility:auto]">
             <article>
               <div className="group relative pt-1">
                 <CardPreview card={card} className="transition-transform duration-200 group-hover:-translate-y-1" />

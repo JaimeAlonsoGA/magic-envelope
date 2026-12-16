@@ -127,3 +127,15 @@ test("envelopes written before still say what they said", async ({ page }) => {
   await says({ envelope: envelope("Para {name}") }, "Para Querido Invitado", "Para Leo");
   await says({ envelope: envelope("Casa Ruiz") }, "Casa Ruiz", "Casa Ruiz");
 });
+
+test("on paper the sheet has square corners and no background of ours", async ({ page }) => {
+  // macOS draws patterns and gradients at the wrong size inside a rounded clip
+  const { id } = await publish(page, { ...party(), style: "confetti" });
+  await page.addInitScript(() => { window.print = () => {}; });
+  await page.goto(`/c/${id}?print=1`);
+  const sheet = page.locator("main .print-card").first();
+  await expect(sheet).not.toHaveCSS("border-radius", "0px");
+  await page.emulateMedia({ media: "print" });
+  await expect(sheet).toHaveCSS("border-radius", "0px");
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundImage)).toBe("none");
+});

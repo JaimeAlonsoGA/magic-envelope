@@ -100,7 +100,7 @@ for (const lang of ["es", "en"]) {
   await count("add", panel);
   await tools.nth(1).click();
   await count("style", panel);
-  await page.locator("[data-panel] summary").click();
+  await page.locator("[data-panel] button[aria-controls][aria-expanded=false]").filter({ visible: true }).last().click();
   await count("style: more options", panel);
   const block = (id) => page.locator(`[aria-labelledby^="${id}-kind"]`);
   for (const [id, name] of [["b-date", "field: date"], ["b-place", "field: place"], ["b-rsvp", "field: reply"], ["b-img", "field: image"]]) {

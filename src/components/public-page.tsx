@@ -27,7 +27,7 @@ export function PublicPage({ lang, up, here, h1, intro, action, jsonLd, paths, l
         <nav className="flex flex-wrap items-center gap-x-2 font-hand">
           {above.map((s, i) => <span key={s.path} className="inline-flex items-center gap-2 text-muted">{i === 0 ? "←" : <span aria-hidden>/</span>} <Link href={s.path} className="inline-flex min-h-9 items-center hover:text-ink">{s.name}</Link></span>)}
         </nav>
-        <header className="mx-auto mb-10 mt-4 max-w-3xl text-center">
+        <header className="mx-auto mb-10 w-full mt-4 max-w-3xl text-center">
           <h1 className="hyphens-auto break-words text-balance font-hand text-4xl font-bold leading-tight sm:text-5xl">{h1}</h1>
           <p className="mx-auto mt-4 max-w-2xl text-pretty text-lg leading-relaxed text-muted">{intro}</p>
           {action}

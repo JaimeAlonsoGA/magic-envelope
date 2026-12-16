@@ -131,7 +131,7 @@ test("every occasion's page says something of its own", async ({ request }) => {
     once(seen.intro, page.description, url);
     expect(faq.mainEntity.length, url).toBeGreaterThanOrEqual(2);
     for (const q of faq.mainEntity) { once(seen.question, `${url.slice(0, 4)} ${q.name}`, url); expect(text.replace(/<[^>]+>/g, "")).toContain(q.acceptedAnswer.text); }
-    const words = [...text.matchAll(/<p class="text-lg leading-relaxed">(.*?)<\/p>/g)].map((m) => m[1]);
+    const words = [...text.matchAll(/<p class="break-words text-lg leading-relaxed">(.*?)<\/p>/g)].map((m) => m[1]);
     expect(words, url).toHaveLength(3);
     for (const w of words) once(seen.words, `${url.slice(0, 4)} ${w}`, url);
     once(seen.example, `${url.slice(0, 4)} ${text.match(/<article [\s\S]*?<\/article>/)![0].replace(/<[^>]+>/g, "")}`, url);

@@ -11,7 +11,7 @@ test("the four leads come first, and the rest waits behind More, findable by any
     expect(first.slice(0, 4).map((t) => t.replace(/^[^\p{L}]+/u, "").trim())).toEqual(LEADS);
     await expect(scope.getByRole(role, { name: "Barbacoa" })).toBeHidden();
     await scope.getByRole("button", { name: "Más", exact: true }).click();
-    for (const g of ["Trabajo y tecnología", "Cultura", "Cartas", "En casa", "Familia"]) await expect(scope.getByRole("heading", { name: g, level: 3 })).toBeVisible();
+    for (const g of ["Trabajo y tecnología", "Cultura", "Cartas", "En casa", "Familia"]) await expect(scope.getByRole("heading", { name: g, level: 2, exact: true })).toBeVisible();
     await noSideScroll(page);
     const find = scope.getByPlaceholder("Buscar");
     await find.fill("BBQ");

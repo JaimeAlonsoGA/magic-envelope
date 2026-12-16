@@ -26,7 +26,7 @@ const related = (kind: PagedKind, lang: Lang) =>
   (NEXT[kind] ?? pagedIn(lang).filter((k) => k !== kind && OCCASION[k].group === OCCASION[kind].group)).filter((k) => hasPage(k, lang)).slice(0, 6);
 
 export const h2 = "mb-5 font-hand text-2xl leading-tight sm:text-3xl";
-const chip = "inline-flex min-h-11 items-center gap-2 rounded-full border border-dashed border-ink/25 bg-sheet/60 px-4 font-hand text-lg hover:border-solid hover:border-ink/50 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-2 focus-visible:outline-violet";
+const chip = "inline-flex min-h-11 max-w-full py-1.5 text-left leading-tight items-center gap-2 rounded-full border border-dashed border-ink/25 bg-sheet/60 px-4 font-hand text-lg hover:border-solid hover:border-ink/50 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-2 focus-visible:outline-violet";
 
 /**
  * Landing page per occasion and language: its own example, its own words to copy, the styles that suit it and the
@@ -62,7 +62,7 @@ export function OccasionLanding({ kind, lang }: { kind: PagedKind; lang: Lang })
       paths={(l) => occasionPath(l, kind)} langs={langsOf(kind)}
       action={
         <Link href={start(styles[0])}
-          className="mt-6 inline-flex items-center gap-2 rounded-full bg-wax px-6 py-3 font-hand text-xl text-on-wax shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-4 focus-visible:outline-violet">
+          className="mt-6 inline-flex max-w-full items-center gap-2 rounded-full bg-wax px-6 py-3 font-hand text-xl text-on-wax shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-4 focus-visible:outline-violet">
           <Plus size={20} aria-hidden /> {go}
         </Link>
       }>
@@ -87,10 +87,10 @@ export function OccasionLanding({ kind, lang }: { kind: PagedKind; lang: Lang })
 
       <section aria-labelledby="suits" className="mx-auto mt-14 w-full max-w-5xl">
         <h2 id="suits" className={h2}>{around.suits}</h2>
-        <ul className="grid grid-cols-3 gap-3 sm:grid-cols-6 sm:gap-4">
+        <ul className="grid grid-cols-3 gap-3 [&>li]:min-w-0 sm:grid-cols-6 sm:gap-4">
           {styles.map((id) => (
             <li key={id}>
-              <Link href={start(id)} className="group block rounded-md text-center font-hand text-base text-muted hover:text-wax focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-4 focus-visible:outline-violet">
+              <Link href={start(id)} className="group block rounded-md hyphens-auto break-words text-center font-hand text-base text-muted hover:text-wax focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-4 focus-visible:outline-violet">
                 <StyleSwatch s={resolveStyle(id)} className="mb-2 aspect-[4/5] w-full text-2xl transition-transform duration-200 group-hover:-translate-y-1" />
                 {styleName(id, lang)}
               </Link>
@@ -107,7 +107,7 @@ export function OccasionLanding({ kind, lang }: { kind: PagedKind; lang: Lang })
       <section aria-labelledby="related" className="mx-auto mt-14 w-full max-w-3xl text-center">
         <h2 id="related" className={h2}>{around.related}</h2>
         <ul className="flex flex-wrap justify-center gap-2">
-          {related(kind, lang).map((k) => <li key={k}><Link href={occasionPath(lang, k)} className={chip}><span aria-hidden>{OCCASION[k].emoji}</span> {ui.kinds[k]}</Link></li>)}
+          {related(kind, lang).map((k) => <li key={k} className="max-w-full"><Link href={occasionPath(lang, k)} className={chip}><span aria-hidden>{OCCASION[k].emoji}</span> <span className="min-w-0 hyphens-auto break-words">{ui.kinds[k]}</span></Link></li>)}
           <li><Link href={indexPath(lang)} className={chip}>{around.all} <ArrowRight size={16} aria-hidden /></Link></li>
         </ul>
       </section>
