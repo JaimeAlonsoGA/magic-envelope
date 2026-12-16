@@ -3,17 +3,19 @@
 //   vercel env pull .env.production.local --environment=production
 //   node --env-file=.env.production.local --import ./scripts/ts.mjs scripts/reports.mjs [command]
 //
-//   (nothing)                        list what was reported and who is stopped
+//   (nothing)                        list the letters and hosts reported, who is stopped, and what the AI and images used today
 //   stop-host <hash or address>      no more emails from them        allow-host <hash or address>   undo it
+//   seen <id or link>                a reported letter is fine: it leaves the list
 //   stop-letter <id or link>         nobody but its owner can see it  allow-letter <id or link>     undo it
 if (!process.env.BLOB_READ_WRITE_TOKEN && !process.argv.includes("--local")) {
   console.error("BLOB_READ_WRITE_TOKEN is missing: run with --env-file (see the top of this file), or --local for .data/.");
   process.exit(1);
 }
 const [what, who = ""] = process.argv.slice(2).filter((a) => a !== "--local");
-const { blockHost, listReports } = await import("../src/lib/email/reports.server.ts");
+const { blockHost, clearLetterReport, listLetterReports, listReports } = await import("../src/lib/email/reports.server.ts");
 const { personOf } = await import("../src/lib/email/secret.server.ts");
 const { blockCard } = await import("../src/lib/store.server.ts");
+const { usedToday } = await import("../src/lib/budget.server.ts");
 const host = () => {
   if (who.includes("@") && !process.env.EMAIL_SECRET && !process.argv.includes("--local")) throw new Error("EMAIL_SECRET is missing: an address can't be recognised without it.");
   const h = who.includes("@") ? personOf(who.trim().toLowerCase()) : who;
@@ -23,4 +25,5 @@ const host = () => {
 const letter = () => who.match(/(?:\/c\/|^)([\w-]{6,32})(?:[?#/]|$)/)?.[1] ?? "";
 if (what === "stop-host" || what === "allow-host") { await blockHost(host(), what === "stop-host"); console.log("Done."); }
 else if (what === "stop-letter" || what === "allow-letter") console.log((await blockCard(letter(), what === "stop-letter")) ? "Done. Copies of it in the network last ten minutes." : "There is no such letter.");
-else { const all = await listReports(); console.log(all.length ? JSON.stringify(all, null, 2) : "Nothing reported, nobody stopped."); }
+else if (what === "seen") console.log((await clearLetterReport(letter())) ? "Done." : "Nobody reported that letter.");
+else console.log(JSON.stringify({ letters: await listLetterReports(), hosts: await listReports(), usedToday: await usedToday() }, null, 2));

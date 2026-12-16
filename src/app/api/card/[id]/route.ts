@@ -2,7 +2,7 @@ import { z } from "zod";
 import { proofOf } from "@/lib/account/access.server";
 import { limited } from "@/lib/ratelimit.server";
 import { rsvpSummary } from "@/lib/api.server";
-import { browserOf, deleteCard, loadCardForEdit, loadGuests } from "@/lib/store.server";
+import { browserOf, deleteCard, loadCardForEdit, loadGuests, OWNER, wasKey } from "@/lib/store.server";
 
 const Body = z.object({ keep: z.array(z.string().max(100)).max(500).catch([]) }).catch({ keep: [] });
 
@@ -11,10 +11,13 @@ export async function GET(req: Request, ctx: RouteContext<"/api/card/[id]">) {
   // the invite page reads answers here each time the host comes back to it
   if (limited(req, "card-read", 240, 60 * 60 * 1000)) return Response.json({ error: "rate" }, { status: 429 });
   const { id } = await ctx.params;
-  const card = await loadCardForEdit(id, await proofOf(req, id, req.headers.get("x-edit-key") ?? ""));
-  if (!card) return Response.json({ error: "forbidden" }, { status: 403 });
+  const key = req.headers.get("x-edit-key") ?? "", proof = await proofOf(req, id, key);
+  const card = await loadCardForEdit(id, proof);
+  // a new edit link was made somewhere else: this device has the one from before
+  const old = (!card || proof === OWNER) && (await wasKey(id, key));
+  if (!card) return Response.json({ error: old ? "old" : "forbidden" }, { status: 403 });
   const guests = (await loadGuests(id)) ?? [];
-  return Response.json({ card, guests, rsvps: await rsvpSummary(id, guests) });
+  return Response.json({ card, guests, rsvps: await rsvpSummary(id, guests), ...(old ? { old } : {}) });
 }
 
 /** Unpublish for good (deleting a published letter from the app). Optional body: { keep }, pictures that other drafts in that browser still show. */

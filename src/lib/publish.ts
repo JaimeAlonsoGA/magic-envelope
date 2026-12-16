@@ -5,12 +5,13 @@ import { activeTag } from "./account/here";
 import { browserHeader } from "./browser-id";
 import { changes, fingerprint, linked, namesOf } from "./changes";
 import { getDraft, patchDraft, picturesHere } from "./drafts";
+import { renewKey } from "./edit-key";
 import { haptic } from "./native";
 import type { Card } from "./model";
 
-/** signin: only its account opens it, and nobody is signed in. changed: another device changed it too; look first. */
+/** old: a new edit link was made somewhere else. signin: only its account opens it, and nobody is signed in. changed: another device changed it too; look first. */
 /** pictures, long: the letter doesn't fit (lib/letter-size.ts). */
-export type PublishError = "offline" | "limit" | "failed" | "signin" | "changed" | "pictures" | "long";
+export type PublishError = "offline" | "limit" | "failed" | "signin" | "old" | "changed" | "pictures" | "long";
 class PublishFailure extends Error {
   constructor(readonly why: PublishError) { super(why); }
 }
@@ -32,8 +33,10 @@ async function send(draftId: string): Promise<string> {
     body: JSON.stringify({ card: d.card, id: d.publishedId, key: d.editKey, guests, ...(d.publishedId ? { keep: [...picturesHere((x) => x.id !== draftId)].slice(0, 500) } : {}) }),
   }).catch(() => { throw new PublishFailure(navigator.onLine ? "failed" : "offline"); });
   if (!r.ok) {
-    const why = r.status === 400 ? ((await r.json().catch(() => null)) as { error?: string } | null)?.error : "";
-    throw new PublishFailure(r.status === 429 ? "limit" : r.status === 401 ? "signin" : why === "pictures" || why === "long" ? why : "failed");
+    const why = r.status === 400 || r.status === 403 ? ((await r.json().catch(() => null)) as { error?: string } | null)?.error : "";
+    // it was this device that asked for the new one, and never heard back
+    if (why === "old" && d.nextKey && (await renewKey(draftId))) return send(draftId);
+    throw new PublishFailure(r.status === 429 ? "limit" : r.status === 401 ? "signin" : why === "pictures" || why === "long" || why === "old" ? why : "failed");
   }
   const { id, key, card } = (await r.json()) as { id: string; key?: string; card?: Card };
   // the server may have stored its own copy of the pictures; take it unless the host kept editing meanwhile

@@ -7,7 +7,8 @@ import { sweepVerify } from "../verify.server";
 import { names, read, remove, take, update } from "../records.server";
 import { give, left, take as takePlaces, type Asker, type Tally } from "./limits";
 import { dailyCap, fromAddress, provider, type Mail, type Sent } from "./provider.server";
-import { report, reportToken, sweepReports } from "./reports.server";
+import { ENOUGH, report, reportToken, sweepReports } from "./reports.server";
+import { address, esc } from "./safe";
 import { keyed, personOf, stopToken } from "./secret.server";
 import { codeEmail, guestEmail } from "./template";
 import type { Lang } from "../model";
@@ -95,6 +96,25 @@ export async function trouble(address: string, why: "bounced" | "complained", ta
 export async function reportFrom(about: { letter: string; guest: string; host: string }) {
   const e = (await read<Ledger>(ledgerPath(about.letter)))?.guests[slot(about.guest)];
   await report(about, e?.to);
+}
+
+const NOTICES = 10;
+/**
+ * Tells whoever looks after the site (REPORTS_TO) that a letter was reported: the first time, and at the third. Ten a
+ * day at most, so nobody can fill that mailbox or use up the emails of the day. Without REPORTS_TO nobody is told.
+ */
+export async function tellReport(letter: string, many: number) {
+  const to = address(process.env.REPORTS_TO), p = provider();
+  if (!to || !p || (many !== 1 && many !== ENOUGH)) return;
+  let ok = false;
+  await update<Tally>(dayPath(), (now) => {
+    const n = now?.notices ?? 0;
+    ok = n < NOTICES && (now?.all ?? 0) < dailyCap();
+    return ok ? { ...now, notices: n + 1, all: (now?.all ?? 0) + 1 } : null;
+  });
+  if (!ok) return;
+  const text = `${many === 1 ? "Someone reported this letter" : `${many} people have reported this letter`}:\n${SITE_URL}/c/${letter}\n\nTo take it down, or to put it back: scripts/reports.mjs (stop-letter, allow-letter).`;
+  await p.send({ key: `letter-report/${letter}/${many}`, to, from: FROM(), subject: `Letter reported: ${letter}`, text, html: `<p>${esc(text).replaceAll("\n", "<br>")}</p>` });
 }
 
 /* ───────────── Sending ───────────── */

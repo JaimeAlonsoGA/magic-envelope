@@ -1,7 +1,9 @@
+import { NoObjectGeneratedError } from "ai";
 import { z } from "zod";
 import { planLetter } from "@/lib/assistant.server";
+import { spend, untilTomorrow } from "@/lib/budget.server";
 import { LANGS } from "@/lib/model";
-import { limited } from "@/lib/ratelimit.server";
+import { connectionOf, limited } from "@/lib/ratelimit.server";
 
 export const maxDuration = 60;
 
@@ -16,10 +18,13 @@ export async function POST(req: Request) {
   if (limited(req, "assistant", 10, 60 * 60 * 1000)) return Response.json({ error: "rate" }, { status: 429 });
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "bad" }, { status: 400 });
+  const spent = await spend("text", connectionOf(req));
+  if (!spent) return Response.json({ error: "today" }, { status: 429, headers: { "retry-after": String(untilTomorrow()) } });
   try {
     return Response.json(await planLetter(parsed.data.text, parsed.data.today, parsed.data.lang));
   } catch (e) {
     console.error("assistant failed", e);
+    if (!NoObjectGeneratedError.isInstance(e)) await spent.back(); // an answer we can't read was paid for all the same
     return Response.json({ error: "failed" }, { status: 502 });
   }
 }

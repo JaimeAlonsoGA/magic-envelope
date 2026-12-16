@@ -22,7 +22,7 @@ const TEXT_KEY = "me:describe";
 const FIRST: Kind[] = ["event", "launch", "letter", "party", "birthday", "wedding"];
 
 const GAP = /\[[^\][\n]{1,40}\]/g;
-type State = "idle" | "busy" | "failed" | "limited" | "offline" | "short" | "gaps";
+type State = "idle" | "busy" | "failed" | "limited" | "today" | "offline" | "short" | "gaps";
 
 /**
  * Say what you're celebrating, get an invitation: the server turns the description into a draft (occasion,
@@ -90,7 +90,7 @@ export function Assistant() {
         method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(45_000),
         body: JSON.stringify({ text, today, lang }),
       });
-      if (r.status === 429) return setState("limited");
+      if (r.status === 429) return setState(((await r.json().catch(() => null)) as { error?: string } | null)?.error === "today" ? "today" : "limited");
       if (!r.ok) throw new Error(String(r.status));
       const { card, guests, notes, imagePrompts } = (await r.json()) as { card: Card; guests: { id: string; name: string }[]; notes: string; imagePrompts: Record<string, string> };
       setLastLang(card.lang);
@@ -107,7 +107,7 @@ export function Assistant() {
   };
 
   const busy = state === "busy";
-  const problem = state === "failed" ? t.failed : state === "limited" ? t.limited : state === "offline" ? t.offline : state === "short" ? t.short : state === "gaps" ? t.fillIn : null;
+  const problem = state === "failed" ? t.failed : state === "limited" ? t.limited : state === "today" ? t.today : state === "offline" ? t.offline : state === "short" ? t.short : state === "gaps" ? t.fillIn : null;
   // an occasion already picked carries over, so nothing has to be chosen twice
   const manual = `/new?lang=${lang}${idea ? `&kind=${idea}` : ""}`;
 
@@ -145,7 +145,7 @@ export function Assistant() {
         </div>
       </section>
       <p className="mt-4 text-center">
-        <Link href={manual} className={`inline-flex min-h-11 items-center rounded-md px-3 text-lg underline decoration-dotted underline-offset-4 hover:decoration-solid focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-violet ${state === "failed" || state === "limited" ? "font-bold text-violet" : "text-muted hover:text-ink"}`}>{t.noAI}</Link>
+        <Link href={manual} className={`inline-flex min-h-11 items-center rounded-md px-3 text-lg underline decoration-dotted underline-offset-4 hover:decoration-solid focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-violet ${state === "failed" || state === "limited" || state === "today" ? "font-bold text-violet" : "text-muted hover:text-ink"}`}>{t.noAI}</Link>
       </p>
     </div>
   );

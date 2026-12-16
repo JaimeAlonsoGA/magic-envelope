@@ -27,6 +27,7 @@ export async function imagine(prompt: string, style: string, shape: string): Pro
     headers: { "content-type": "application/json", ...browserHeader() },
     body: JSON.stringify({ prompt, style, shape }),
   });
-  if (!r.ok) throw new Error(String(r.status));
+  // "today": the day's total for everyone, or this connection's part of it, is used up
+  if (!r.ok) throw new Error(((await r.json().catch(() => null)) as { error?: string } | null)?.error === "today" ? "today" : String(r.status));
   return uploaded((await r.json()).src);
 }

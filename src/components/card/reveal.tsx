@@ -283,6 +283,11 @@ export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, ba
           {ownerHref
             ? <SketchLink href={ownerHref} tone="primary"><PenLine size={18} /> {ui.edit}</SketchLink>
             : <SketchLink href={makeYourOwn(card)} tone="primary"><Sparkles size={18} /> {g.makeYourOwn}</SketchLink>}
+          {rsvpKey && !ownerHref && (
+            <div className="mt-3 w-full text-center">
+              <a href={`/report?c=${rsvpKey.id}&l=${card.lang}`} rel="nofollow" className="inline-flex min-h-11 items-center px-3 text-sm opacity-70 underline-offset-4 hover:underline hover:opacity-100 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-current">{g.report}</a>
+            </div>
+          )}
         </footer>}
       </div>
     </main>

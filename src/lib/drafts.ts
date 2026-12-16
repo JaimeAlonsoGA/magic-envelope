@@ -155,7 +155,11 @@ export function deleteDraft(id: string) {
 /** Opens a published letter here. Guests come along with their ids, so their links stay the same. */
 export function importDraft(publishedId: string, editKey: string, card: Card, guests: PublicGuest[] = []) {
   const existing = read().find((d) => d.publishedId === publishedId);
-  if (existing) return existing.id;
+  if (existing) {
+    // the link in hand is the one that works: the one this device had may be from before a new one was made
+    if (editKey && existing.editKey !== editKey) patchDraft(existing.id, { editKey, nextKey: undefined }, false);
+    return existing.id;
+  }
   const id = nanoid(10), now = Date.now();
   write([adopt({ id, card, updatedAt: now, publishedId, editKey, publishedAt: now, guests, publishedCard: fingerprint(card), publishedGuests: Object.fromEntries(guests.map((g) => [g.id, g.name.trim()])) }), ...read()]);
   return id;

@@ -261,6 +261,8 @@ export type Draft = {
   run?: Run;
   publishedId?: string;
   editKey?: string; // lets this device re-publish to the same link
+  /** A new one, asked for and not confirmed yet (lib/edit-key.ts). */
+  nextKey?: string;
   publishedAt?: number;
   /** What guests see now (lib/changes.ts): the published card's fingerprint and the names on the links. */
   publishedCard?: string;

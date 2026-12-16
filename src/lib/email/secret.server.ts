@@ -11,6 +11,13 @@ export function keyed(what: string, value: string) {
   return createHmac("sha256", secret).update(`${what}:${value}`).digest("base64url");
 }
 
+/**
+ * A connection, only to tell one from another within `what`: a short keyed mark, never the address. Null without the
+ * key, because then the mark could be worked back to it.
+ */
+export const connectionMark = (what: string, connection: string) =>
+  process.env.VERCEL && !process.env.EMAIL_SECRET ? null : keyed(`connection:${what}`, connection).slice(0, 12);
+
 /** Who a mailbox is, however the address is written. */
 export const personOf = (address: string) => keyed("person", mailbox(address));
 

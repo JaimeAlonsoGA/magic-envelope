@@ -49,6 +49,7 @@ const en = {
   editElsewhere: "Copy edit link",
   error: "Something went wrong. Try again.",
   limitReached: "Limit reached. Try again later.",
+  picturesToday: "No more pictures can be drawn today. Try tomorrow, or use one of yours.",
   tooManyPictures: (n: number) => `Up to ${n} pictures. Remove some.`,
   letterTooLong: "This letter is too long. Shorten it.",
   to: "To",

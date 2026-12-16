@@ -19,6 +19,7 @@ import { ACCOUNT_TEXT } from "@/lib/ui-account";
 import { INVITE_TEXT } from "@/lib/ui-invite";
 import { AfterSending } from "../account/after-sending";
 import { LockLinks, NeedsSignIn } from "../account/notes";
+import { ClearShared, NewLink } from "./sure";
 import { PrivacyLink } from "../account/privacy-link";
 import { Expand } from "../expand";
 import { useLetterImages } from "../export-stage";
@@ -233,6 +234,7 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
             </button>
           </div>
         )}
+        {replies.state === "old" && <p role="alert" className="text-wax">{a.deadLink} {a.askNew}</p>}
         {replies.state === "failed" && <p role="alert" className="text-wax">{t.repliesFailed}</p>}
 
         {guests.length > 0 && can && (
@@ -257,6 +259,7 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
             ))}
           </ul>
         )}
+        {others.some((x) => !x.guestId) && <ClearShared draft={draft} n={others.filter((x) => !x.guestId).length} className={quiet} onDone={() => void replies.load()} />}
         {guests.some((g) => contactOf(g).trim()) && <p className="text-sm text-muted">{inAccount ? a.private : mail.on && guests.some((g) => g.email?.trim()) ? v.private : t.onDevice}{inAccount && mail.on && guests.some((g) => g.email?.trim()) && ` ${a.resend}`} <PrivacyLink inline /></p>}
         {!asks && event && can && <SketchButton size="sm" className="min-h-11" seed="ask" onClick={onAsk}>{t.ask}</SketchButton>}
       </section>
@@ -290,6 +293,7 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
             {d.copied === "key" ? <Check size={17} aria-hidden /> : <KeyRound size={17} aria-hidden />} {d.copied === "key" ? ui.copied : ui.editElsewhere}
           </button>}
           <Outcome d={d} where="key" error={pub.error} />
+          <NewLink draft={draft} className={quiet} />
           <LockLinks draft={draft} className={quiet} />
       </Expand>
 

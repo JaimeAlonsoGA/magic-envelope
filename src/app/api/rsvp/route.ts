@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { asksRsvp } from "@/lib/blocks";
 import { RsvpName } from "@/lib/model";
-import { limited } from "@/lib/ratelimit.server";
+import { connectionMark } from "@/lib/email/secret.server";
+import { connectionOf, limited } from "@/lib/ratelimit.server";
 import { RSVP_ANSWERS, loadPublished, saveRsvp } from "@/lib/store.server";
 
 const Body = z.object({
@@ -27,6 +28,6 @@ export async function POST(req: Request) {
   if (!letter) return fail("not_found", 404);
   if (!asksRsvp(letter.card)) return fail("closed", 409);
   // no name: pages opened before the shared link asked for one still count, as before
-  const ok = await saveRsvp(id, letter.guestId ?? { name, device }, answer);
+  const ok = await saveRsvp(id, letter.guestId ?? { name, device, from: connectionMark(`rsvp:${id}`, connectionOf(req)) }, answer);
   return ok ? new Response(null, { status: 204 }) : fail("full", 409);
 }

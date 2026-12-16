@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { get, put } from "@vercel/blob";
@@ -23,10 +23,11 @@ const LOCAL = path.join(process.cwd(), ".data");
 export type Via = "app" | "api";
 /**
  * `key`: a hash. Empty once its owner turned off the edit links: then only their account opens it.
+ * `was`: hashes of keys it had before its owner asked for a new one, so whoever comes with one is told so.
  * `blocked`: we took it down (scripts/reports.mjs). Nobody but its owner sees it.
  */
 type Stored = {
-  card: Card; key: string; createdAt: number; updatedAt: number; guests?: PublicGuest[]; via?: Via;
+  card: Card; key: string; was?: string[]; createdAt: number; updatedAt: number; guests?: PublicGuest[]; via?: Via;
   /** Every picture this letter has used, so deleting it lets go of them all. Missing on letters from before this was kept. */
   pics?: string[];
   blocked?: true;
@@ -285,7 +286,7 @@ export async function settlePictures(): Promise<{ letters: number; pictures: num
 async function removeTraces(id: string) {
   const answers = (await listPaths(`rsvp/${id}/`)).map((a) => a.pathname);
   const rating = (await listPaths("ratings/")).filter((p) => isLetterRating(p.pathname, id)).map((p) => p.pathname);
-  await removePaths([...answers, ...rating, `mail/sent/${id}.json`]);
+  await removePaths([...answers, ...rating, `mail/sent/${id}.json`, `mail/letter-report/${id}.json`]);
 }
 export const exists = async (id: string) => !!(await readJson(`cards/${id}.json`));
 
@@ -326,33 +327,57 @@ export async function deleteCard(id: string, proof: Proof, keep: string[] = [], 
  * One file per guest: rsvp/<letter>/<guest>~<answer>. The answer lives in the name, so the whole
  * log is a single listing (no reads, no read-modify-write races); answering again replaces it.
  * On the shared link: rsvp/<letter>/anon-<device>~<answer>~<name in base64url>. The device token is
- * random and stays between that browser and the store, so only they can change their answer.
+ * random and stays between that browser and the store, so only they can change their answer. A last ~<mark>
+ * says which answers came from the same connection, without saying which one it is.
  */
 export type RsvpRecord = { guestId: string | null; name: string | null; answer: RsvpAnswer; at: string };
-/** Enough for any real event; stops a shared link from being filled with made-up names. */
-const MAX_SHARED = 500;
+/**
+ * The shared link. One connection can leave as many as a big event behind one wifi needs, and then no more: whoever
+ * fills it with made-up names uses up their own part, not everybody's. With many connections it stops growing at
+ * MAX_SHARED, and from there a new answer takes the place of one from the connection that left most.
+ */
+const MAX_SHARED = 5000, MAX_FROM_ONE = 500;
 
-/** Someone on the shared link: the name they gave and their browser's own token. */
-export type SharedGuest = { name?: string; device?: string };
+/** Someone on the shared link: the name they gave, their browser's own token and a mark of their connection. */
+export type SharedGuest = { name?: string; device?: string; from?: string | null };
 
-/** Record an answer. False when the shared link already holds as many as it takes. */
+const isShared = (id: string) => (pathname: string) => pathname.startsWith(`rsvp/${id}/anon-`);
+const fromOf = (pathname: string) => pathname.split("~")[3] ?? "";
+
+/** Record an answer. False when this connection already left as many as one can. */
 export async function saveRsvp(id: string, who: string | SharedGuest, answer: RsvpAnswer): Promise<boolean> {
   const shared = typeof who !== "string";
   const key = shared ? `anon-${who.device ?? randomBytes(5).toString("hex")}` : who;
   const prefix = `rsvp/${id}/${key}~`;
   const all = (await listPaths(`rsvp/${id}/`)).map((p) => p.pathname);
   const old = all.filter((p) => p.startsWith(prefix));
-  if (shared && !old.length && all.filter((p) => p.startsWith(`rsvp/${id}/anon-`)).length >= MAX_SHARED) return false;
-  const pathname = `${prefix}${answer}${shared && who.name ? `~${Buffer.from(who.name).toString("base64url")}` : ""}`;
+  let instead: string | undefined;
+  if (shared && !old.length) {
+    const others = all.filter(isShared(id));
+    if (who.from && others.filter((p) => fromOf(p) === who.from).length >= MAX_FROM_ONE) return false;
+    if (others.length >= MAX_SHARED) {
+      const groups = [...Map.groupBy(others, fromOf).values()].sort((a, b) => b.length - a.length);
+      instead = groups[0][randomInt(groups[0].length)];
+    }
+  }
+  const pathname = `${prefix}${answer}${shared && (who.name || who.from) ? `~${Buffer.from(who.name ?? "").toString("base64url")}` : ""}${shared && who.from ? `~${who.from}` : ""}`;
   // the new answer is in before the old one goes, so a failure in between never loses it
   if (useBlob) await put(pathname, new Date().toISOString(), { access: "private", contentType: "text/plain", addRandomSuffix: false, allowOverwrite: true });
   else {
     await mkdir(path.join(LOCAL, `rsvp/${id}`), { recursive: true });
     await writeFile(path.join(LOCAL, pathname), new Date().toISOString());
   }
-  await removePaths(old.filter((p) => p !== pathname));
+  await removePaths([...old.filter((p) => p !== pathname), ...(instead ? [instead] : [])]);
   if (!(await exists(id))) await removePaths([pathname]); // deleted while this was being saved
   return true;
+}
+
+/** Takes away every answer left on the shared link. The ones from each guest's own link stay. */
+export async function clearShared(id: string, proof: Proof): Promise<number | null> {
+  if (!(await owned(id, proof))) return null;
+  const gone = (await listPaths(`rsvp/${id}/`)).map((p) => p.pathname).filter(isShared(id));
+  await removePaths(gone);
+  return gone.length;
 }
 
 export async function listRsvps(id: string): Promise<RsvpRecord[]> {
@@ -382,6 +407,32 @@ export const isLocked = async (id: string) => ((await readJson(`cards/${id}.json
 
 /** Turns off every edit link there is, for good: no key opens it again. The links of its guests don't change. */
 export const lockCard = (id: string) => update<Stored>(`cards/${id}.json`, (now) => (now && now.key !== "" ? { ...now, key: "" } : null));
+
+/** A key as we make them, or as a caller may choose it. */
+export const isNewKey = (key: string) => /^[\w-]{32,64}$/.test(key);
+/**
+ * A new edit key for whoever can open the letter now. The one it had stops working; guests' links don't change. It
+ * never turns edit links back on. Asking again with the same new key is fine: that is how a lost answer is retried.
+ */
+export async function renewKey(id: string, proof: Proof, next = nanoid(32)): Promise<{ key: string } | null> {
+  if (!/^[\w-]{6,32}$/.test(id) || !proof || !isNewKey(next)) return null;
+  const to = hashKey(next);
+  let done = false;
+  await update<Stored>(`cards/${id}.json`, (now) => {
+    done = false;
+    if (!now || !now.key) return null;
+    if (now.key === to && (proof === OWNER || now.was?.includes(hashKey(proof)) || proof === next)) { done = true; return null; }
+    if (!opens(now, proof) || now.was?.includes(to)) return null;
+    done = true;
+    return { ...now, key: to, was: [now.key, ...(now.was ?? [])].slice(0, 50) };
+  });
+  return done ? { key: next } : null;
+}
+/** This key opened the letter until somebody asked for a new one. */
+export async function wasKey(id: string, key: string): Promise<boolean> {
+  if (!/^[\w-]{6,32}$/.test(id) || !key) return false;
+  return !!((await readJson(`cards/${id}.json`)) as Stored | null)?.was?.includes(hashKey(key));
+}
 
 /** We take a letter down, or put it back. Its owner can still see it, change it and delete it. */
 export const blockCard = async (id: string, on: boolean) =>
