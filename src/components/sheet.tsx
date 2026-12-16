@@ -21,9 +21,11 @@ const writing = () => !!document.activeElement?.matches("[data-inline]");
  * Bottom sheet, beside the canvas rather than over it (what it edits stays visible and tappable, so it
  * isn't modal). Focus moves in when it opens and back to what opened it when it closes.
  */
-export function Sheet({ children, onClose, label, from, steady = false }: Props & {
+export function Sheet({ children, onClose, label, from, steady = false, title = false }: Props & {
   /** One height whatever it shows: it hangs from the bottom, so growing would move what was just tapped. */
   steady?: boolean;
+  /** Its name on top, beside Done: what's below scrolls under neither and has the whole width. */
+  title?: boolean;
 }) {
   const ui = useUI();
   const close = useEffectEvent(onClose);
@@ -46,7 +48,8 @@ export function Sheet({ children, onClose, label, from, steady = false }: Props 
     <div ref={box} role="dialog" aria-label={label} tabIndex={-1} data-panel
       className="no-print fixed inset-x-0 bottom-0 z-40 mx-auto max-w-2xl px-2 pb-[max(.5rem,env(safe-area-inset-bottom))] outline-none sheet-in">
       <SketchBox seed="sheet" fill="var(--sheet)" fillStyle="solid" className="rounded-xl shadow-[0_-12px_40px_-12px_rgb(0_0_0/.35)]">
-        <div className={`@container ${steady ? "h-[52dvh]" : "max-h-[52dvh]"} overflow-y-auto overscroll-contain p-4 pr-14 sm:p-5 sm:pr-16`}>
+        {title && <p aria-hidden className="flex h-13 items-center px-4 pt-1 text-lg sm:px-5">{label}</p>}
+        <div className={`@container ${title ? (steady ? "h-[calc(54dvh-3.25rem)]" : "max-h-[calc(54dvh-3.25rem)]") : "max-h-[52dvh]"} overflow-y-auto overscroll-contain ${title ? "p-4 pt-1 sm:px-5" : "p-4 pr-14 sm:p-5 sm:pr-16"}`}>
           {children}
         </div>
         <button type="button" aria-label={ui.done} title={ui.done} onClick={onClose}

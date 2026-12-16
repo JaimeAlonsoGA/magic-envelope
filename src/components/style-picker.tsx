@@ -30,12 +30,18 @@ export function StylePicker({ suggested, value, onPick, grid }: { suggested: Sty
       </button>
     );
   };
-  const rest = STYLE_GROUPS.flatMap((g) => STYLE_IDS.filter((s) => STYLES[s].group === g && !first.includes(s)));
   return (
     <section role="group" aria-label={ui.theme}>
       <div className={grid}>{first.map(option)}</div>
       <MoreButton open={open} onClick={() => setOpen(!open)} controls={id} className="mt-2" label={ui.moreStyles} />
-      <div id={id} className={open ? `${grid} pt-2` : "hidden"}>{rest.map(option)}</div>
+      <div id={id} className={open ? "space-y-4 pt-1" : "hidden"}>
+        {STYLE_GROUPS.map((g) => (
+          <div key={g} role="group" aria-labelledby={`${id}-${g}`}>
+            <p id={`${id}-${g}`} className="mb-1.5 text-sm text-muted">{ui.styleGroups[g]}</p>
+            <div className={grid}>{STYLE_IDS.filter((s) => STYLES[s].group === g && !first.includes(s)).map(option)}</div>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }

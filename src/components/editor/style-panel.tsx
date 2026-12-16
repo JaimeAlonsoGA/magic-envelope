@@ -69,21 +69,21 @@ export function StylePanel({ card, setCard, envelope }: { card: Card; setCard: (
   return (
     <div className="space-y-6">
       <StylePicker suggested={OCCASION[card.kind].styles} value={card.style} onPick={(id) => setCard({ style: id, custom: undefined })}
-        grid="grid grid-cols-[repeat(auto-fill,minmax(min(100%,4.25rem),1fr))] gap-2.5" />
+        grid="grid grid-cols-2 gap-2.5 @[15rem]:grid-cols-3" />
 
       {/* on the envelope, its paper: from a curated set, so it always looks right */}
       {envelope && (
         <Section title={ui.envelope}>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={ui.envelope}>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-2 @[19rem]:grid-cols-7" role="radiogroup" aria-label={ui.envelope}>
             <button type="button" role="radio" aria-checked={!custom.envelope} aria-label={ui.styleDefault} title={ui.styleDefault} onClick={() => setCustom({ envelope: undefined })}
-              className={`h-11 w-14 rounded-md text-xs ring-offset-2 ring-offset-sheet ${!custom.envelope ? "ring-2 ring-violet" : "ring-1 ring-ink/15"}`}
+              className={`col-span-2 h-11 rounded-md text-xs ring-offset-2 ring-offset-sheet ${!custom.envelope ? "ring-2 ring-violet" : "ring-1 ring-ink/15"}`}
               style={{ background: STYLES[card.style].envelope }}>
               <span className="rounded bg-white/80 px-1 text-xs text-[#1e1e1e]">{ui.auto}</span>
             </button>
             {ENVELOPE_PAPERS.map((p) => (
               <button key={p.id} type="button" role="radio" aria-checked={custom.envelope === p.color} aria-label={ui.names.papers[p.id]} title={ui.names.papers[p.id]}
                 onClick={() => setCustom({ envelope: p.color })}
-                className={`h-11 w-14 rounded-md shadow-[inset_0_0_0_1px_rgb(0_0_0/.12)] ring-offset-2 ring-offset-sheet ${custom.envelope === p.color ? "ring-2 ring-violet" : ""}`}
+                className={`h-11 rounded-md shadow-[inset_0_0_0_1px_rgb(0_0_0/.12)] ring-offset-2 ring-offset-sheet ${custom.envelope === p.color ? "ring-2 ring-violet" : ""}`}
                 style={{ background: p.color }} />
             ))}
           </div>
