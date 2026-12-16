@@ -69,7 +69,7 @@ export async function GET(req: Request, ctx: RouteContext<"/c/[id]/preview.png">
   ]);
   const at = closure.type === "sticker" ? placeOf(closure.look) : null;
   const side = at ? at.size * (at.size > 100 ? 1.5 : 1.36) * K : 0, middle = (at ? 88 : 80) * K;
-  const size = Math.max(40, Math.min(92, Math.floor((EW * 0.86) / (Math.max(4, name.length) * 0.5))));
+  const size = Math.max(40, Math.min(ticket ? 74 : 92, Math.floor((EW * 0.86) / (Math.max(4, name.length) * 0.5))));
   const edge = { stroke: c.edge, strokeWidth: 0.8, strokeLinejoin: "round" as const };
   const fonts = [font, bebas].filter((f) => !!f);
 
@@ -94,7 +94,7 @@ export async function GET(req: Request, ctx: RouteContext<"/c/[id]/preview.png">
           {/* eslint-disable @next/next/no-img-element, jsx-a11y/alt-text -- drawn by next/og, not a page */}
           {pic && [["shadow", 10], ["src", 0]].map(([k, y]) => <img key={k} src={pic[k as "src"]} width={side} height={side} style={{ position: "absolute", left: EW / 2 - side / 2, top: middle - side / 2 + (y as number) }} />)}
           {/* eslint-enable */}
-          {ticket && <div style={{ position: "absolute", left: 0, top: 6 * K, width: EW, display: "flex", justifyContent: "center" }}><TicketPicture view={ticket} k={K * 1.1} /></div>}
+          {ticket && <div style={{ position: "absolute", left: 0, top: 4 * K, width: EW, display: "flex", justifyContent: "center" }}><TicketPicture view={ticket} k={K * 1.07} /></div>}
         </div>
       </div>
     ),

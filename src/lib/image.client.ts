@@ -1,5 +1,5 @@
-/** Downscale a picked photo to ≤1600px JPEG before upload. */
-export async function shrink(file: File, max = 1600): Promise<Blob> {
+/** Downscale a picked photo to ≤1600px JPEG before upload. `clear`: a picture that may be cut out keeps its see-through parts. */
+export async function shrink(file: File, max = 1600, clear = false): Promise<Blob> {
   const bmp = await createImageBitmap(file);
   const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const canvas = document.createElement("canvas");
@@ -7,13 +7,13 @@ export async function shrink(file: File, max = 1600): Promise<Blob> {
   canvas.height = Math.round(bmp.height * k);
   canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   bmp.close();
-  return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("encode"))), "image/jpeg", 0.85));
+  return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("encode"))), clear && /png|webp/.test(file.type) ? "image/png" : "image/jpeg", 0.85));
 }
 
-export async function uploadImage(file: File): Promise<string> {
+export async function uploadImage(file: File, max?: number, clear?: boolean): Promise<string> {
   const fd = new FormData();
   // Some formats (e.g. HEIC on Chrome) can't be decoded in-browser: send the original if it's small enough.
-  fd.append("file", await shrink(file).catch(() => file));
+  fd.append("file", await shrink(file, max, clear).catch(() => file));
   const r = await fetch("/api/upload", { method: "POST", body: fd });
   if (!r.ok) throw new Error(String(r.status));
   return (await r.json()).src;

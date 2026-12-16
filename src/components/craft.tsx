@@ -225,7 +225,8 @@ export function EnvelopeBack({ env, opener = false, ref, className = "" }: {
         {/* preserve-3d only while this back can open. During a turn-over the inside face's rotateX
             would be its own plane and the wax would settle a frame late. */}
         <div data-env-hinge className={`absolute inset-0 origin-top ${opener ? "[transform-style:preserve-3d]" : ""}`}>
-          <div className="absolute inset-0 [backface-visibility:hidden]">
+          {/* the opening also hides each face by name (reveal.tsx): not every engine honours backface-visibility */}
+          <div data-env-outside className="absolute inset-0 [backface-visibility:hidden]">
             {/* The closure is drawn in this same SVG. Its own element, translate, or filter would be
                 composited apart from the paper and slide for a frame at the end of the turn. */}
             <svg viewBox="0 0 300 200" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden={closure.type !== "ticket"}>
@@ -234,16 +235,16 @@ export function EnvelopeBack({ env, opener = false, ref, className = "" }: {
             </svg>
             {sheets && <Sheet on="flap" />}
           </div>
-          {/* The back face is turned around its own centre, so its flap is drawn pre-mirrored
-              (y → h − y); both flips then compose into a flap hinged on the top edge. */}
-          <svg viewBox="0 0 300 200" className="absolute inset-0 h-full w-full [backface-visibility:hidden]" style={{ transform: "rotateX(180deg)" }} aria-hidden>
+          {opener && (/* The back face is turned around its own centre, so its flap is drawn pre-mirrored
+              (y → h − y); both flips then compose into a flap hinged on the top edge. */
+          <svg data-env-inside viewBox="0 0 300 200" className="absolute inset-0 h-full w-full [backface-visibility:hidden]" style={{ transform: "rotateX(180deg)", visibility: "hidden" }} aria-hidden>
             <defs>
               <linearGradient id={`${clip}fl`} x1="0" y1="1" x2="0" y2="0">
                 <stop offset="0" stopColor={shade(c.inside, -0.12)} /><stop offset="1" stopColor={shade(c.inside, 0.08)} />
               </linearGradient>
             </defs>
             <path d={ENV.flap} transform={`translate(0 ${ENV.h}) scale(1 -1)`} fill={`url(#${clip}fl)`} {...edge} />
-          </svg>
+          </svg>)}
         </div>
       </div>
 

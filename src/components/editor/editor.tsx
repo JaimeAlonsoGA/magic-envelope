@@ -26,6 +26,7 @@ import { SketchButton, SketchLink } from "../sketch";
 import { Behind, Suggestions } from "../suggestions";
 import { AddPanel } from "./add-panel";
 import { BlockEditor } from "./block-editor";
+import { ClosureButton } from "./closure-editor";
 import { EnvelopeCanvas, EnvelopeTargetEditor, type EnvTarget } from "./envelope-editor";
 import { StylePanel } from "./style-panel";
 import { useHistory } from "./use-history";
@@ -145,6 +146,7 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
   };
   const selectSlot = (target: EnvTarget) => {
     setPanel(null); setSelected(null); setEnvTarget(target);
+    if (target === "seal") setSide("back");
     if (inviting) go("edit");
   };
   const runUpdate = () => { setUpdate(null); pub.ensure().then(() => { setUpdate("done"); haptic("success"); }, () => setUpdate("failed")); };
@@ -169,7 +171,7 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
   );
   const editing = (
     <>
-      {envTarget && <EnvelopeTargetEditor key={envTarget} target={envTarget} card={card} setCard={(p) => setCard(p, `env:${envTarget}`)} />}
+      {envTarget && <EnvelopeTargetEditor key={envTarget} target={envTarget} card={card} setCard={(p, key = `env:${envTarget}`) => setCard(p, key)} />}
       {sel && SelIcon && (
         <>
           <div className="mb-3 flex flex-wrap items-center gap-0.5">
@@ -243,6 +245,7 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
                   className="mt-1 inline-flex min-h-10 items-center gap-2 rounded-md px-3 text-base text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-violet">
                   <RotateCw size={16} aria-hidden /> {ui.turnOver}
                 </button>
+                <ClosureButton card={card} on={!inviting && envTarget === "seal"} onClick={() => selectSlot("seal")} />
               </div>
               <div className="w-full max-w-[36rem]">{letter}</div>
             </div>
@@ -271,7 +274,7 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
               <AssistantNote draftId={id} />
               {canvas === "letter" && <Suggestions list={list} onPick={(s) => select(s.blockId, s.focus)} />}
             </div>
-            {canvas === "envelope" ? envelope : letter}
+            {canvas === "envelope" ? <>{envelope}<div className="mt-2 text-center"><ClosureButton card={card} on={envTarget === "seal"} onClick={() => selectSlot("seal")} /></div></> : letter}
           </main>
           {open && <Sheet key={sel ? "block" : shown ?? "envelope"} onClose={close} label={editLabel} from={from} steady={shown === "theme"} title={!!shown}>{editing}</Sheet>}
           {/* hidden, not removed, under a sheet: closing it gives the keyboard back to the tool that opened it */}

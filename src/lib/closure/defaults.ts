@@ -44,7 +44,7 @@ export const DEFAULT: Record<Kind, { closure: Closure; pick: Emoji[] }> = {
   birthday: { closure: sticker("🎂", "vinyl"), pick: ["🎂", "🎈", "🎁", "🦄", "🎉"] },
   wedding: { closure: sticker("💍", "metal"), pick: ["💍", "❤️", "💞", "🥂", "🕊️"] },
   savethedate: { closure: sticker("💌", "vinyl"), pick: ["💌", "💍", "💞", "✨", "🥂"] },
-  bachelor: { closure: sticker("🍹", "holo"), pick: ["🍹", "🪩", "👑", "🥂", "🔥"] },
+  bachelor: { closure: sticker("🍹", "vinyl"), pick: ["🍹", "🪩", "👑", "🥂", "🔥"] },
   anniversary: { closure: sticker("💞", "metal", ROSE), pick: ["💞", "❤️", "🥂", "🌹", "💍"] },
   baby: { closure: sticker("🍼", "vinyl"), pick: ["🍼", "🎈", "🌙", "🦋", "🐶"] },
   genderreveal: { closure: sticker("🎈", "holo"), pick: ["🎈", "🍼", "🎁", "❤️", "✨"] },

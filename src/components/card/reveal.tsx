@@ -118,6 +118,9 @@ function playOpening(envelope: HTMLElement, sheet: HTMLElement): Animation[] {
       { zIndex: LAYER.flapClosed }, { zIndex: LAYER.flapClosed, offset: edgeOn },
       { zIndex: LAYER.flapOpen, offset: edgeOn }, { zIndex: LAYER.flapOpen },
     ], o),
+    ...([["outside", "visible", "hidden"], ["inside", "hidden", "visible"]] as const).map(([face, a, b]) => envelope.querySelector(`[data-env-${face}]`)!.animate([
+      { visibility: a }, { visibility: a, offset: edgeOn }, { visibility: b, offset: edgeOn }, { visibility: b },
+    ], o)),
   ];
 }
 
