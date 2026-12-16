@@ -41,7 +41,7 @@ POST $ME/api/v1/letters
   "guests": [{ "name": "Lucía" }, { "name": "Tom" }] }
 \`\`\`
 
-The response has \`url\`, one \`guests[].url\` per guest (send each guest their own), \`previewImage\`, a secret \`editKey\`, and \`site\` and \`guide\` (the public pages).
+The response has \`url\`, one \`guests[].url\` per guest (send each guest their own), \`previewImage\`, a secret \`editKey\`, and \`site\` and \`guide\` (the public pages). If that key later answers 403, its owner saved the letter to their email and turned the edit links off: only they can change it now.
 
 Block \`id\` is optional. The examples leave it out; the server assigns one. Send an id only to keep that block's identity.
 

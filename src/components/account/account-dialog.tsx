@@ -33,6 +33,10 @@ export function AccountDialog({ start = "account", onClose }: { start?: Step; on
   const a = ACCOUNT_TEXT[useLang()];
   const { me } = useAccount();
   const [step, setStep] = useState<Step>(start);
+  // getting in isn't over when the account is known: what is saved has to arrive first
+  const known = !!me && !me.out;
+  const [inside, setInside] = useState(known);
+  if (inside && !known) setInside(false);
   const then = useRef<Step>("account"); // where they were going when we asked who they are
   const box = useRef<HTMLDialogElement>(null), title = useRef<HTMLHeadingElement>(null);
   const close = useEffectEvent(onClose);
@@ -45,16 +49,16 @@ export function AccountDialog({ start = "account", onClose }: { start?: Step; on
   }, []);
   // each step is read out from its title
   const first = useRef(true);
-  const shows = `${step}:${me ? (me.out ? "out" : "in") : ""}`;
+  const shows = `${step}:${inside}`;
   useEffect(() => { if (first.current) { first.current = false; return; } title.current?.focus(); }, [shows]);
   const again = (next: Step) => { then.current = next; setStep("again"); };
 
   const [head, body] = ((): [string, ReactNode] => {
     if (step === "erased") return [a.erased, <SketchButton key="x" onClick={onClose}>{a.close}</SketchButton>];
-    if (!me || me.out) return [me ? a.out : a.open, (
+    if (!me || !inside) return [me?.out ? a.out : a.open, (
       <div key="in" className="space-y-3">
-        {!me && <p className="text-muted">{a.why}</p>}
-        <Enter email={me?.email} onIn={() => setStep(loose().length ? "also" : "account")} />
+        {!me?.out && <p className="text-muted">{a.why}</p>}
+        <Enter email={me?.email} onIn={() => { setInside(true); setStep(loose().length ? "also" : "account"); }} />
       </div>
     )];
     if (step === "also") return [a.also, <Also key="also" onDone={() => setStep("account")} />];

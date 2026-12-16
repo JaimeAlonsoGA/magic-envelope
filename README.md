@@ -65,6 +65,8 @@ CAP_SERVER_URL=http://192.168.1.20:3000 pnpm cap:android   # or cap:ios (opens A
 | `EMAIL_SECRET` | 32 random characters or more. Hashes every address we have to recognise later. **Never change it**: opt-outs would be forgotten |
 | `EMAIL_FROM` | Optional, default `invitations@magic-envelope.com`. Its domain has to be verified in Resend |
 | `EMAIL_DAILY_CAP` | Optional, default `100` (Resend's free plan). Raise it with the plan |
+| `DATABASE_URL` | Postgres for accounts (see "Saving to an email"). `local` is one embedded in the process, for development and tests. Without it there are no accounts |
+| `ACCOUNT_SECRET` | 32 random characters or more. Encrypts guests and emails and signs sessions. **Never change or lose it**: every account and list would be lost |
 | `EMAIL_OUTBOX` | `on` writes emails to `.data/outbox` in a local production build, for tests. Ignored on Vercel |
 
 ## Email
@@ -75,6 +77,20 @@ Hosts can send each guest an email with their name and their own link. The three
 - **Limits a day** (`lib/email/limits.ts`, UTC): the global cap; a host or an invitation, 60% of it and 300 at most; a connection, 80% and 400 at most; a mailbox, 4 from everyone. A guest gets an invitation once and a reminder a day at most, and none after answering.
 - **What is kept**: no address, only keyed hashes. Per letter, who was written to and when, deleted with it; opt-outs, bounces and complaints, for good (that's what honours them); counts, 2 days; codes, about a day; a host's confirmation, 90 days. Resend keeps addresses and content 30 days.
 - **Another provider**: implement `EmailProvider` in `lib/email/provider.server.ts`.
+
+## Saving to an email
+
+Nobody needs an account. Once an invitation is out there is one offer to save it to an email, and a small way in on the home. It takes `DATABASE_URL`, `ACCOUNT_SECRET` and email working (above); with any missing, the app offers nothing and works the same. To try it: `DATABASE_URL=local pnpm dev`, and read the codes in `.data/outbox`.
+
+- **Setting it up**: create the database, add both variables, `vercel env pull .env.production.local --environment=production`, `pnpm db:migrate`, deploy. The app waits for the tables it needs, so deploying first breaks nothing. A change to the tables is a new file in `migrations/`, run before deploying it.
+- **What goes where**: Postgres has accounts, sessions, passkeys, who owns each letter, and its guests (encrypted). The working copy of each letter is in Blob (`mine/<account>/…`), next to what is published.
+- **Who can open a published letter**: its edit key, as always (agents, links to edit on another device), or the session of the account it is saved in. A key is checked once, when the letter is saved; the server never stores it, lists it or sends it to another device. The owner can turn the edit links off, and then only the account opens it. The API and MCP never look at cookies.
+- **Sessions**: an HttpOnly, SameSite=Strict cookie, kept as a hash, new every day; if an old one comes back the session ends. 90 days unused, a year at most. Every change needs our own `Origin`. Adding a passkey and deleting everything need a code or passkey from the last 15 minutes.
+- **Two devices** (`lib/account/merge.ts`): what only one changed is taken; guests are put together one by one; if both changed the invitation itself, the first to be saved keeps the link and the other stays as a copy, and both say so. Without a connection everything goes on in the browser and is saved later.
+- **Deleting everything** takes the published letters down too. Only the account's random id is kept, so other browsers know to clear their copies.
+- **Privacy**: `/privacy` says all this to people (`lib/privacy.ts`). Keep it true. `RESPONSIBLE` and `CONTACT` are still to be filled in; until then the page shows the gaps and search engines are told to skip it.
+
+`next.config.ts` sends the part of a content security policy that can't break a page. Limiting where scripts come from is still to do: the pages are static, so it takes hashes or `'unsafe-inline'`, and letters embed Google Maps, YouTube, Spotify and SoundCloud and draw pictures from any address.
 
 ## Architecture
 
@@ -101,6 +117,8 @@ src/lib/store.server.ts Vercel Blob storage, or .data/ in local dev
 src/lib/guests.ts       reading a pasted list: names, emails and phones; nobody twice
 src/lib/ui-invite.ts    the words of Invite
 src/lib/email/          emails to guests: provider, what was sent, limits, opt-outs, template and its six languages
+src/lib/account/        saving to an email: database, sessions, passkeys, letters and guests, and what keeps devices the same
+src/lib/ui-account.ts   its words; privacy.ts has the privacy page's
 src/lib/verify.server.ts  "this address is mine": codes and passes, each for one purpose
 
 src/components/sketch.tsx         Excalidraw-style rough.js frames and buttons
@@ -108,6 +126,7 @@ src/components/card/blocks.tsx    renderer per block type
 src/components/craft.tsx          wax seal, envelope art, envelope opener
 src/components/editor/            the one screen: invitation and envelope, with the panel that edits or invites
 src/components/invite/            the panel's invite side: WhatsApp, the box for guests, the next step, replies, downloads
+src/components/account/           the offer after sending, getting in, and the account's one window
 src/components/card/rsvp.tsx      answering on the letter
 src/components/wizard.tsx         starting without AI: occasion → style
 
