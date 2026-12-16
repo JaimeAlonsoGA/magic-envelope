@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { browserId } from "@/lib/account/http.server";
 import { done, fail, json, open } from "@/lib/account/route.server";
+import { knows } from "@/lib/account/session.server";
 import { address } from "@/lib/email/safe";
 import { personOf } from "@/lib/email/secret.server";
 import { sendCode, stopped } from "@/lib/email/sending.server";
@@ -14,9 +16,10 @@ export const POST = open("code", 12, async (req) => {
   const body = Body.safeParse(await json(req));
   const email = body.success ? address(body.data.email) : null;
   if (!body.success || !email) return fail("bad", 400);
-  if (await stopped(personOf(email))) return fail("unreachable", 409);
-  const c = await newCode("account", email);
+  // "don't email me" is about invitations. A code goes only to whoever asks for it, so it still does
+  const known = await knows(email), ip = ipOf(req);
+  const c = await newCode("account", email, { browser: await browserId(), ip, known, few: await stopped(personOf(email)) });
   if ("error" in c) return fail(c.error, 429);
-  const r = await sendCode(email, c.code, body.data.lang, ipOf(req), "account");
+  const r = await sendCode(email, c.code, body.data.lang, ip, known ? "known" : "enter");
   return r === "sent" ? done() : fail(r, r === "full" ? 429 : r === "unreachable" ? 409 : 502);
 });

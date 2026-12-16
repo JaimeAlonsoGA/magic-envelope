@@ -1,5 +1,5 @@
 import "server-only";
-import { dropCopies, copiesOf, deleteCard, dropImages, imagesOf, letterVersion, loadCardForEdit, lockCard, OWNER, readCopy, saveCopy } from "../store.server";
+import { copiesOf, copyHolder, deleteCard, dropCopies, dropLater, handImages, holdImages, imagesOf, letterVersion, loadCardForEdit, lockCard, OWNER, readCopy, releaseImage, saveCopy } from "../store.server";
 import { seal, unseal } from "./crypto.server";
 import { db } from "./db.server";
 import { complain } from "./http.server";
@@ -13,8 +13,8 @@ import { Doc, People, type Content, type Saved, type SaveError } from "./letters
  * last one nothing is written, and the answer brings what there is, so the device can put them together.
  */
 const MAX_LETTERS = 1000;
-type Row = { id: string; version: number; published_id: string | null; locked: boolean; doc: string; images: string[]; people: string };
-const COLS = "id, version, published_id, locked, doc, images, people";
+type Row = { id: string; version: number; published_id: string | null; locked: boolean; doc: string; images: string[]; pics: string[]; people: string };
+const COLS = "id, version, published_id, locked, doc, images, pics, people";
 const seat = (account: string, id: string) => `${account}/${id}/people`;
 
 async function open(account: string, row: Row): Promise<Saved | null> {
@@ -69,51 +69,63 @@ export async function save(account: string, id: string, base: number, c: Content
     if (!owner && !(await loadCardForEdit(c.publishedId, key))) return { error: (await letterVersion(c.publishedId)) === null ? "dead" : "other" };
   }
   const images = imagesOf(c.card), people = seal(JSON.stringify(People.parse(c)), seat(account, id));
+  const holder = copyHolder(account, id);
+  await holdImages(holder, images);
   const doc = await saveCopy(account, id, Doc.parse(c));
-  let old: string | undefined, done: { version: number; locked: boolean } | undefined;
+  const letGo = () => Promise.all([dropCopies([doc]), dropLater(holder, images, { account, id })]); // not saved after all; what it already showed stays
+  let old: { doc: string; images: string[]; published_id: string | null } | undefined, done: { version: number; locked: boolean } | undefined;
   try {
     if (base === 0) {
       [done] = await query<{ version: number; locked: boolean }>(
-        `insert into letter (account_id, id, published_id, doc, images, people)
-         select $1, $2, $3, $4, $5, $6 from account where id = $1 and deleting_at is null and (select count(*) from letter where account_id = $1) < ${MAX_LETTERS}
+        `insert into letter (account_id, id, published_id, doc, images, pics, people)
+         select $1, $2, $3, $4, $5, $5, $6 from account where id = $1 and deleting_at is null and (select count(*) from letter where account_id = $1) < ${MAX_LETTERS}
          on conflict (account_id, id) do nothing returning version, locked`, [account, id, c.publishedId ?? null, doc, images, people]);
     } else {
-      const [was] = await query<{ doc: string }>("select doc from letter where account_id = $1 and id = $2 and version = $3", [account, id, base]);
-      old = was?.doc;
-      // once it has a link, it's that one
+      [old] = await query<{ doc: string; images: string[]; published_id: string | null }>("select doc, images, published_id from letter where account_id = $1 and id = $2 and version = $3", [account, id, base]);
+      // once it has a link, it's that one, unless its page was deleted: a link that is gone never comes back
+      const gone = old?.published_id && c.publishedId && old.published_id !== c.publishedId && (await letterVersion(old.published_id)) === null ? old.published_id : null;
       [done] = await query<{ version: number; locked: boolean }>(
-        `update letter set version = version + 1, published_id = coalesce(published_id, $4), doc = $5, images = $6, people = $7, updated_at = now()
-         where account_id = $1 and id = $2 and version = $3 and (published_id is null or published_id = $4) returning version, locked`, [account, id, base, c.publishedId ?? null, doc, images, people]);
+        `update letter set version = version + 1, published_id = case when published_id = $8 then $4 else coalesce(published_id, $4) end, locked = locked and published_id is distinct from $8,
+           doc = $5, images = $6, pics = array(select distinct unnest(pics || $6::text[])), people = $7, updated_at = now()
+         where account_id = $1 and id = $2 and version = $3 and (published_id is null or published_id = $4 or published_id = $8) returning version, locked`, [account, id, base, c.publishedId ?? null, doc, images, people, gone]);
     }
   } catch (e) {
-    await dropCopies([doc]).catch(() => {});
+    await letGo().catch(() => {});
     if ((e as { code?: string }).code === "23505") return { error: "other" }; // somebody saved that link a moment ago
     throw e;
   }
   if (done) {
-    if (old) await dropCopies([old]).catch((e) => complain("old copy", e));
+    if (old) await Promise.all([dropCopies([old.doc]), dropLater(holder, old.images.filter((n) => !images.includes(n)), { account, id })]).catch((e) => complain("old copy", e));
     return { v: done.version, locked: done.locked };
   }
-  await dropCopies([doc]).catch(() => {});
+  await letGo().catch(() => {});
   const now = await get(account, id);
   return now ? { error: "changed", letter: now } : { error: base === 0 ? "full" : "gone" };
 }
 
-/** Pictures that another saved letter shows. Whoever receives a letter can name its pictures in one of their own, and deleting that one must not take them away. */
-const usedElsewhere = async (images: string[], other: string, params: unknown[]) =>
-  (await (await db()).query<{ name: string }>(`select distinct n.name from letter l, unnest(l.images) as n(name) where n.name = any($1) and (${other})`, [images, ...params])).map((r) => r.name);
+/** Whether the copy saved in an account shows a picture right now. */
+export const copyShows = async ({ account, id }: { account: string; id: string }, name: string) =>
+  (await (await db()).query("select 1 from letter where account_id = $1 and id = $2 and $3 = any(images)", [account, id, name])).length > 0;
 
-/** Deletes a letter for good: its link, its guests, its replies and the pictures no other letter uses. */
-export async function remove(account: string, id: string) {
-  const { query } = await db();
-  const [row] = await query<Row>(`select ${COLS} from letter where account_id = $1 and id = $2`, [account, id]);
-  if (!row) return;
-  const keep = await usedElsewhere(row.images, "l.account_id <> $2 or l.id <> $3", [account, id]);
-  // the row goes last: if anything fails, asking again finishes it
+/** Its link, its guests, its replies, its copy and the pictures no other letter uses. Each step can be done twice. */
+async function erase(account: string, row: Pick<Row, "id" | "published_id" | "pics" | "doc">, keep: string[] = []) {
   if (row.published_id) await deleteCard(row.published_id, OWNER, keep);
-  await dropImages(row.images.filter((n) => !keep.includes(n)));
+  if (keep.length) await handImages(keep.filter((n) => row.pics.includes(n)));
+  for (const n of row.pics) await releaseImage(copyHolder(account, row.id), n);
   await dropCopies([row.doc]);
-  await query("delete from letter where account_id = $1 and id = $2", [account, id]);
+}
+
+/** Deletes a letter for good. `keep`: pictures that other drafts in that browser still show. */
+export async function remove(account: string, id: string, keep: string[] = []) {
+  const { query } = await db();
+  // the row goes last, and only as it was: if anything fails or it's saved again meanwhile, asking again finishes it
+  for (let i = 0; i < 5; i++) {
+    const [row] = await query<Row>(`select ${COLS} from letter where account_id = $1 and id = $2`, [account, id]);
+    if (!row) return;
+    await erase(account, row, keep);
+    if ((await query("delete from letter where account_id = $1 and id = $2 and version = $3 returning id", [account, id, row.version])).length) return;
+  }
+  throw new Error("busy letter");
 }
 
 /** Turns off every edit link of a letter. Only the account opens it from now on. */
@@ -128,17 +140,15 @@ export async function lock(account: string, id: string): Promise<{ v: number } |
 
 /**
  * Deletes everything of an account. It is closed first, so nothing new comes in, and its row goes last: if it
- * stops halfway, `finishDeletions` goes on from where it was.
+ * stops halfway, `tidy` goes on from where it was.
  */
 export async function removeAccount(account: string) {
   const d = await db();
   await d.query("update account set deleting_at = coalesce(deleting_at, now()) where id = $1", [account]);
-  const rows = await d.query<{ published_id: string | null; images: string[] }>("select published_id, images from letter where account_id = $1", [account]);
-  const keep = await usedElsewhere(rows.flatMap((r) => r.images), "l.account_id <> $2", [account]);
-  for (const r of rows) {
-    if (r.published_id) await deleteCard(r.published_id, OWNER, keep);
-    await dropImages(r.images.filter((n) => !keep.includes(n)));
-  }
+  // one that fails doesn't stop the rest
+  let failed: unknown;
+  for (const r of await d.query<Row>(`select ${COLS} from letter where account_id = $1`, [account])) await erase(account, r).catch((e) => { failed = e; });
+  if (failed) throw failed;
   await dropCopies(await copiesOf(account));
   await d.tx(async (q) => {
     await q("insert into gone (account_id) values ($1) on conflict do nothing", [account]);
@@ -146,11 +156,14 @@ export async function removeAccount(account: string) {
   });
 }
 
-/** Deletions that stopped halfway, and what has expired. Runs after some requests; nobody waits for it. */
+/** Its deletion began. It can't be undone, only finished. */
+export const closing = async (account: string) => (await (await db()).query("select 1 from account where id = $1 and deleting_at is not null", [account])).length > 0;
+
+/** Deletions that stopped halfway, and what has expired. lib/cleanup.server.ts runs it. */
 export async function tidy() {
   const { query } = await db();
   await query("delete from challenge where expires_at < now()");
   await query("delete from session where seen_at < now() - interval '90 days' or created_at < now() - interval '365 days'");
   await query("delete from gone where at < now() - interval '400 days'");
-  for (const a of await query<{ id: string }>("select id from account where deleting_at < now() - interval '5 minutes' limit 5")) await removeAccount(a.id);
+  for (const a of await query<{ id: string }>("select id from account where deleting_at < now() - interval '5 minutes' order by random() limit 5")) await removeAccount(a.id).catch((e) => complain("finish deleting", e));
 }

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { removeAccount } from "@/lib/account/letters.server";
-import { dropCookie } from "@/lib/account/http.server";
+import { dropCookie, getCookie } from "@/lib/account/http.server";
 import { answer, done, fail, json, open } from "@/lib/account/route.server";
 import { closeSession, createAccount, findAccount, justConfirmed, openSession, readSession } from "@/lib/account/session.server";
 import { address } from "@/lib/email/safe";
@@ -24,7 +24,7 @@ export const POST = open("enter", 40, async (req) => {
     return answer({ fresh: true });
   }
 
-  const r = await checkCode("account", email, body.data.code);
+  const r = await checkCode("account", email, body.data.code, await getCookie("code"));
   if (r !== "ok") return fail(r, 403);
   const was = await findAccount(email);
   if (was?.deleting) await removeAccount(was.id); // it was asked to go: that comes first
@@ -35,8 +35,10 @@ export const POST = open("enter", 40, async (req) => {
   return answer({ fresh: !!made });
 });
 
-/** Signs out here, or with `?all=1` everywhere. The cookie stops working at once, also for whoever copied it. */
+/** Signs out here, or with `?all=1` everywhere; `?clear=1`: this browser isn't theirs, so it forgets them too. The cookie stops working at once, also for whoever copied it. */
 export const DELETE = open("leave", 60, async (req) => {
-  await closeSession(await readSession(), new URL(req.url).searchParams.get("all") === "1");
+  const q = new URL(req.url).searchParams;
+  await closeSession(await readSession(), q.get("all") === "1");
+  if (q.get("clear") === "1") await dropCookie("known");
   return done();
 });

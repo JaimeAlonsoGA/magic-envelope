@@ -26,7 +26,7 @@ function useSaveState(): { state: SyncState; refused: number } {
   return { state: state as SyncState, refused: Number(refused) };
 }
 
-export type Step = "account" | "also" | "leave" | "erase" | "again" | "erased";
+export type Step = "account" | "also" | "leave" | "erase" | "again" | "erased" | "erasing";
 
 /** Everything about the account, in one small window: getting in, and the few things to do once inside. */
 export function AccountDialog({ start = "account", onClose }: { start?: Step; onClose: () => void }) {
@@ -54,7 +54,7 @@ export function AccountDialog({ start = "account", onClose }: { start?: Step; on
   const again = (next: Step) => { then.current = next; setStep("again"); };
 
   const [head, body] = ((): [string, ReactNode] => {
-    if (step === "erased") return [a.erased, <SketchButton key="x" onClick={onClose}>{a.close}</SketchButton>];
+    if (step === "erased" || step === "erasing") return [a[step], <SketchButton key="x" onClick={onClose}>{a.close}</SketchButton>];
     if (!me || !inside) return [me?.out ? a.out : a.open, (
       <div key="in" className="space-y-3">
         {!me?.out && <p className="text-muted">{a.why}</p>}
@@ -64,7 +64,7 @@ export function AccountDialog({ start = "account", onClose }: { start?: Step; on
     if (step === "also") return [a.also, <Also key="also" onDone={() => setStep("account")} />];
     if (step === "again") return [a.again, <div key="again"><Enter email={me.email} fixed onIn={() => setStep(then.current)} /><Back onClick={() => setStep("account")} /></div>];
     if (step === "leave") return [a.signOutHow, <Leave key="leave" onBack={() => setStep("account")} onDone={onClose} />];
-    if (step === "erase") return [a.eraseTitle, <Erase key="erase" onBack={() => setStep("account")} onAgain={() => again("erase")} onDone={() => setStep("erased")} />];
+    if (step === "erase") return [a.eraseTitle, <Erase key="erase" onBack={() => setStep("account")} onAgain={() => again("erase")} onDone={(left) => setStep(left ? "erasing" : "erased")} />];
     return [a.account, <Inside key="account" onStep={setStep} onAgain={() => again("account")} />];
   })();
 
@@ -170,7 +170,7 @@ function Leave({ onBack, onDone }: { onBack: () => void; onDone: () => void }) {
   );
 }
 
-function Erase({ onBack, onAgain, onDone }: { onBack: () => void; onAgain: () => void; onDone: () => void }) {
+function Erase({ onBack, onAgain, onDone }: { onBack: () => void; onAgain: () => void; onDone: (left: boolean) => void }) {
   const a = ACCOUNT_TEXT[useLang()];
   const [busy, setBusy] = useState(false), [failed, setFailed] = useState(false);
   const go = async () => {
@@ -179,7 +179,7 @@ function Erase({ onBack, onAgain, onDone }: { onBack: () => void; onAgain: () =>
     setFailed(false);
     const r = await deleteAll();
     setBusy(false);
-    if (r === "ok") onDone(); else if (r === "again") onAgain(); else setFailed(true);
+    if (r === "ok" || r === "left") onDone(r === "left"); else if (r === "again") onAgain(); else setFailed(true);
   };
   return (
     <div className="space-y-3">

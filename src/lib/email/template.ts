@@ -24,8 +24,8 @@ function page({ lang, title, preview, page, body, foot }: { lang: Lang; title: s
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><meta name="format-detection" content="telephone=no,date=no,address=no,email=no,url=no"><title>${esc(title)}</title><style>:root{color-scheme:light dark}a{text-decoration:none}@media (prefers-color-scheme:dark){.page{background:#17161b!important}.foot,.foot a{color:#b3ada2!important}}@media (max-width:480px){.pad{padding-left:22px!important;padding-right:22px!important}}</style></head><body class="page" style="margin:0;padding:0;background:${page}"><div style="display:none;max-height:0;overflow:hidden;mso-hide:all">${esc(preview)}</div><table role="presentation" class="page" width="100%" cellpadding="0" cellspacing="0" style="background:${page}"><tr><td align="center" style="padding:28px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px">${body}<tr><td class="foot pad" style="padding:20px 32px 8px;font:13px/1.5 ${SANS};color:#6b6458;text-align:center">${foot}</td></tr></table></td></tr></table></body></html>`;
 }
 
-export function guestEmail({ card, guest, host, kind, link, stop, asks }: {
-  card: Card; guest: string; host: string; kind: "invite" | "remind"; link: string; stop: string; asks: boolean;
+export function guestEmail({ card, guest, host, address, kind, link, stop, report, asks }: {
+  card: Card; guest: string; host: string; /** Where answers go: the host's own, confirmed. */ address: string; kind: "invite" | "remind"; link: string; stop: string; report: string; asks: boolean;
 }): Out {
   const lang = card.lang, t = EMAIL_TEXT[lang], s = cardStyle(card), env = envelopeOf(card, guest);
   const line = (slot: keyof typeof env.slots) => { const x = env.slots[slot]; return x && "text" in x ? plain(x.text, 90) : ""; };
@@ -36,7 +36,8 @@ export function guestEmail({ card, guest, host, kind, link, stop, asks }: {
   const where = place?.type === "place" ? plain([place.name, place.address].filter((x) => x.trim()).join(", "), 120) : "";
   const event = asks || !!when || !!where;
   const lead = kind === "remind" ? t.reminds(host) : event ? t.invites(host) : t.writes(host);
-  const subject = kind === "remind" ? t.subject.remind(title) : event ? t.subject.event(host, title) : t.subject.letter(host);
+  // in the list of emails it says who it is and what for, in our words: what the letter is called is inside
+  const subject = kind === "remind" ? t.subject.remind(host) : event ? t.subject.event(host) : t.subject.letter(host);
   const button = asks ? t.reply : t.open;
   const stampSlot = env.slots["front-tr"];
   const stamp = stampSlot?.kind === "stamp" ? STAMPS[stampSlot.id] : null;
@@ -55,11 +56,12 @@ export function guestEmail({ card, guest, host, kind, link, stop, asks }: {
 ${rows.map(([k, v]) => `<p style="margin:0 0 6px;font:16px/1.5 ${SANS};color:${s.ink}"><strong>${esc(k)}:</strong> ${esc(v)}</p>`).join("\n")}
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px auto 0"><tr><td bgcolor="${s.accent}" style="background:${s.accent};border-radius:999px"><a href="${esc(link)}" style="display:inline-block;padding:14px 30px;font:bold 17px/1.2 ${SANS};color:${s.onAccent};border-radius:999px">${esc(button)}</a></td></tr></table>
 </td></tr>`;
-  const foot = `${esc(t.why(host))}<br><a href="${esc(stop)}" style="color:#6b6458;text-decoration:underline">${esc(t.stop)}</a>`;
+  const way = (href: string, text: string) => `<a href="${esc(href)}" style="color:#6b6458;text-decoration:underline">${esc(text)}</a>`;
+  const foot = `${esc(t.why(host, address))}<br>${way(stop, t.stop)} &nbsp;·&nbsp; ${way(report, t.report)}`;
   return {
     subject,
-    html: page({ lang, title: subject, preview: [lead, when, where].filter(Boolean).join(" · "), page: "#f3eee3", body, foot }),
-    text: [...(name ? [t.hello(name), ""] : []), `${lead}.`, "", title, ...rows.map(([k, v]) => `${k}: ${v}`), "", `${button}:`, link, "", "--", t.why(host), `${t.stop}: ${stop}`].join("\n"),
+    html: page({ lang, title: subject, preview: [lead, when].filter(Boolean).join(" · "), page: "#f3eee3", body, foot }),
+    text: [...(name ? [t.hello(name), ""] : []), `${lead}.`, "", title, ...rows.map(([k, v]) => `${k}: ${v}`), "", `${button}:`, link, "", "--", t.why(host, address), `${t.stop}: ${stop}`, `${t.report}: ${report}`].join("\n"),
   };
 }
 

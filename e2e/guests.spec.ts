@@ -1,5 +1,5 @@
 import { mergePeople, parsePeople, toPhone } from "@/lib/guests";
-import { caps, give, left, take } from "@/lib/email/limits";
+import { caps, give, left, take, type Tally } from "@/lib/email/limits";
 import { address, hostName, mailbox, plain } from "@/lib/email/safe";
 import { guestEmail } from "@/lib/email/template";
 import { LANGS } from "@/lib/model";
@@ -61,19 +61,24 @@ test("nobody twice, and nobody lost", () => {
 });
 
 test("daily limits hold for everyone at once", () => {
-  const who = { host: "h", card: "c", ip: "i" };
+  const who = { kind: "guest" as const, host: "h", card: "c", ip: "i" };
   const c = caps(100);
-  expect(c).toEqual({ all: 100, host: 60, card: 60, ip: 80 });
+  expect(c).toEqual({ all: 100, known: 10, enter: 20, guests: 70, host: 60, card: 60, ip: 70, codes: 15, codeIp: 6 });
   const one = take({}, who, Array.from({ length: 70 }, (_, i) => `p${i}`), 100);
   expect(one.ok.filter(Boolean)).toHaveLength(60);
   expect(left(one.tally, who, 100)).toBe(0);
-  // another host elsewhere gets what's left of the day, not more
-  const two = take(one.tally, { host: "h2", card: "c2", ip: "i2" }, Array.from({ length: 70 }, (_, i) => `q${i}`), 100);
-  expect(two.ok.filter(Boolean)).toHaveLength(40);
+  // another host elsewhere gets what's left for invitations, not more
+  const two = take(one.tally, { kind: "guest", host: "h2", card: "c2", ip: "i2" }, Array.from({ length: 70 }, (_, i) => `q${i}`), 100);
+  expect(two.ok.filter(Boolean)).toHaveLength(10);
+  // and people still get in: codes have a part of their own, and browsers where they already did, another
+  const codes = (kind: "enter" | "known", n: number, from: Tally) => { let t = from; return { ok: Array.from({ length: n }, (_, i) => { const r = take(t, { kind, ip: `x${i}` }, [`z${i}`], 100); t = r.tally; return r.ok[0]; }).filter(Boolean).length, get tally() { return t; } }; };
+  const strangers = codes("enter", 50, two.tally);
+  expect(strangers.ok).toBe(20);
+  expect(codes("known", 50, strangers.tally).ok).toBe(10);
   expect(left(give(one.tally, who, ["p0", "p1"], 100), who, 100)).toBe(2);
   // one person can't be flooded from many invitations
   let t = {};
-  const got = Array.from({ length: 6 }, (_, i) => { const r = take(t, { host: `h${i}`, card: `c${i}`, ip: `i${i}` }, ["victim"], 1000); t = r.tally; return r.ok[0]; });
+  const got = Array.from({ length: 6 }, (_, i) => { const r = take(t, { kind: "guest", host: `h${i}`, card: `c${i}`, ip: `i${i}` }, ["victim"], 1000); t = r.tally; return r.ok[0]; });
   expect(got).toEqual([true, true, true, true, false, false]);
 });
 
@@ -92,12 +97,12 @@ test("what people write can't add links, headers or markup to an email", () => {
     heading: { text: "<img src=x onerror=1> visita evil.com" }, place: { name: "\"><a href=https://evil.com>aquí</a>", address: "www.evil.com" }, signature: { text: "Vera" },
   });
   for (const lang of LANGS) for (const kind of ["invite", "remind"] as const) {
-    const link = "https://magic-envelope.com/c/abcdefghij?g=leo001", stop = "https://magic-envelope.com/stop?t=x&l=es";
-    const m = guestEmail({ card: { ...card, lang } as never, guest: "<b>Leo</b> http://evil.com", host: "Vera", kind, link, stop, asks: true });
+    const link = "https://magic-envelope.com/c/abcdefghij?g=leo001", stop = "https://magic-envelope.com/stop?t=x&l=es", report = "https://magic-envelope.com/report?t=x&l=es";
+    const m = guestEmail({ card: { ...card, lang } as never, guest: "<b>Leo</b> http://evil.com", host: "Vera", address: "vera@example.com", kind, link, stop, report, asks: true });
     const links = [...m.html.matchAll(/href="([^"]*)"/g)].map((x) => x[1].replaceAll("&#38;", "&"));
-    expect(links).toEqual([link, stop]);
+    expect(links).toEqual([link, stop, report]);
     expect(m.html).not.toMatch(/<img|<b>|onerror=1>|evil\.com/);
-    expect(m.text.match(/https?:\/\/\S+/g)).toEqual([link, stop]);
+    expect(m.text.match(/https?:\/\/\S+/g)).toEqual([link, stop, report]);
     expect(m.subject).not.toMatch(/evil\.com|[\r\n]/);
     expect(m.html).toContain(`lang="${lang}"`);
   }

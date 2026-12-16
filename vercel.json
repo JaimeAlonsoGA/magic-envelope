@@ -4,5 +4,11 @@
     "deploymentEnabled": {
       "main": false
     }
+  },
+  "schedules": {
+    "cleanup": {
+      "schedule": "20 * * * *",
+      "path": "/api/cleanup"
+    }
   }
 }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getDraft, patchDraft } from "@/lib/drafts";
+import { hostName } from "@/lib/email/safe";
 import { channelOf } from "@/lib/guests";
 import { useLang } from "@/lib/locale";
 import type { Draft, MailState } from "@/lib/model";
@@ -26,7 +27,7 @@ type Outcome = "sent" | "already" | "busy" | "unreachable" | "later" | "soon" | 
 type Status = { available: boolean; left?: number; guests?: { id: string; state: "sending" | "sent" | "failed" | "unreachable"; at: number; invited?: number; reminded?: number }[] };
 export type CodeError = keyof InviteText["codeError"];
 /** How the last round went, until the next one. */
-type Report = { sent: number; later: number; failed: string[]; kind: MailKind };
+type Report = { sent: number; later: number; failed: string[]; kind: MailKind; /** We stopped this host: trying again does nothing. */ blocked?: boolean };
 const BATCH = 10;
 
 /** The email address written for a guest, if it's the way to reach them. */
@@ -130,6 +131,7 @@ export function useEmail(draft: Draft, pub: ReturnType<typeof usePublish>) {
           return;
         }
         if (r?.status === 503) { setOn(false); return; }
+        if (body?.error === "blocked") out.blocked = true;
         if (!r?.ok || !body?.results) { out.failed.push(...now, ...rest); break; } // the rest would fail the same way
         for (const { id: gid, email } of guests) {
           const what = body.results[gid] ?? "failed";
@@ -163,7 +165,7 @@ export function useEmail(draft: Draft, pub: ReturnType<typeof usePublish>) {
   };
   const askCode = async (name: string, email: string) => {
     const next = { name: name.trim(), email: email.trim().toLowerCase() };
-    if (!/\p{L}/u.test(next.name) || /[@<>"/\\]|\p{L}\.\p{L}{2}/u.test(next.name)) { setError("name"); return; }
+    if (!hostName(next.name) || /[@<>"/\\]|\p{L}\.\p{L}{2}/u.test(next.name)) { setError("name"); return; }
     // the same confirmed address with another name needs no code
     if (next.email === host.email && host.pass) { done({ ...host, name: next.name }); return; }
     if (await post("code", { email: next.email, lang })) { setHost({ ...next, pass: "" }); setStep("code"); }

@@ -1,23 +1,39 @@
 /**
  * How many emails may leave in a day. One tally per UTC day holds every count, so a single atomic write
  * checks all the limits at once and two requests can't both take the last place.
+ *
+ * The day is split in three parts that can't take from each other: invitations, codes to sign in, and codes to
+ * sign in from a browser that already did. However many of one kind somebody asks for, the others still go out.
  */
 export type Tally = Record<string, number>;
 
-/** One person is never written to more than this in a day, whoever asks. */
+/** One person is never written to more than this in a day, whoever asks: emails from hosts, and codes to send. */
 export const PER_RECIPIENT = 4;
 
 /** Everything follows from the provider's daily cap: no single host, invitation or connection can use it all. */
 export function caps(daily: number) {
-  const share = Math.max(1, Math.min(300, Math.floor(daily * 0.6)));
-  return { all: daily, host: share, card: share, ip: Math.max(1, Math.min(400, Math.floor(daily * 0.8))) };
+  const known = Math.max(1, Math.floor(daily * 0.1)), enter = Math.max(1, Math.floor(daily * 0.2));
+  const guests = Math.max(1, daily - known - enter);
+  const share = Math.max(1, Math.min(300, guests, Math.floor(daily * 0.6)));
+  return { all: daily, known, enter, guests, host: share, card: share, ip: Math.max(1, Math.min(400, guests)), codes: Math.max(1, Math.floor(daily * 0.15)), codeIp: Math.max(3, Math.min(30, Math.floor(enter * 0.3))) };
 }
 
-export type Asker = { host?: string; card?: string; ip: string };
-const keysOf = (who: Asker, daily: number): [string, number][] => {
+/**
+ * guest: an invitation or a reminder. send: the code that proves a host's address. enter: a code to sign in.
+ * known: the same, asked from a browser where that address already signed in.
+ */
+export type Asker = { kind: "guest" | "send" | "enter" | "known"; host?: string; card?: string; ip: string };
+function keysOf(who: Asker, daily: number): [string, number][] {
   const c = caps(daily);
-  return [["all", c.all], [`i:${who.ip}`, c.ip], ...(who.host ? [[`h:${who.host}`, c.host] as [string, number]] : []), ...(who.card ? [[`c:${who.card}`, c.card] as [string, number]] : [])];
-};
+  if (who.kind === "known") return [["all", c.all], ["known", c.known]];
+  if (who.kind === "enter") return [["all", c.all], ["enter", c.enter], [`e:${who.ip}`, c.codeIp]];
+  // inside the part of invitations, and never most of it: hosts already confirmed can go on sending
+  if (who.kind === "send") return [["all", c.all], ["guests", c.guests], ["codes", c.codes], [`o:${who.ip}`, c.codeIp]];
+  return [["all", c.all], ["guests", c.guests], [`i:${who.ip}`, c.ip], ...(who.host ? [[`h:${who.host}`, c.host] as [string, number]] : []), ...(who.card ? [[`c:${who.card}`, c.card] as [string, number]] : [])];
+}
+/** What a mailbox gets is counted apart too. For codes to sign in, lib/verify.server.ts counts. */
+const boxOf = (who: Asker, r: string): [string, number][] =>
+  who.kind === "guest" ? [[`r:${r}`, PER_RECIPIENT]] : who.kind === "send" ? [[`s:${r}`, PER_RECIPIENT]] : [];
 
 /** How many more this asker can send today. */
 export const left = (tally: Tally, who: Asker, daily: number) =>
@@ -27,7 +43,7 @@ export const left = (tally: Tally, who: Asker, daily: number) =>
 export function take(tally: Tally, who: Asker, recipients: string[], daily: number): { tally: Tally; ok: boolean[] } {
   const next = { ...tally }, keys = keysOf(who, daily);
   const ok = recipients.map((r) => {
-    const all: [string, number][] = [...keys, [`r:${r}`, PER_RECIPIENT]];
+    const all = [...keys, ...boxOf(who, r)];
     if (all.some(([k, max]) => (next[k] ?? 0) >= max)) return false;
     for (const [k] of all) next[k] = (next[k] ?? 0) + 1;
     return true;
@@ -38,6 +54,6 @@ export function take(tally: Tally, who: Asker, recipients: string[], daily: numb
 /** Gives back the places of emails that never left. */
 export function give(tally: Tally, who: Asker, recipients: string[], daily: number): Tally {
   const next = { ...tally };
-  for (const r of recipients) for (const k of [...keysOf(who, daily).map(([x]) => x), `r:${r}`]) next[k] = Math.max(0, (next[k] ?? 0) - 1);
+  for (const r of recipients) for (const [k] of [...keysOf(who, daily), ...boxOf(who, r)]) next[k] = Math.max(0, (next[k] ?? 0) - 1);
   return next;
 }

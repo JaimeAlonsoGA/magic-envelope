@@ -48,7 +48,8 @@ create table letter (
   published_id text unique,          -- whoever owns this row can change that link, without its edit key
   locked boolean not null default false, -- edit links turned off: only the account opens it
   doc text not null,                 -- where in Blob the working copy is
-  images text[] not null default '{}',
+  images text[] not null default '{}', -- pictures it shows
+  pics text[] not null default '{}', -- every picture it has shown: they go with it
   people text not null,              -- encrypted: guests, their contacts, and who was written to
   updated_at timestamptz not null default now(),
   primary key (account_id, id)

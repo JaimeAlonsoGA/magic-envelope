@@ -68,7 +68,9 @@ test("a session ends by itself, with the account, and everywhere at once", async
   const first = jar.get("me-session")!;
   jar = new Map(); await session.openSession(a.id);
   await session.closeSession(await session.readSession(), true);
-  expect(jar.size).toBe(0);
+  expect([...jar.keys()], "only that this address got in from here").toEqual(["me-known"]);
+  expect(await session.knows("b@example.com")).toBe(true);
+  expect(await session.knows("a@example.com")).toBe(false);
   jar.set("me-session", first);
   expect(await session.readSession()).toBeNull();
   jar = new Map(); await session.openSession(a.id);

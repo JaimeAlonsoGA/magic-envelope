@@ -10,7 +10,10 @@ export async function POST(req: Request) {
   if (limited(req, "email-stop", 60, 60 * 60 * 1000)) return new Response(null, { status: 429 });
   const q = new URL(req.url).searchParams, person = personOfToken(q.get("t"));
   if (!person) return new Response(null, { status: 400 });
-  if (q.get("again") === "1") return new Response(null, { status: (await resume(person)) ? 204 : 409 });
+  if (q.get("again") === "1") {
+    await resume(person);
+    return new Response(null, { status: 204 });
+  }
   await stop(person, "asked");
   return new Response(null, { status: 200 });
 }

@@ -17,7 +17,7 @@ const keep = { ...process.env }, realFetch = globalThis.fetch, realNow = Date.no
 test.afterEach(() => { for (const k of ["RESEND_API_KEY", "RESEND_WEBHOOK_SECRET", "EMAIL_SECRET", "EMAIL_OUTBOX", "VERCEL", "NODE_ENV"]) { if (keep[k] === undefined) delete process.env[k]; else (process.env as Record<string, string>)[k] = keep[k]!; } globalThis.fetch = realFetch; Date.now = realNow; });
 const env = (e: Record<string, string>) => Object.assign(process.env, { RESEND_API_KEY: "", RESEND_WEBHOOK_SECRET: "", EMAIL_SECRET: "", EMAIL_OUTBOX: "", VERCEL: "", NODE_ENV: "production" }, e);
 const ready = { RESEND_API_KEY: "re_test", RESEND_WEBHOOK_SECRET: `whsec_${hook.toString("base64")}`, EMAIL_SECRET: "x".repeat(32) };
-const mail = { key: "k1", to: "leo@example.com", from: { name: "Vera via Magic Envelope", address: "invitations@magic-envelope.com" }, replyTo: "vera@example.com", subject: "s", html: "h", text: "t", tags: { letter: "abc" } };
+const mail = { key: "k1", to: "leo@example.com", from: { name: "Magic Envelope", address: "invitations@magic-envelope.com" }, replyTo: "vera@example.com", subject: "s", html: "h", text: "t", tags: { letter: "abc" } };
 
 test("email is off unless it's fully set up, and never an outbox in production", () => {
   env({}); expect(provider()).toBeNull();
@@ -36,7 +36,7 @@ test("Resend: what is sent, and what each answer means", async () => {
   expect(await go([200, { id: "1" }])).toBe("sent");
   expect(calls[0].url).toBe("https://api.resend.com/emails");
   expect(calls[0].init.headers).toMatchObject({ "idempotency-key": "k1" });
-  expect(JSON.parse(calls[0].init.body as string)).toMatchObject({ from: "\"Vera via Magic Envelope\" <invitations@magic-envelope.com>", to: ["leo@example.com"], reply_to: "vera@example.com", tags: [{ name: "letter", value: "abc" }] });
+  expect(JSON.parse(calls[0].init.body as string)).toMatchObject({ from: "\"Magic Envelope\" <invitations@magic-envelope.com>", to: ["leo@example.com"], reply_to: "vera@example.com", tags: [{ name: "letter", value: "abc" }] });
   expect(await go([429, { name: "rate_limit_exceeded" }, { "retry-after": "0.01" }], [200, {}])).toBe("sent");
   expect(await go([429, { name: "daily_quota_exceeded" }])).toBe("full");
   expect(await go([409, { name: "invalid_idempotent_request" }])).toBe("sent");
@@ -66,16 +66,19 @@ test("the webhook only listens to the provider", async () => {
 
 test("codes: short life, few tries, one use, and only for what they were asked", async () => {
   const who = `host-${randomBytes(5).toString("hex")}@example.com`;
+  const me = { browser: "b1", ip: "1" };
   const other = "sign-in" as never; // a purpose that doesn't exist yet
-  const first = await newCode("send", who);
+  const first = await newCode("send", who, me);
   if (!("code" in first)) throw new Error("no code");
-  expect(await newCode("send", who)).toEqual({ error: "soon" });
-  expect(await confirm(other, who, first.code)).toEqual({ error: "expired" });
+  expect(await newCode("send", who, me)).toEqual({ error: "soon" });
+  expect(await confirm(other, who, first.code, "b1")).toEqual({ error: "expired" });
   const wrong = first.code === "000000" ? "000001" : "000000";
-  expect(await confirm("send", who, wrong)).toEqual({ error: "wrong" });
-  const ok = await confirm("send", who, first.code);
+  expect(await confirm("send", who, wrong, "b1")).toEqual({ error: "wrong" });
+  expect(await confirm("send", who, first.code, "b2")).toEqual({ error: "expired" }); // another browser
+  expect(await confirm("send", who, first.code, undefined)).toEqual({ error: "expired" });
+  const ok = await confirm("send", who, first.code, "b1");
   if (!("pass" in ok)) throw new Error("no pass");
-  expect(await confirm("send", who, first.code)).toEqual({ error: "expired" }); // once
+  expect(await confirm("send", who, first.code, "b1")).toEqual({ error: "expired" }); // once
   expect(await confirmed("send", who, ok.pass)).toBe(true);
   expect(await confirmed(other, who, ok.pass)).toBe(false);
   expect(await confirmed("send", "someone@example.com", ok.pass)).toBe(false);
@@ -84,19 +87,19 @@ test("codes: short life, few tries, one use, and only for what they were asked",
   let t = realNow();
   Date.now = () => t;
   t += 60_000;
-  const second = await newCode("send", who);
+  const second = await newCode("send", who, me);
   if (!("code" in second)) throw new Error("no code");
   t += 11 * 60_000;
-  expect(await confirm("send", who, second.code)).toEqual({ error: "expired" });
-  const third = await newCode("send", who);
+  expect(await confirm("send", who, second.code, "b1")).toEqual({ error: "expired" });
+  const third = await newCode("send", who, me);
   if (!("code" in third)) throw new Error("no code");
   const bad = third.code === "000000" ? "000001" : "000000";
   const tries = [];
-  for (let i = 0; i < 5; i++) tries.push(await confirm("send", who, bad));
+  for (let i = 0; i < 5; i++) tries.push(await confirm("send", who, bad, "b1"));
   expect(tries.map((x) => ("error" in x ? x.error : ""))).toEqual(["wrong", "wrong", "wrong", "wrong", "tries"]);
-  expect(await confirm("send", who, third.code)).toEqual({ error: "tries" });
+  expect(await confirm("send", who, third.code, "b1")).toEqual({ error: "tries" });
   t += 60_000;
-  expect(await newCode("send", who)).toHaveProperty("code");
+  expect(await newCode("send", who, me)).toHaveProperty("code");
   t += 60_000;
-  expect(await newCode("send", who)).toEqual({ error: "limit" }); // four in an hour
+  expect(await newCode("send", who, me)).toEqual({ error: "limit" }); // four in an hour
 });

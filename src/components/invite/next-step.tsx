@@ -84,7 +84,8 @@ export function NextStep({ todo, run, guests, mail, delivery: d, onStart, onOpen
       <div role="status" className="space-y-1 empty:hidden">
         {r && r.sent > 0 && <p>{t.sent(r.sent)}</p>}
         {r && r.later > 0 && <p>{t.later(r.later)}</p>}
-        {r && r.failed.length > 0 && (
+        {r?.blocked && <p className="text-wax">{t.blocked}</p>}
+        {r && !r.blocked && r.failed.length > 0 && (
           <p className="flex flex-wrap items-center gap-x-3 text-wax">
             <span className="min-w-0 break-words">{t.failed(names(r.failed))}</span>
             <button type="button" className="min-h-11 text-violet underline-offset-4 hover:underline" onClick={() => mail.send(r.failed, r.kind)}>{t.retry}</button>

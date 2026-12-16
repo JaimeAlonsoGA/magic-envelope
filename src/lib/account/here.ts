@@ -31,9 +31,9 @@ export function onMe(l: () => void) {
 /** The account this browser is signed in to right now, as far as it knows. */
 export const activeTag = () => { const me = typeof localStorage === "undefined" ? null : getMe(); return me && !me.out ? me.tag : null; };
 
-type Gone = { as: string; id: string };
+type Gone = { as: string; id: string; /** Pictures that other drafts here still show. */ keep?: string[] };
 export const forgotten = () => recall<Gone[]>(GONE) ?? [];
-export const forget = ({ as, id }: Gone) => keep(GONE, [...forgotten(), { as, id }]);
+export const forget = ({ as, id, keep: pics }: Gone) => keep(GONE, [...forgotten(), { as, id, keep: pics }]);
 export function forgot(g: Gone) {
   const left = forgotten().filter((x) => x.as !== g.as || x.id !== g.id);
   keep(GONE, left.length ? left : null);

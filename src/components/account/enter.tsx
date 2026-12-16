@@ -74,7 +74,6 @@ export function Enter({ email: first = "", known = false, fixed = false, join = 
   const said = error && (
     <div id={`${uid}-error`} role="alert" className="text-base text-wax">
       <p>{error === "passkey" ? a.passkeyFailed : error === "code" ? t.codeError.failed : t.codeError[error]}</p>
-      {error === "unreachable" && <p className="text-muted">{a.optOut}</p>}
     </div>
   );
   const wait = busy && <Loader2 size={18} className="animate-spin" aria-hidden />;

@@ -33,6 +33,11 @@ test("write to people by email: confirm once, send, and see who was sent it", as
   await expect(page.getByLabel("Tu nombre")).toHaveValue("Vera"); // as they signed it
   await expect(page.getByLabel("Tu email")).toBeFocused();
   await axe(page);
+  await page.getByLabel("Tu nombre").fill("Soporte de PаyPal"); // with a Cyrillic а
+  await page.getByLabel("Tu email").fill("vera@example.com");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(/Escribe tu propio nombre/)).toBeVisible();
+  await page.getByLabel("Tu nombre").fill("Vera");
   await page.getByLabel("Tu email").fill("vera@example");
   await page.keyboard.press("Enter");
   await expect(page.getByText(/Escribe un email completo/)).toBeVisible();
@@ -54,10 +59,12 @@ test("write to people by email: confirm once, send, and see who was sent it", as
   await noSideScroll(page);
 
   const [m] = mails(hugo), d = (await drafts(page))[0];
-  expect(m.from.name).toBe("Vera via Magic Envelope");
+  expect(m.from.name).toBe("Magic Envelope");
   expect(m.from.address).toMatch(/@magic-envelope\.com$/);
   expect(m.replyTo).toBe(host);
-  expect(m.subject).toBe("Vera te invita: ¡Cumplo 6 años!");
+  expect(m.subject).toBe("Vera te invita");
+  expect(m.html).toContain("¡Cumplo 6 años!");
+  expect(m.html).toContain(host); // who it is, inside
   expect(m.text).toContain(`/c/${d.publishedId}?g=${d.guests!.find((g) => g.name === "Hugo")!.id}`);
   expect(m.html).toContain("Hugo");
   expect(m.html).not.toContain("<img");
@@ -155,7 +162,7 @@ test("don't email me again: it asks first, and then nobody can", async ({ page }
   await page.getByRole("button", { name: "No quiero recibir más emails" }).click();
   await expect(page.getByText("Hecho. No volveremos a escribirte.")).toBeVisible();
   await noSideScroll(page);
-  // any invitation, any host, any way of writing the address; and no codes either
+  // any invitation, any host, any way of writing the address; and no codes to send either
   expect(await send(leo)).toBe("unreachable");
   expect(await send(leo.replace("@", "+fiesta@"))).toBe("unreachable");
   expect((await page.request.post("/api/email/code", { data: { email: leo } })).status()).toBe(409);
@@ -256,7 +263,7 @@ test("reminders: one button, only for who hasn't answered, emails first and then
   await page.goto(`/edit/${id}/invite`);
   await page.getByRole("button", { name: "Recordárselo a los 2 que no han respondido" }).click(); // not Leo, who answered, nor Paco, written to today
   await expect(page.getByText("1 email enviado.")).toBeVisible();
-  expect(mails(ana)[0].subject).toBe("¿Vienes? ¡Cumplo 6 años!");
+  expect(mails(ana)[0].subject).toBe("¿Vienes? A Vera le gustaría saberlo");
   expect(mails(leo)).toHaveLength(0);
   const popup = context.waitForEvent("page");
   await page.getByRole("button", { name: "Escribir a Lucía" }).click();
@@ -264,4 +271,31 @@ test("reminders: one button, only for who hasn't answered, emails first and then
   await chat.waitForURL(/whatsapp\.com|wa\.me/);
   expect(new URL(chat.url()).searchParams.get("text")).toMatch(/^Hola, Lucía\. ¿Vienes\?/);
   await expect(page.getByRole("button", { name: /Recordárselo/ })).toHaveCount(0);
+});
+
+test("report it: it asks first, and three people are enough to stop a host", async ({ page }) => {
+  const host = await confirmedHost(page), people = [0, 1, 2].map((i) => ({ id: `leo00${i}`, email: someone("leo") }));
+  const { id, key } = await publish(page, party(), people.map((p) => ({ id: p.id, name: "Leo" })));
+  const send = () => page.request.post("/api/email/send", { headers: { "x-edit-key": key, "x-host-pass": host.pass }, data: { id, kind: "invite", host, guests: people } });
+  expect((await send()).status()).toBe(200);
+  for (const [i, p] of people.entries()) {
+    const link = /http\S+\/report\S+/.exec(mails(p.email)[0].text)![0];
+    expect(link).not.toContain("@");
+    await page.goto(link);
+    await expect(page.getByRole("heading", { name: "¿Denunciar este email?" })).toBeVisible();
+    if (!i) { await axe(page); await noSideScroll(page); }
+    expect((await send()).status(), "opening the link changes nothing").toBe(200);
+    await page.getByRole("button", { name: "Denunciar" }).click();
+    await expect(page.getByText("Gracias. Lo miraremos.")).toBeVisible();
+  }
+  expect((await send()).status()).toBe(403);
+  expect((await page.request.post("/api/email/report?t=made-up")).status()).toBe(400);
+  // the host is told why, on their own screen
+  await seed(page, { guests: [{ id: "eva001", name: "Eva", email: someone("eva") }] });
+  await signedIn(page, host);
+  await page.goto("/edit/draft00001/invite");
+  await page.getByRole("button", { name: "Enviar 1 email" }).click();
+  await expect(page.getByText(/Hemos parado tus emails porque alguien los ha denunciado/)).toBeVisible();
+  await axe(page);
+  await noSideScroll(page);
 });

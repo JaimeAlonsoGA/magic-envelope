@@ -48,7 +48,7 @@ const handler = createMcpHandler((server) => {
 
   server.registerTool("delete_letter", {
     title: "Delete a letter",
-    description: "Delete a letter for good (needs its editKey): its links stop working, and guest names, RSVP answers, images and its app rating are erased.",
+    description: "Delete a letter for good (needs its editKey): its links stop working, and guest names, RSVP answers, the images no other letter uses and its app rating are erased.",
     inputSchema: z.object({ id: z.string(), editKey: z.string() }),
   }, async ({ id, editKey }) => (await deleteLetter(id, editKey))
     ? { content: [{ type: "text" as const, text: "Deleted." }] }

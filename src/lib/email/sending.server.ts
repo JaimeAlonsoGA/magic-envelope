@@ -1,16 +1,15 @@
 import "server-only";
-import { after } from "next/server";
 import { asksRsvp } from "../blocks";
 import type { Card, PublicGuest } from "../model";
 import { SITE_URL } from "../site";
-import { listRsvps } from "../store.server";
+import { exists, listRsvps } from "../store.server";
 import { sweepVerify } from "../verify.server";
-import { names, read, remove, update } from "./db.server";
-import { give, left, take, type Asker, type Tally } from "./limits";
+import { names, read, remove, take, update } from "../records.server";
+import { give, left, take as takePlaces, type Asker, type Tally } from "./limits";
 import { dailyCap, fromAddress, provider, type Mail, type Sent } from "./provider.server";
+import { report, reportToken, sweepReports } from "./reports.server";
 import { keyed, personOf, stopToken } from "./secret.server";
 import { codeEmail, guestEmail } from "./template";
-import type { Purpose } from "../verify.server";
 import type { Lang } from "../model";
 
 /**
@@ -49,23 +48,22 @@ const ipId = (ip: string) => keyed(`ip:${dayPath()}`, ip).slice(0, 22);
 /* ───────────── Limits ───────────── */
 
 async function reserve(who: Asker, people: string[]): Promise<boolean[]> {
-  let ok: boolean[] = [], first = false;
+  let ok: boolean[] = [];
   await update<Tally>(dayPath(), (now) => {
-    first = !now;
-    const r = take(now ?? {}, who, people, dailyCap());
+    const r = takePlaces(now ?? {}, who, people, dailyCap());
     ok = r.ok;
     return r.tally;
   });
-  if (first) after(() => sweep().catch(() => console.error("email: sweep failed")));
   return ok;
 }
 const refund = (who: Asker, people: string[]) => (people.length ? update<Tally>(dayPath(), (now) => (now ? give(now, who, people, dailyCap()) : null)) : null);
 
-/** Once a day: counts older than yesterday, spent codes and finished passes go. */
-async function sweep() {
+/** Counts older than yesterday, spent codes, finished passes and old reports go. lib/cleanup.server.ts runs it. */
+export async function sweep() {
   const keep = [dayPath(), dayPath(Date.now() - DAY)];
   await remove((await names("mail/day/")).map((n) => n.name).filter((n) => !keep.includes(n)));
   await sweepVerify();
+  await sweepReports();
 }
 
 /* ───────────── "Don't email me again" ───────────── */
@@ -73,27 +71,36 @@ async function sweep() {
 type Stop = { why: "asked" | "bounced" | "complained"; at: number };
 export const stopped = async (person: string) => !!(await read<Stop>(stopPath(person)));
 export const stop = (person: string, why: Stop["why"]) => update<Stop>(stopPath(person), (now) => (now && now.why !== "asked" ? null : { why, at: Date.now() }));
-/** Taking it back, by the person who asked. An address that bounced or complained stays stopped. */
-export async function resume(person: string) {
-  const s = await read<Stop>(stopPath(person));
-  if (s && s.why !== "asked") return false;
-  await remove([stopPath(person)]);
-  return true;
-}
+/**
+ * Taking it back, by whoever has the link: it came in an email, so the address works, also if it once bounced or they
+ * marked one as spam. Resend keeps a list of its own after those; while it's there nothing arrives, and the next
+ * try tells us and stops it again (README).
+ */
+export const resume = (person: string) => take<Stop>(stopPath(person), () => true);
 
 /** The provider says it didn't arrive: the host sees that, and nothing more is sent to it. */
 export async function trouble(address: string, why: "bounced" | "complained", tags: Record<string, string>) {
   const person = personOf(address);
   await stop(person, why);
-  const { letter, guest } = tags;
+  const { letter, guest, host } = tags;
   if (!letter || !guest || !/^[\w-]{6,32}$/.test(letter)) return;
   await update<Ledger>(ledgerPath(letter), (now) => {
     const e = now?.guests[slot(guest)];
     return now && e?.to === person ? { guests: { ...now.guests, [slot(guest)]: { ...e, state: "unreachable", at: Date.now(), pending: undefined } } } : null;
   });
+  if (why === "complained" && /^[\w-]{43}$/.test(host ?? "")) await report({ letter, guest, host: host! }, person);
+}
+
+/** Someone reports an email they got. Their mailbox counts once, however many emails they report. */
+export async function reportFrom(about: { letter: string; guest: string; host: string }) {
+  const e = (await read<Ledger>(ledgerPath(about.letter)))?.guests[slot(about.guest)];
+  await report(about, e?.to);
 }
 
 /* ───────────── Sending ───────────── */
+
+/** Always us, and only us: whatever a host calls themselves is inside the email, never in who it comes from. */
+const FROM = () => ({ name: "Magic Envelope", address: fromAddress() });
 
 const headersFor = (person: string) => ({
   "List-Unsubscribe": `<${SITE_URL}/api/email/stop?t=${stopToken(person)}>`,
@@ -107,15 +114,15 @@ async function each<T>(list: T[], work: (x: T) => Promise<void>, at = 3) {
   await Promise.all(Array.from({ length: at }, async () => { for (let x = rest.shift(); x !== undefined; x = rest.shift()) await work(x); }));
 }
 
-/** The code that proves an address. It counts against the same limits as everything else. */
-export async function sendCode(address: string, code: string, lang: Lang, ip: string, purpose: Purpose = "send"): Promise<"sent" | "unreachable" | "full" | "failed"> {
+/** The code that proves an address. `kind` says which part of the day it comes out of. */
+export async function sendCode(address: string, code: string, lang: Lang, ip: string, kind: "send" | "enter" | "known"): Promise<"sent" | "unreachable" | "full" | "failed"> {
   const p = provider(), person = personOf(address);
   if (!p) return "failed";
-  const who = { ip: ipId(ip) };
+  const who: Asker = { kind, ip: ipId(ip) };
   if (!(await reserve(who, [person]))[0]) return "full";
   const r = await p.send({
-    key: `code/${keyed("mail", `${address}:${code}:${Date.now()}`)}`, to: address, from: { name: "Magic Envelope", address: fromAddress() },
-    ...codeEmail({ code, lang, purpose, stop: stopLink(person, lang) }), headers: headersFor(person),
+    key: `code/${keyed("mail", `${address}:${code}:${Date.now()}`)}`, to: address, from: FROM(),
+    ...codeEmail({ code, lang, purpose: kind === "send" ? "send" : "account", stop: stopLink(person, lang) }), headers: headersFor(person),
   });
   if (r !== "sent") await refund(who, [person]);
   return r === "sent" ? "sent" : r === "bad" ? "unreachable" : r === "full" ? "full" : "failed";
@@ -168,7 +175,7 @@ export async function sendToGuests({ id, card, guests, kind, ip, host, to }: Job
     return next;
   });
 
-  const who = { host: by, card: id, ip: ipId(ip) };
+  const who: Asker = { kind: "guest", host: by, card: id, ip: ipId(ip) };
   const results = new Map<string, Sent | "later">(mine.map((j) => [j.guest.id, "failed"]));
   let full = false;
   try {
@@ -178,9 +185,10 @@ export async function sendToGuests({ id, card, guests, kind, ip, host, to }: Job
     await each(going, async (j) => {
       if (full) { results.set(j.guest.id, "full"); return; }
       const mail: Mail = {
-        key: j.key, to: j.email, from: { name: `${host.name} via Magic Envelope`, address: fromAddress() }, replyTo: host.address,
-        ...guestEmail({ card, guest: j.guest.name, host: host.name, kind, link: `${SITE_URL}/c/${id}?g=${j.guest.id}`, stop: stopLink(j.person, card.lang), asks: asksRsvp(card) }),
-        headers: headersFor(j.person), tags: { letter: id, guest: j.guest.id },
+        key: j.key, to: j.email, from: FROM(), replyTo: host.address,
+        ...guestEmail({ card, guest: j.guest.name, host: host.name, address: host.address, kind, link: `${SITE_URL}/c/${id}?g=${j.guest.id}`, stop: stopLink(j.person, card.lang),
+          report: `${SITE_URL}/report?t=${reportToken({ letter: id, guest: j.guest.id, host: by })}&l=${card.lang}`, asks: asksRsvp(card) }),
+        headers: headersFor(j.person), tags: { letter: id, guest: j.guest.id, host: by },
       };
       const r = await p!.send(mail).catch((): Sent => "failed");
       if (r === "full") full = true;
@@ -202,6 +210,7 @@ export async function sendToGuests({ id, card, guests, kind, ip, host, to }: Job
       }
       return next;
     });
+    if (!(await exists(id))) await remove([ledgerPath(id)]); // deleted while these were going out
   }
   for (const j of mine) {
     const r = results.get(j.guest.id)!;
@@ -218,5 +227,5 @@ export async function sentStatus(id: string) {
 
 /** How many more emails this host can send today from here. */
 export async function leftToday(who: { address?: string; id: string; ip: string }) {
-  return left((await read<Tally>(dayPath())) ?? {}, { host: who.address ? hostId(who.address) : undefined, card: who.id, ip: ipId(who.ip) }, dailyCap());
+  return left((await read<Tally>(dayPath())) ?? {}, { kind: "guest", host: who.address ? hostId(who.address) : undefined, card: who.id, ip: ipId(who.ip) }, dailyCap());
 }

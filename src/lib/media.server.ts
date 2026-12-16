@@ -6,7 +6,7 @@ import { Agent, fetch } from "undici";
 import { hostOf, safeUrl } from "./actions";
 import { directImageUrl, isOwnImage } from "./media";
 import type { Block, Card } from "./model";
-import { deleteImage, readImage, saveImage } from "./store.server";
+import { readImage, saveImage } from "./store.server";
 
 const MAX_BYTES = 8_000_000;
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" };
@@ -119,12 +119,18 @@ async function fetchPublicImage(raw: string, hops = 0): Promise<{ buf: Uint8Arra
   }
 }
 
-async function cached(hash: string) {
+type Copy = { name: string; width: number; height: number; edge: number };
+/** The copies we have of a source, largest first. A later, sharper one may have another extension; letters keep the one they name. */
+async function cached(hash: string): Promise<Copy[]> {
+  const found: Copy[] = [];
   for (const ext of ["jpg", "png", "webp", "gif"]) {
     const name = `remote-${hash}.${ext}`;
-    if (await readImage(name)) return name;
+    const buf = await readImage(name);
+    if (!buf) continue;
+    const size = imageSize(buf);
+    found.push({ name, width: size?.width ?? 0, height: size?.height ?? 0, edge: size ? Math.max(size.width, size.height) : 1600 });
   }
-  return null;
+  return found.sort((a, b) => b.edge - a.edge);
 }
 
 /** File id of a Drive share link or an lh3 /d/<id> address, when there is one. */
@@ -186,19 +192,15 @@ export async function ingestRemoteImage(raw: string): Promise<{ src: string; wid
   const direct = directImageUrl(safe);
   const hash = createHash("sha256").update(direct).digest("hex").slice(0, 24);
   const drive = !!(driveFileId(safe) ?? driveFileId(direct));
-  const hit = await cached(hash);
-  if (hit) {
-    const buf = (await readImage(hit))!;
-    const size = imageSize(buf);
-    const edge = size ? Math.max(size.width, size.height) : 1600;
-    // A previous copy of a Drive link may be the tiny preview. Replace it when we can.
-    if (!drive || edge >= 900) return { src: `/api/file/${hit}`, width: size?.width ?? 0, height: size?.height ?? 0 };
-  }
+  const copies = await cached(hash);
+  const best = copies[0];
+  // A previous copy of a Drive link may be the tiny preview. Look for a better one when we can.
+  if (best && (!drive || best.edge >= 900)) return { src: `/api/file/${best.name}`, width: best.width, height: best.height };
   const got = await fetchBest(safe);
-  const name = `remote-${hash}.${EXT[got.type]}`;
-  if (hit && hit !== name) await deleteImage(hit);
-  const src = await saveImage(name, got.buf, got.type);
   const size = imageSize(got.buf);
+  if (best && size && Math.max(size.width, size.height) <= best.edge) return { src: `/api/file/${best.name}`, width: best.width, height: best.height };
+  const name = `remote-${hash}.${EXT[got.type]}`;
+  const src = await saveImage(name, got.buf, got.type, copies.some((c) => c.name === name));
   return { src, width: size?.width ?? 0, height: size?.height ?? 0 };
 }
 

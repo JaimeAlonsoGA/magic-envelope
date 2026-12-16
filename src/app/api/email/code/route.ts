@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { browserId } from "@/lib/account/http.server";
 import { provider } from "@/lib/email/provider.server";
 import { address } from "@/lib/email/safe";
 import { personOf } from "@/lib/email/secret.server";
@@ -18,8 +19,8 @@ export async function POST(req: Request) {
   const email = body.success ? address(body.data.email) : null;
   if (!body.success || !email) return fail("bad", 400);
   if (await stopped(personOf(email))) return fail("unreachable", 409);
-  const c = await newCode("send", email);
+  const c = await newCode("send", email, { browser: await browserId(), ip: ipOf(req) });
   if ("error" in c) return fail(c.error, 429);
-  const r = await sendCode(email, c.code, body.data.lang, ipOf(req));
+  const r = await sendCode(email, c.code, body.data.lang, ipOf(req), "send");
   return r === "sent" ? new Response(null, { status: 204 }) : fail(r, r === "full" ? 429 : r === "unreachable" ? 409 : 502);
 }

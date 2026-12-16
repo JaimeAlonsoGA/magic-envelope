@@ -19,6 +19,19 @@ Locally, without any keys, published cards and uploaded images are saved under `
 After a deploy that changes public pages, `node scripts/indexnow.mjs` tells Bing and the other IndexNow engines.
 What people do (letters from the app vs. agents, guest names, RSVPs, ratings per week) comes from the store, not from analytics: `node --env-file=.env.production.local scripts/funnel.mjs` (pull the file with `vercel env pull .env.production.local --environment=production`).
 
+### Cleaning up
+
+- **Pictures** can be in several letters: `pics/` in the store says which, and a picture goes with the last letter that uses it. One replaced in a letter goes about a day later, so undoing works. One uploaded and never used goes 90 days after the last time a browser with that draft was open.
+- **Deleting** writes down what there is to do (`todo/`) before starting. Whatever fails is tried again by the next requests and by `/api/cleanup`, which `schedules` in `vercel.json` calls every hour. It only does what is already due, so it needs no secret.
+- **The network** keeps a letter's pictures and previews for ten minutes at most (`lib/cache.ts`).
+- **Once, after deploying**: `node --env-file=.env.production.local --import ./scripts/ts.mjs scripts/pictures.mjs` writes down which pictures the earlier letters use. Until then theirs stay when they are deleted.
+
+### Firewall
+
+The limits above are per person and per day. A rule in Vercel's Firewall stops floods earlier: path `/api/account/code` or `/api/email/code`, method POST, rate limit of 10 requests in 10 minutes per IP, answer 429. Start it in Log mode.
+
+`pnpm test` checks deleting and simultaneous changes, on `.data/` and on an in-memory Vercel Blob.
+
 
 ## For agents
 
@@ -74,8 +87,12 @@ CAP_SERVER_URL=http://192.168.1.20:3000 pnpm cap:android   # or cap:ios (opens A
 Hosts can send each guest an email with their name and their own link. The three first variables are needed together; with any missing, the app says it can't send emails and opens them in the host's own mail instead. In `pnpm dev` without a key, they land in `.data/outbox` as `.json` and `.html`, codes included, and nothing leaves.
 
 - **Who can send**: whoever holds the letter's edit key and has confirmed their own address with a six-digit code (10 minutes, 5 tries). The text is fixed; from the letter it takes the title, date and place, cleaned of links and markup.
-- **Limits a day** (`lib/email/limits.ts`, UTC): the global cap; a host or an invitation, 60% of it and 300 at most; a connection, 80% and 400 at most; a mailbox, 4 from everyone. A guest gets an invitation once and a reminder a day at most, and none after answering.
-- **What is kept**: no address, only keyed hashes. Per letter, who was written to and when, deleted with it; opt-outs, bounces and complaints, for good (that's what honours them); counts, 2 days; codes, about a day; a host's confirmation, 90 days. Resend keeps addresses and content 30 days.
+- **Who it comes from**: always "Magic Envelope" and our address, with nothing a host wrote as the sender. The host's name and address are inside the email, and the address is the Reply-To. `hostName` (`lib/email/safe.ts`) refuses names that pass for a company, a bank or support, look-alike letters included. It makes phishing harder, not impossible.
+- **Reports**: every email has a link to say it isn't from someone they know (`/report`). When three different mailboxes report a host, or mark them as spam, that host can't send any more. `scripts/reports.mjs` lists them and stops or allows a host or a letter (the commands are at its top).
+- **Limits a day** (`lib/email/limits.ts`, UTC), as parts of the global cap that can't take from each other: 70% for invitations (a host or an invitation, 60% of the cap and 300 at most; codes to start sending, 15% of the cap), 20% for codes to sign in, and 10% for codes asked from a browser that already did. A mailbox gets 4 invitations from everyone. A guest gets an invitation once and a reminder a day at most, and none after answering.
+- **Codes** (`lib/verify.server.ts`) only work in the browser that asked for them, so nobody can use up another person's tries. An address gets 5 a day from each connection and 10 from all; a browser where it already got in has 8 of its own. A stranger with several connections can still use up what *new* browsers get that day; passkeys, open sessions and known browsers go on working.
+- **Opting out** stops invitations and reminders, never the sign-in codes that person asks for. `/stop` undoes it, also after a complaint. Resend keeps its own list of addresses that bounced or complained: those have to be removed in its dashboard too, or nothing arrives.
+- **What is kept**: no address, only keyed hashes. Reports, 90 days. Per letter, who was written to and when, deleted with it; opt-outs, bounces and complaints, for good (that's what honours them); counts, 2 days; codes, about a day; a host's confirmation, 90 days. Resend keeps addresses and content 30 days.
 - **Another provider**: implement `EmailProvider` in `lib/email/provider.server.ts`.
 
 ## Saving to an email
@@ -87,7 +104,7 @@ Nobody needs an account. Once an invitation is out there is one offer to save it
 - **Who can open a published letter**: its edit key, as always (agents, links to edit on another device), or the session of the account it is saved in. A key is checked once, when the letter is saved; the server never stores it, lists it or sends it to another device. The owner can turn the edit links off, and then only the account opens it. The API and MCP never look at cookies.
 - **Sessions**: an HttpOnly, SameSite=Strict cookie, kept as a hash, new every day; if an old one comes back the session ends. 90 days unused, a year at most. Every change needs our own `Origin`. Adding a passkey and deleting everything need a code or passkey from the last 15 minutes.
 - **Two devices** (`lib/account/merge.ts`): what only one changed is taken; guests are put together one by one; if both changed the invitation itself, the first to be saved keeps the link and the other stays as a copy, and both say so. Without a connection everything goes on in the browser and is saved later.
-- **Deleting everything** takes the published letters down too. Only the account's random id is kept, so other browsers know to clear their copies.
+- **Deleting everything** takes the published letters down too. If storage fails halfway, it goes on by itself (see "Cleaning up"). Only the account's random id is kept, so other browsers know to clear their copies.
 - **Privacy**: `/privacy` says all this to people (`lib/privacy.ts`). Keep it true. `RESPONSIBLE` and `CONTACT` are still to be filled in; until then the page shows the gaps and search engines are told to skip it.
 
 `next.config.ts` sends the part of a content security policy that can't break a page. Limiting where scripts come from is still to do: the pages are static, so it takes hashes or `'unsafe-inline'`, and letters embed Google Maps, YouTube, Spotify and SoundCloud and draw pictures from any address.

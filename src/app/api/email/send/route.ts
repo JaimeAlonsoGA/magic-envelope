@@ -3,9 +3,10 @@ import { proofOf } from "@/lib/account/access.server";
 import { asksRsvp, hasContent } from "@/lib/blocks";
 import { provider } from "@/lib/email/provider.server";
 import { address, hostName } from "@/lib/email/safe";
-import { leftToday, sendToGuests } from "@/lib/email/sending.server";
+import { hostBlocked } from "@/lib/email/reports.server";
+import { hostId, leftToday, sendToGuests } from "@/lib/email/sending.server";
 import { ipOf, limited } from "@/lib/ratelimit.server";
-import { loadCardForEdit, loadGuests } from "@/lib/store.server";
+import { isBlocked, loadCardForEdit, loadGuests } from "@/lib/store.server";
 import { confirmed } from "@/lib/verify.server";
 
 const Body = z.object({
@@ -32,6 +33,7 @@ export async function POST(req: Request) {
   const email = address(body.data.host.email), name = hostName(body.data.host.name);
   if (!email || !(await confirmed("send", email, req.headers.get("x-host-pass") ?? ""))) return fail("confirm", 401);
   if (!name) return fail("name", 400);
+  if ((await isBlocked(id)) || (await hostBlocked(hostId(email)))) return fail("blocked", 403);
   if (!hasContent(card)) return fail("empty", 409);
   if (kind === "remind" && !asksRsvp(card)) return fail("closed", 409);
 

@@ -91,7 +91,16 @@ export async function openSession(account: string) {
     await q("insert into session (id, account_id, hash) values ($1, $2, $3)", [nanoid(), account, hashOf(token)]);
   });
   await setCookie("session", token, IDLE_DAYS * DAY);
+  const [a] = await d.query<{ email: string }>("select email from account where id = $1", [account]);
+  if (a) await setCookie("known", knownMac(emailOf({ id: account, email: a.email })), MAX_DAYS * DAY);
 }
+
+/**
+ * This address already got in from this browser. It opens nothing; it only gives this browser its own allowance of
+ * codes, so a stranger asking for many doesn't leave out whose address it is. It stays after signing out.
+ */
+const knownMac = (address: string) => keyed("known", identity(address));
+export const knows = async (address: string) => same((await getCookie("known")) ?? "", knownMac(address));
 
 /** Gives the browser its next cookie. Only one of several requests at once does it. */
 export async function rotate(s: Session) {

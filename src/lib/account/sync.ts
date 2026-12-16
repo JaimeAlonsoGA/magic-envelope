@@ -123,7 +123,7 @@ async function round(down: boolean) {
   const tag = activeTag();
   if (!tag) return;
   for (const g of forgotten().filter((x) => x.as === tag)) {
-    await call(`letters/${g.id}`, "DELETE");
+    await call(`letters/${g.id}`, "DELETE", { keep: g.keep ?? [] });
     forgot(g);
   }
   if (down) await pull(tag);

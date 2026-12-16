@@ -18,10 +18,34 @@ export function plain(text: string, max: number): string {
 }
 
 export const HOST_NAME_MAX = 40;
-/** The name a host signs with. It sits in the From header, so nothing that could end or fake it. */
+/** The name a host signs with. It's read inside an email of ours, so it can't pass for us, a company or somebody's security team. */
 export function hostName(raw: string): string | null {
   const s = plain(raw, HOST_NAME_MAX).replace(/["<>@\\,;:()[\]]/g, " ").replace(/\s+/g, " ").trim();
-  return /\p{L}/u.test(s) && !/magic\s*envelope/i.test(s) ? s : null;
+  return /\p{L}/u.test(s) && !pretends(s) ? s : null;
+}
+
+/** Letters of other alphabets, and digits, that are read as a Latin one. */
+const LOOKS: Record<string, string> = Object.fromEntries(Object.entries({
+  a: "аαɑ4", b: "ьвβ8", c: "сϲ", d: "ԁ", e: "еєεҽ3", f: "ƒ", g: "ɡց9", h: "һнհ", i: "іιıї1|!", j: "јϳ", k: "кκ", l: "ӏⅼ", m: "мϻ", n: "пηո", o: "оοօ0", p: "рρ", q: "ԛ", r: "гᴦ", s: "ѕꜱ5$", t: "тτ7", u: "υսц", v: "νѵ", w: "ԝωшա", x: "хχ", y: "уγү", z: "ᴢ2",
+}).flatMap(([latin, like]) => [...like].map((c) => [c, latin])));
+/** How a word is read at a glance: no accents, no look-alikes, and l the same as i (PayPaI). */
+const read = (s: string) => [...s.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "")].map((c) => LOOKS[c] ?? c).join("").replaceAll("l", "i");
+
+/** Anywhere in the name, also with spaces or signs in between. Nobody's own name contains them. */
+const BRANDS = new RegExp("mag[iy][ck]+env|envelopemag|paypal|amazon|microsoft|netflix|facebook|instagram|whatsapp|mastercard|americanexpress|linkedin|coinbase|binance|revolut|bizum|caixabank|santanderbank|bbva|icloud|appleid|outlook|googlepay|googleteam|mercadopago|mercadolivre|westernunion|poste?italiane|deutschepost|agenciatributaria|hacienda|interpol|europol|tiktok|youtube|spotify|trustwallet|metamask".replaceAll("l", "i"));
+/** As a whole word: a surname could contain them. */
+const WORDS = new Set(("google gmail paypal ebay dhl fedex ups usps klarna stripe telegram resend vercel "
+  + "security seguridad securite seguranca sicurezza sicherheit support soporte suporte supporto assistenza helpdesk kundendienst kundenservice "
+  + "admin administrator administrador administrateur amministratore moderator webmaster postmaster noreply mailer system sistema "
+  + "billing facturacion facturation faturamento fatturazione verification verificacion verificacao verifica verifizierung "
+  + "bank banco banque banca sparkasse police policia polizia polizei official oficial officiel ufficiale offiziell").replaceAll("l", "i").split(" "));
+
+function pretends(name: string): boolean {
+  // half Latin, half Cyrillic or Greek inside one word: nobody is called that
+  if (name.split(/[^\p{L}\p{M}]+/u).some((w) => [/\p{Script=Latin}/u, /\p{Script=Cyrillic}/u, /\p{Script=Greek}/u, /\p{Script=Armenian}/u, /\p{Script=Cherokee}/u].filter((r) => r.test(w)).length > 1)) return true;
+  const seen = read(name), words = seen.split(/[^a-z]+/).filter(Boolean);
+  // "S e c u r i t y" is one word too
+  return BRANDS.test(words.join("")) || words.some((w) => WORDS.has(w)) || (words.length > 2 && words.every((w) => w.length === 1) && WORDS.has(words.join("")));
 }
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

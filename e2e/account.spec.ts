@@ -514,6 +514,19 @@ test("delete everything: asks again, the links die, and the other device is clea
   await context.close();
 });
 
+test("delete everything, with part of it failing: it says so, and the account is closed", async ({ page }) => {
+  await pair(page).then((p) => p.context.close());
+  await page.goto("/es");
+  await page.route("**/api/account", async (r) => (r.request().method() === "DELETE" ? r.fulfill({ status: 202, json: { left: true } }) : r.continue()));
+  await page.getByRole("button", { name: /@example\.com/ }).click();
+  const box = page.getByRole("dialog");
+  await box.getByRole("button", { name: "Borrar todo" }).click();
+  await box.getByRole("button", { name: "Sí, borrar todo" }).click();
+  await expect(box.getByText("Tu cuenta está cerrada. Borrar el resto está tardando más; sigue solo.")).toBeVisible();
+  await noSideScroll(page);
+  expect(await drafts(page)).toEqual([]);
+});
+
 /* ───────────── Without a database ───────────── */
 
 test("without a database it's the app of always, and offers nothing", async ({ page, baseURL }) => {

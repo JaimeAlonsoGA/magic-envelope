@@ -11,7 +11,7 @@ import { OCCASION } from "./occasions";
 import { guidePath, homePath } from "./paths";
 import { fromPreset } from "./presets";
 import { SITE_URL } from "./site";
-import { deleteCard, letterVersion, listRsvps, loadCardForEdit, loadGuests, saveCard, saveLetterRating } from "./store.server";
+import { createCard, deleteCard, letterVersion, listRsvps, loadCardForEdit, loadGuests, saveCard, saveLetterRating } from "./store.server";
 import { FONTS, STYLES, STYLE_IDS, type StyleId } from "./styles";
 import { BLOCK_LABEL, KIND_LABEL } from "./ui";
 
@@ -172,11 +172,10 @@ function mergeWarnings(guests: G[], extra: string[]) {
 export async function createLetter(raw: unknown): Promise<LetterLinks> {
   const input = LetterInput.parse(raw);
   const { card, warnings: imageWarnings } = await copyCardImages(build(input));
-  const id = nanoid(10), key = nanoid(32);
   const guests = input.guests.map((g) => ({ id: nanoid(6), name: g.name }));
-  await saveCard(id, card, key, guests, "api");
+  const { id, key, updatedAt } = await createCard(card, guests, "api");
   return {
-    ...links(id, key, guests, (await letterVersion(id)) ?? 0, card),
+    ...links(id, key, guests, updatedAt, card),
     ...mergeWarnings(guests, imageWarnings),
     rateOnce: { method: "POST", url: `${SITE_URL}/api/v1/letters/${id}/rating`, once: true },
   };
@@ -210,16 +209,25 @@ export function unwrapPatch(raw: unknown): unknown {
   return raw;
 }
 
-/** Change a published letter. Same links; only the fields sent change. */
+/**
+ * Change a published letter. Same links; only the fields sent change. If someone else changes it at the
+ * same time, this change is worked out again on top of theirs.
+ */
 export async function updateLetter(id: string, key: string, raw: unknown) {
-  const card = await loadCardForEdit(id, key);
-  if (!card) return null;
-  const { guests: list, addGuests, ...fields } = LetterPatch.parse(unwrapPatch(raw));
-  const built = build(fields, card);
-  const { card: next, warnings: imageWarnings } = await copyCardImages(built);
-  const guests = mergeGuests((await loadGuests(id)) ?? [], list, addGuests);
-  await saveCard(id, next, key, guests);
-  return { card: next, ...links(id, key, guests, (await letterVersion(id)) ?? 0, next), ...mergeWarnings(guests, imageWarnings) };
+  let patch: z.infer<typeof LetterPatch> | undefined;
+  for (let i = 0; i < 12; i++) {
+    const version = (await letterVersion(id)) ?? 0; // first: anything that changes after this is noticed on saving
+    const card = await loadCardForEdit(id, key);
+    if (!card) return null;
+    const { guests: list, addGuests, ...fields } = (patch ??= LetterPatch.parse(unwrapPatch(raw)));
+    const { card: next, warnings: imageWarnings } = await copyCardImages(build(fields, card));
+    const guests = mergeGuests((await loadGuests(id)) ?? [], list, addGuests);
+    const saved = await saveCard(id, next, key, guests, version);
+    if (!saved) return null;
+    if (saved !== "changed") return { card: next, ...links(id, key, guests, saved.updatedAt, next), ...mergeWarnings(guests, imageWarnings) };
+    await new Promise((ok) => setTimeout(ok, Math.random() * 100 * (i + 1)));
+  }
+  throw new ApiError(409, "busy", "The letter is being changed by someone else right now, so nothing was changed. Try again.");
 }
 
 /**
@@ -234,7 +242,7 @@ export async function rateLetter(id: string, key: string, raw: unknown) {
   return { stars, ...publicPages(card) };
 }
 
-/** Delete a letter for good (links stop working; guest names, answers and images are erased). */
+/** Delete a letter for good (links stop working; guest names, answers and the images no other letter uses are erased). */
 export const deleteLetter = (id: string, key: string) => deleteCard(id, key);
 
 /** Who answered what. Answers from the shared link have no guest id, only the name that person gave. */

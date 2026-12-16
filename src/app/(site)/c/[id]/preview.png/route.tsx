@@ -2,6 +2,7 @@ import { ImageResponse } from "next/og";
 import { cardStyle, envelopeOf } from "@/lib/envelope";
 import { STAMPS } from "@/lib/mail";
 import { ogFont } from "@/lib/og-fonts.server";
+import { SHORT } from "@/lib/cache";
 import { loadPublished } from "@/lib/store.server";
 
 const W = 1200, H = 630;
@@ -73,15 +74,11 @@ export async function GET(req: Request, ctx: RouteContext<"/c/[id]/preview.png">
     return new Response("Failed to generate the image", { status: 500 });
   }
   if (!bytes.byteLength) return new Response("Failed to generate the image", { status: 500 });
-  const fresh = data.updatedAt != null && q.get("v") === String(data.updatedAt);
-  const cache = fresh ? "public, max-age=31536000, immutable" : "public, max-age=86400";
-  const cdn = fresh ? "public, max-age=31536000, immutable" : "public, s-maxage=604800, stale-while-revalidate=86400";
   return new Response(new Uint8Array(bytes), {
     headers: {
       "content-type": "image/png",
       "content-length": String(bytes.byteLength),
-      "cache-control": cache,
-      "cdn-cache-control": cdn,
+      ...SHORT,
       "x-content-type-options": "nosniff",
     },
   });

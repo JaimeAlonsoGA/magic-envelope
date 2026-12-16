@@ -67,6 +67,7 @@ function write(next: Draft[]) {
 
 function subscribe(l: () => void) {
   listeners.add(l);
+  if (!asked) { asked = true; setTimeout(keepPictures, 3000); }
   const onStorage = (e: StorageEvent) => {
     if (e.key !== KEY) return;
     cache = null;
@@ -114,12 +115,37 @@ export const duplicateDraft = (id: string) => {
 /** The guest the editor and "View as guest" show the letter for: the first on the list. */
 export const exampleGuest = (d: Draft) => (d.guests ?? []).find((g) => g.name.trim());
 
+const pictures = (of: unknown) => [...(JSON.stringify(of) ?? "").matchAll(/\/api\/file\/([\w-]+\.\w+)/g)].map((m) => m[1]);
+
+const KEPT_KEY = "me:pictures", WEEK = 7 * 24 * 3600_000;
+/**
+ * Pictures no letter uses are cleared after a while, and the server can't see the drafts that are only here: once a
+ * week this browser says which pictures they have.
+ */
+function keepPictures() {
+  try {
+    if (Date.now() - Number(localStorage.getItem(KEPT_KEY) ?? 0) < WEEK) return;
+    const names = [...new Set(pictures([...read().filter((d) => !d.publishedId && !d.saved).map((d) => d.card), ...broken]))].slice(0, 200);
+    if (!names.length) return;
+    void fetch("/api/pictures", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ names }) })
+      .then((r) => { if (r.ok) localStorage.setItem(KEPT_KEY, String(Date.now())); }).catch(() => {});
+  } catch {}
+}
+let asked = false;
+
 /** Delete a letter here; a published one is also taken down (its links stop working). */
 export function deleteDraft(id: string) {
   const d = read().find((x) => x.id === id);
-  if (d?.saved?.v) forget(d.saved);
+  if (!d) return;
   write(read().filter((x) => x.id !== id));
-  if (d?.publishedId && d.editKey) void fetch(`/api/card/${d.publishedId}`, { method: "DELETE", headers: { "x-edit-key": d.editKey }, keepalive: true }).catch(() => {});
+  // A duplicate that isn't published yet shows the same pictures, and only this browser knows about it.
+  const others = new Set(pictures([...read().map((x) => x.card), ...broken]));
+  const keep = [...new Set(pictures(d.card))].filter((n) => others.has(n));
+  if (d.saved?.v) forget({ ...d.saved, keep });
+  if (!d.publishedId || !d.editKey) return;
+  void fetch(`/api/card/${d.publishedId}`, {
+    method: "DELETE", keepalive: true, headers: { "x-edit-key": d.editKey, "content-type": "application/json" }, body: JSON.stringify({ keep }),
+  }).catch(() => {});
 }
 
 /** Opens a published letter here. Guests come along with their ids, so their links stay the same. */

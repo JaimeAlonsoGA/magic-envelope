@@ -138,7 +138,7 @@ export async function leave({ clear, all }: { clear: boolean; all: boolean }): P
   if (!me.out) {
     await s.syncNow();
     if (clear && !s.allSaved(me.tag)) return "unsaved";
-    const r = await ask(`/session${all ? "?all=1" : ""}`, "DELETE");
+    const r = await ask(`/session?all=${all ? 1 : 0}&clear=${clear ? 1 : 0}`, "DELETE");
     if (!r.ok) return "failed";
   }
   if (clear) forgetHere(me, s);
@@ -151,13 +151,13 @@ function forgetHere(me: Me, s: Awaited<ReturnType<typeof sync>>) {
   try { localStorage.removeItem("me:host"); } catch {} // their name, address and permission to send
 }
 /** Deletes everything, on the server and here. */
-export async function deleteAll(): Promise<"ok" | "again" | "failed"> {
+export async function deleteAll(): Promise<"ok" | "left" | "again" | "failed"> {
   const me = getMe(), r = await ask("", "DELETE");
   if (!r.ok) return r.data.error === "again" ? "again" : "failed";
   if (me) forgetHere(me, await sync());
   setMe(null);
   set({ details: null });
-  return "ok";
+  return r.status === 202 ? "left" : "ok"; // closed; what is left goes by itself
 }
 
 /** Letters on this device that are in no account. Those of somebody else's account aren't offered to this one. */
