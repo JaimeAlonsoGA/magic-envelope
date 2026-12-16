@@ -21,7 +21,7 @@ import { fallbackName, splitName } from "@/lib/personalize";
 import { whenTime } from "@/lib/when";
 import { Stamp } from "../craft";
 import { Placeholder } from "../selectable";
-import { RsvpForm } from "./rsvp";
+import { RsvpForm, type RsvpKey } from "./rsvp";
 
 export type Ctx = {
   card: Card; style: Resolved; title: string; shareUrl: string; where?: string;
@@ -32,7 +32,7 @@ export type Ctx = {
   /** The block whose title is the page's own (h1): the first heading, when the letter is the page. */
   pageTitle?: string;
   /** On a guest's page: where an RSVP answer is recorded for the host. */
-  rsvpKey?: { id: string; g?: string };
+  rsvpKey?: RsvpKey;
 };
 
 /** Should this block show its digital actions here? Off in images/print, or when the block opts out. */

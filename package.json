@@ -9,6 +9,9 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test",
+    "test": "pnpm test:local && pnpm test:blob",
+    "test:local": "BLOB_READ_WRITE_TOKEN= BLOB_STORE_ID= node --import ./scripts/ts.mjs --test tests/*.test.mjs",
+    "test:blob": "FAKE_BLOB=1 BLOB_READ_WRITE_TOKEN=test BLOB_STORE_ID= node --import ./scripts/ts.mjs --test tests/*.test.mjs",
     "dev:lan": "next dev -H 0.0.0.0",
     "cap:sync": "cap sync",
     "cap:android": "cap sync android && cap open android",
@@ -39,7 +42,7 @@
     "lz-string": "^1.5.0",
     "mcp-handler": "^2.2.0",
     "nanoid": "^6.0.1",
-    "next": "16.3.8",
+    "next": "16.4.6",
     "puppeteer-core": "^25.12.0",
     "qrcode": "^1.5.4",
     "react": "19.2.8",
@@ -47,8 +50,8 @@
     "roughjs": "^4.6.6",
     "server-only": "^0.0.1",
     "sharp": "0.35.5",
-    "undici": "^8.11.2",
-    "zod": "^4.6.5"
+    "undici": "^8.14.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.5.2",
@@ -59,7 +62,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.3.8",
+    "eslint-config-next": "16.4.6",
     "tailwindcss": "^4",
     "typescript": "^5"
   },

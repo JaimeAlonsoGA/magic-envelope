@@ -1,9 +1,9 @@
-import { nanoid } from "nanoid";
 import { z } from "zod";
+import { refusal } from "@/lib/letter-size";
 import { copyCardImages } from "@/lib/media.server";
 import { Card, PublicGuest } from "@/lib/model";
 import { limited } from "@/lib/ratelimit.server";
-import { saveCard } from "@/lib/store.server";
+import { createCard, loadCardForEdit, saveCard } from "@/lib/store.server";
 
 const Body = z.object({
   card: Card,
@@ -17,18 +17,15 @@ export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "bad" }, { status: 400 });
 
-  let { id, key } = parsed.data;
-  if (!id || !key) {
-    id = nanoid(10);
-    key = nanoid(32);
-  }
-  const { card: stored } = await copyCardImages(parsed.data.card);
-  const { guests } = parsed.data;
-  if (!(await saveCard(id, stored, key, guests, "app"))) {
-    // Edit key doesn't match: publish as a brand-new card instead.
-    id = nanoid(10);
-    key = nanoid(32);
-    await saveCard(id, stored, key, guests, "app");
-  }
-  return Response.json({ id, key, card: stored });
+  const { id, key, guests } = parsed.data;
+  // before anything is copied or written
+  const tooBig = refusal(parsed.data.card);
+  const error = tooBig && refusal(parsed.data.card, id && key ? await loadCardForEdit(id, key) : null);
+  if (error) return Response.json({ error }, { status: 400 });
+  const { card } = await copyCardImages(parsed.data.card);
+  if (id && key && (await saveCard(id, card, key, guests))) return Response.json({ id, key, card });
+  if (tooBig) return Response.json({ error: tooBig }, { status: 400 }); // deleted meanwhile
+  // New, or the letter is gone, or the key isn't its own: a brand-new letter, with a new link.
+  const made = await createCard(card, guests, "app");
+  return Response.json({ id: made.id, key: made.key, card });
 }
