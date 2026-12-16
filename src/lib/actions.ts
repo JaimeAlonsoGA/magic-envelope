@@ -10,7 +10,8 @@ import { parseWhen } from "./when";
 export function safeUrl(raw: string | undefined): string | null {
   const s = raw?.trim();
   if (!s) return null;
-  if (s.startsWith("/") && !s.startsWith("//")) return s;
+  // a path of ours. Browsers read "/\\x", and "//x" with a tab or a line break in it, as another site
+  if (s.startsWith("/")) return /^\/[/\\]/.test(s.replace(/[\t\n\r]/g, "")) ? null : s;
   try {
     const u = new URL(/^[a-z][\w+.-]*:/i.test(s) ? s : `https://${s}`);
     return u.protocol === "https:" || u.protocol === "http:" ? u.href : null;

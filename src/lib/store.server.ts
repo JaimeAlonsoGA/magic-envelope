@@ -4,7 +4,7 @@ import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises"
 import path from "node:path";
 import { del, get, list, put } from "@vercel/blob";
 import { nanoid } from "nanoid";
-import { Card, PublicGuest, RSVP_ANSWERS, type RsvpAnswer } from "./model";
+import { Card, forGuests, PublicGuest, RSVP_ANSWERS, type RsvpAnswer } from "./model";
 import { picturesOf } from "./pictures";
 import { take, update } from "./records.server";
 
@@ -48,7 +48,7 @@ export async function loadCard(id: string): Promise<Card | null> {
 
 /**
  * A published letter as one guest sees it: the card plus *only* that guest's name.
- * The guest list itself never leaves the server.
+ * The guest list itself never leaves the server, and neither do contacts the host typed but isn't using.
  */
 export async function loadPublished(id: string, guestId?: string): Promise<{ card: Card; guestName?: string; updatedAt?: number } | null> {
   if (!/^[\w-]{6,32}$/.test(id)) return null;
@@ -56,7 +56,7 @@ export async function loadPublished(id: string, guestId?: string): Promise<{ car
   const parsed = Card.safeParse(raw?.card);
   if (!raw || !parsed.success) return null;
   const guest = guestId ? raw.guests?.find((g) => g.id === guestId) : undefined;
-  return { card: parsed.data, guestName: guest?.name, updatedAt: raw.updatedAt };
+  return { card: forGuests(parsed.data), guestName: guest?.name, updatedAt: raw.updatedAt };
 }
 
 const keyMatches = (raw: Stored, editKey: string) => !!editKey && timingSafeEqual(Buffer.from(raw.key), Buffer.from(hashKey(editKey)));

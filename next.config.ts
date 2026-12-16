@@ -37,6 +37,10 @@ const nextConfig: NextConfig = {
     // local letters and uploads; production reads Blob. Never ship a dev .data directory.
     "*": ["./.data/**"],
   },
+  async headers() {
+    // pictures of letters are as private as the letters: search engines don't list them
+    return ["/api/file/:name", "/api/media", "/api/v1/letters/:id/image", "/c/:id/preview.png"].map((source) => ({ source, headers: [{ key: "X-Robots-Tag", value: "noindex" }] }));
+  },
   async redirects() {
     // link previews moved to a route that can read the guest (?g=)
     return [

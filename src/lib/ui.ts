@@ -54,6 +54,7 @@ const en = {
   error: "Something went wrong. Try again.",
   limitReached: "Limit reached — try again in a while.",
   tooManyPictures: (n: number) => `Up to ${n} pictures. Remove some.`,
+  letterTooLong: "This letter is too long. Shorten it.",
   offline: "You're offline",
   to: "To",
   seal: "Seal",

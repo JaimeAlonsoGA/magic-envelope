@@ -17,7 +17,7 @@ Locally, without any keys, published cards and uploaded images are saved under `
 After a deploy that changes public pages, `node scripts/indexnow.mjs` tells Bing and the other IndexNow engines.
 What people do (letters from the app vs. agents, guest names, RSVPs, ratings per week) comes from the store, not from analytics: `node --env-file=.env.production.local scripts/funnel.mjs` (pull the file with `vercel env pull .env.production.local --environment=production`).
 
-A letter can have up to 100 different pictures (`lib/pictures.ts`), counted only in the fields that show one. Pictures can be in several letters: `pics/` in the store says which, and a picture goes with the last letter that uses it. Letters from before that was kept are written down by running `node --env-file=.env.production.local --import ./scripts/ts.mjs scripts/pictures.mjs` once after deploying; until then their pictures stay when they are deleted.
+A letter can have up to 100 different pictures (`lib/pictures.ts`), counted only in the fields that show one, and 250,000 characters in all (`lib/letter-size.ts`). Letters from before these limits can still be changed as long as they don't grow. Pictures can be in several letters: `pics/` in the store says which, and a picture goes with the last letter that uses it. Letters from before that was kept are written down by running `node --env-file=.env.production.local --import ./scripts/ts.mjs scripts/pictures.mjs` once after deploying; until then their pictures stay when they are deleted.
 
 `pnpm test` checks deleting and simultaneous changes, on `.data/` and on an in-memory Vercel Blob.
 

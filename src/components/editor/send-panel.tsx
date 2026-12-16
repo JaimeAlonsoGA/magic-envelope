@@ -22,7 +22,7 @@ import { ThanksCard } from "./thanks-card";
 /** Publishing is idempotent: same id + edit key overwrites the published copy (guest names included). */
 export function usePublish(draft: Draft | undefined, save: (p: Partial<Draft>, touch?: boolean) => void) {
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<false | "error" | "pictures">(false);
+  const [err, setErr] = useState<false | "error" | "pictures" | "long">(false);
   const stale = !!draft && (!draft.publishedAt || draft.updatedAt > draft.publishedAt);
 
   const run = async () => {
@@ -39,7 +39,8 @@ export function usePublish(draft: Draft | undefined, save: (p: Partial<Draft>, t
         }),
       });
       if (!r.ok) {
-        setErr((await r.json().catch(() => null))?.error === "pictures" ? "pictures" : "error");
+        const why = (await r.json().catch(() => null))?.error;
+        setErr(why === "pictures" || why === "long" ? why : "error");
         haptic("warn");
         return;
       }
@@ -102,7 +103,7 @@ export function SendPanel({ draft, pub, origin, save, initialTab, onAddGuests }:
         ) : (
           <>
             {!online && <span className="flex items-center gap-2 text-muted"><WifiOff size={16} /> {ui.offline}</span>}
-            {pub.err && <p className="text-sm text-wax">{pub.err === "pictures" ? ui.tooManyPictures(MAX_PICTURES) : ui.error}</p>}
+            {pub.err && <p className="text-sm text-wax">{pub.err === "pictures" ? ui.tooManyPictures(MAX_PICTURES) : pub.err === "long" ? ui.letterTooLong : ui.error}</p>}
             <SketchButton tone="wax" size="lg" disabled={!online} onClick={pub.run}><Send size={18} /> {ui.publish}</SketchButton>
           </>
         )}
@@ -127,7 +128,7 @@ export function SendPanel({ draft, pub, origin, save, initialTab, onAddGuests }:
           </SketchButton>
         )}
       </div>
-      {pub.err && <p className="text-sm text-wax">{pub.err === "pictures" ? ui.tooManyPictures(MAX_PICTURES) : ui.error}</p>}
+      {pub.err && <p className="text-sm text-wax">{pub.err === "pictures" ? ui.tooManyPictures(MAX_PICTURES) : pub.err === "long" ? ui.letterTooLong : ui.error}</p>}
 
       {/* any way of sending it (data-delivers) completes the story: then say thanks */}
       <div className="space-y-5" onClickCapture={(e) => (e.target as HTMLElement).closest("[data-delivers]") && setDelivered(true)}>
