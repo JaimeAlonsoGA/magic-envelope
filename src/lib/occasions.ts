@@ -25,11 +25,11 @@ export const OCCASION: Record<Kind, Occasion> = {
   },
   launch: {
     // what people send for a launch: a few words, the date it drops, and the link (no venue: most are online)
-    group: "leads", emoji: "🚀", seal: "icon:crown", blocks: ["image", "heading", "text", "countdown", "link", "signature"], styles: ["launch", "midnight", "brutal", "aurora", "orbit", "chrome"],
+    group: "leads", emoji: "🚀", seal: "icon:crown", blocks: ["image", "heading", "text", "countdown", "link", "signature", "reply"], styles: ["launch", "midnight", "brutal", "aurora", "orbit", "chrome"],
     match: ["product launch", "lanzamiento", "lancement", "lançamento", "lancio", "beta", "early access", "acceso anticipado", "waitlist", "lista de espera", "VIP", "release", "new single", "nuevo single", "album", "álbum", "premiere", "estreno"],
   },
   letter: {
-    group: "leads", emoji: "✉️", seal: "icon:heart", blocks: ["heading", "text", "divider", "signature"], styles: ["parchment", "typewriter", "ivory", "airmail", "legalpad", "calligraphy"],
+    group: "leads", emoji: "✉️", seal: "icon:heart", blocks: ["heading", "text", "divider", "signature", "reply"], styles: ["parchment", "typewriter", "ivory", "airmail", "legalpad", "calligraphy"],
     match: ["letter", "carta", "lettre", "lettera", "Brief", "note", "nota"],
   },
   party: {
@@ -96,27 +96,27 @@ export const OCCASION: Record<Kind, Occasion> = {
   },
   /* ── letters ── */
   loveletter: {
-    group: "letters", emoji: "💌", seal: "icon:heart", blocks: ["heading", "text", "music", "divider", "signature"], styles: ["airmail", "romance", "calligraphy", "typewriter", "watercolor", "parchment"],
+    group: "letters", emoji: "💌", seal: "icon:heart", blocks: ["heading", "text", "music", "divider", "signature", "reply"], styles: ["airmail", "romance", "calligraphy", "typewriter", "watercolor", "parchment"],
     match: ["love letter", "carta de amor", "lettre d'amour", "lettera d'amore", "Liebesbrief", "Valentine", "San Valentín", "I love you"],
   },
   thanks: {
-    group: "letters", emoji: "🙏", seal: "icon:flower", blocks: ["heading", "text", "image", "signature"], styles: ["botanical", "watercolor", "calligraphy", "legalpad", "kraft", "ivory"],
+    group: "letters", emoji: "🙏", seal: "icon:flower", blocks: ["heading", "text", "image", "signature", "reply"], styles: ["botanical", "watercolor", "calligraphy", "legalpad", "kraft", "ivory"],
     match: ["thank you", "gracias", "agradecimiento", "merci", "remerciement", "obrigado", "agradecimento", "grazie", "ringraziamento", "Danke", "Dankeskarte"],
   },
   apology: {
-    group: "letters", emoji: "🕊️", seal: "icon:heart", blocks: ["heading", "text", "signature"], styles: ["legalpad", "typewriter", "minimal", "airmail", "calligraphy", "notebook"],
+    group: "letters", emoji: "🕊️", seal: "icon:heart", blocks: ["heading", "text", "signature", "reply"], styles: ["legalpad", "typewriter", "minimal", "airmail", "calligraphy", "notebook"],
     match: ["apology", "sorry", "perdón", "disculpa", "excuses", "pardon", "desculpa", "scusa", "Entschuldigung"],
   },
   futureself: {
-    group: "letters", emoji: "⏳", seal: "icon:moon", blocks: ["heading", "date", "text", "divider", "signature"], styles: ["typewriter", "midnight", "legalpad", "orbit", "parchment", "airmail"],
+    group: "letters", emoji: "⏳", seal: "icon:moon", blocks: ["heading", "date", "text", "divider", "signature", "reply"], styles: ["typewriter", "midnight", "legalpad", "orbit", "parchment", "airmail"],
     match: ["letter to my future self", "carta a mi yo del futuro", "time capsule", "cápsula del tiempo", "open on a date", "open when", "lettre à mon futur moi", "Brief an mich selbst"],
   },
   santa: {
-    group: "letters", emoji: "🎅", seal: "icon:snowflake", blocks: ["heading", "text", "divider", "signature"], styles: ["festive", "notebook", "parchment", "clouds", "airmail", "legalpad"],
+    group: "letters", emoji: "🎅", seal: "icon:snowflake", blocks: ["heading", "text", "divider", "signature", "reply"], styles: ["festive", "notebook", "parchment", "clouds", "airmail", "legalpad"],
     match: ["letter to Santa", "carta a Papá Noel", "carta a los Reyes Magos", "lettre au Père Noël", "carta para o Papai Noel", "letterina a Babbo Natale", "Wunschzettel", "Christkind"],
   },
   ask: {
-    group: "letters", emoji: "🫶", seal: "icon:ring", blocks: ["heading", "text", "image", "signature"], styles: ["watercolor", "romance", "editorial", "calligraphy", "botanical", "clouds"],
+    group: "letters", emoji: "🫶", seal: "icon:ring", blocks: ["heading", "text", "image", "signature", "reply"], styles: ["watercolor", "romance", "editorial", "calligraphy", "botanical", "clouds"],
     match: ["will you be my bridesmaid", "quieres ser mi dama de honor", "best man", "godparent", "padrino", "madrina", "témoin", "parrain", "marraine", "padrinhos", "testimone", "Trauzeugin", "Patentante"],
   },
   /* ── at home ── */
@@ -158,7 +158,7 @@ export const OCCASION: Record<Kind, Occasion> = {
     match: ["wedding", "boda", "mariage", "casamento", "matrimonio", "Hochzeit"],
   },
   savethedate: {
-    group: "family", emoji: "📅", seal: "icon:ring", blocks: ["image", "heading", "text", "date", "place", "countdown", "signature"], styles: ["editorial", "calligraphy", "ticket", "romance", "minimal", "watercolor"],
+    group: "family", emoji: "📅", seal: "icon:ring", blocks: ["image", "heading", "text", "date", "place", "countdown", "signature", "reply"], styles: ["editorial", "calligraphy", "ticket", "romance", "minimal", "watercolor"],
     match: ["save the date", "reserva la fecha", "resérvate la fecha", "réservez la date", "reserve a data", "salva la data", "haltet euch den Tag frei", "engagement", "pedida de mano", "fiançailles"],
   },
   bachelor: {

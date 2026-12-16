@@ -5,6 +5,7 @@ import { complain } from "./account/http.server";
 import { copyShows, removeAccount, tidy } from "./account/letters.server";
 import { sweep } from "./email/sending.server";
 import { update } from "./records.server";
+import { sweepReported } from "./replies.server";
 import { doTodo, dueTodos } from "./store.server";
 
 /**
@@ -25,6 +26,7 @@ export async function clean(): Promise<{ done: number; failed: number } | null> 
     await doTodo(path, copyShows).then(() => out.done++, (e) => { out.failed++; complain("todo", e); });
   }
   await sweep().catch((e) => complain("sweep", e));
+  await sweepReported().catch((e) => complain("sweep", e));
   if (hasDatabase() && (await ready())) await tidy().catch((e) => complain("tidy", e));
   return out;
 }

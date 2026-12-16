@@ -103,7 +103,7 @@ const instructions = (today: string, uiLang: Lang) => `You set up invitations an
 Today is ${today}.
 
 What the app can do (so you can answer "can it…?" questions and use it):
-- Blocks: title, text, date (with add-to-calendar), place (map + directions), countdown, link button, QR code, RSVP (guests reply on the invitation with one tap and the host sees who is coming; no phone or email needed), schedule, dress code, gifts, music, signature.
+- Blocks: title, text, date (with add-to-calendar), place (map + directions), countdown, link button, QR code, RSVP (guests reply on the invitation with one tap and the host sees who is coming; no phone or email needed), schedule, dress code, gifts, music, signature, reply letter (whoever reads it answers with a letter of their own; it comes by itself in letters with no RSVP).
 - Guests: one personal link per guest; {name} in the title/text becomes each guest's name. Letters can also be exported as images (one per guest, or a ZIP) to send or print.
 - Styles (choose the one that best fits the occasion and the setting described):
 ${Object.entries(STYLE_MOOD).map(([id, mood]) => `  - ${id}: ${mood}`).join("\n")}
@@ -151,6 +151,7 @@ export function letterFrom(p: Plan): { card: Card; guests: { id: string; name: s
   if (p.rsvp || gathering) blocks.push(block("rsvp", p.rsvp ? { channel: p.rsvp.channel, contacts: { whatsapp: "", sms: "", email: "", [p.rsvp.channel]: p.rsvp.contact.slice(0, 200) } } : {}));
   // always signed: an unknown host leaves an empty signature to fill (guests never see empty blocks)
   blocks.push(block("signature", { text: (p.signature ?? "").slice(0, 200) }));
+  if (!blocks.some((b) => b.type === "rsvp")) blocks.push(block("reply", {}));
   // a couple's two initials go on the paired seal (E♥N); anyone else's on the initials seal
   const ini = p.initials?.replace(/[^\p{L}]/gu, "").slice(0, 3).toUpperCase();
   const couple = ini?.length === 2 && /[&+]| y | and | et | e | und /i.test(p.signature ?? "");

@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Download, PenLine, Share2, Sparkles, Star } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { cardTitle } from "@/lib/blocks";
 import { backdrop } from "@/lib/backdrop";
 import { cardStyle, envelopeOf } from "@/lib/envelope";
@@ -12,8 +12,10 @@ import { homePath } from "@/lib/paths";
 import type { Card } from "@/lib/model";
 import { hasFront } from "@/lib/mail";
 import { share } from "@/lib/native";
+import { tellOpened } from "@/lib/replying";
 import { EnvelopeOpener, LAYER, POCKET } from "../craft";
 import { SketchButton, SketchLink } from "../sketch";
+import type { GuestLink } from "./blocks";
 import { CardView } from "./card-view";
 
 /* ───────────── The opening ─────────────
@@ -53,7 +55,7 @@ const settle = bezier(0.42, 0, 0.12, 1); // the letter to its place: leaves gent
 const fall = bezier(0.5, 0, 0.85, 0.55); // the envelope going away: gathers speed and is gone
 const span = (t: number, a: number, b: number, e: (x: number) => number) => e(Math.min(1, Math.max(0, (t - a) / (b - a))));
 
-function playOpening(envelope: HTMLElement, sheet: HTMLElement): Animation[] {
+export function playOpening(envelope: HTMLElement, sheet: HTMLElement): Animation[] {
   const pieces = [...envelope.querySelectorAll<HTMLElement>("[data-env-piece]")];
   const flap = envelope.querySelector<HTMLElement>("[data-env-flap]")!;
   const hinge = envelope.querySelector<HTMLElement>("[data-env-hinge]")!;
@@ -140,7 +142,7 @@ function letGo(envelope: HTMLElement, lift: Animation) {
 }
 
 /** Guest experience: sealed envelope → opens → the letter comes out of it into its place, with live actions. */
-/** `bare`: no footer (the preview page brings its own controls). */
+/** `bare`: no footer (the preview page brings its own controls). `tools`: these instead, for letters that answer others. */
 /** A guest who liked this letter starts at the home page, in the letter's language. */
 const makeYourOwn = (card: Card) => homePath(card.lang);
 
@@ -186,7 +188,7 @@ function GuestRate({ g }: { g: ReturnType<typeof t>["guest"] }) {
   );
 }
 
-export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, bare = false, rsvpKey }: { card: Card; guestName?: string; shareUrl: string; print?: boolean; ownerHref?: string; bare?: boolean; rsvpKey?: { id: string; g?: string } }) {
+export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, bare = false, rsvpKey, tools }: { card: Card; guestName?: string; shareUrl: string; print?: boolean; ownerHref?: string; bare?: boolean; rsvpKey?: GuestLink; tools?: ReactNode }) {
   // sealed: letter hidden · ready: the letter waits in the pocket, behind the closed flap · opening · open
   const [phase, setPhase] = useState<"sealed" | "ready" | "opening" | "open">(print ? "open" : "sealed");
   const [envelope, setEnvelope] = useState<HTMLDivElement | null>(null);
@@ -223,6 +225,7 @@ export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, ba
   const open = () => {
     if (phase !== "ready") return;
     setPhase("opening");
+    if (rsvpKey) tellOpened({ id: rsvpKey.id, g: rsvpKey.g }); // here and nowhere else: a page that only loads tells nothing
     const list = anims.current;
     if (envelope && flap.current) letGo(envelope, flap.current);
     list.forEach((a) => a.play());
@@ -277,12 +280,12 @@ export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, ba
         </div>
         {!bare && <footer inert={phase !== "open"} className={`no-print mx-auto mt-10 flex max-w-[36rem] flex-wrap items-center justify-center gap-2 transition-opacity duration-300 ${phase === "open" ? "" : "opacity-0"}`}
           style={{ color: behind.ink, "--ink": behind.ink, "--violet": behind.ink, "--violet-soft": `color-mix(in srgb, ${behind.ink} 24%, transparent)` } as React.CSSProperties}>
-          {!ownerHref && <GuestRate g={g} />}
+          {tools ?? <>{!ownerHref && <GuestRate g={g} />}
           <SketchButton size="icon" onClick={onShare} aria-label={g.share}>{copied ? <Check size={18} /> : <Share2 size={18} />}</SketchButton>
           {rsvpKey && <SketchLink file href={`/api/v1/letters/${rsvpKey.id}/image?download=1${rsvpKey.g ? `&g=${rsvpKey.g}` : ""}`} size="icon" aria-label={g.print}><Download size={18} /></SketchLink>}
           {ownerHref
             ? <SketchLink href={ownerHref} tone="primary"><PenLine size={18} /> {ui.edit}</SketchLink>
-            : <SketchLink href={makeYourOwn(card)} tone="primary"><Sparkles size={18} /> {g.makeYourOwn}</SketchLink>}
+            : <SketchLink href={makeYourOwn(card)} tone="primary"><Sparkles size={18} /> {g.makeYourOwn}</SketchLink>}</>}
         </footer>}
       </div>
     </main>

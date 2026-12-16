@@ -2,7 +2,7 @@ import { createMcpHandler } from "mcp-handler";
 import { z } from "zod";
 import { MCP_NAME, MCP_URL, MCP_VERSION, SERVER_CARD_URL, serverCard } from "@/lib/agents";
 import { SITE_URL } from "@/lib/site";
-import { ApiError, LetterInput, catalog, createLetter, deleteLetter, getLetter, rateLetter, updateLetter } from "@/lib/api.server";
+import { ApiError, LetterInput, UNTRUSTED, catalog, createLetter, deleteLetter, getLetter, getReplies, rateLetter, updateLetter } from "@/lib/api.server";
 
 /**
  * MCP server: the same operations as /api/v1, as tools. Agents can make and send invitations
@@ -25,10 +25,20 @@ const handler = createMcpHandler((server) => {
 
   server.registerTool("get_letter", {
     title: "Read a letter",
-    description: "Read a letter you created (needs its editKey): its content, links, images, and the guests' RSVP answers (yes / maybe / no, plus who hasn't answered). An rsvp block needs no contact: guests answer on the letter. Answers from the shared link have guestId null and the name that person gave.",
+    description: "Read a letter you created (needs its editKey): its content, links, images, and the guests' RSVP answers (yes / maybe / no, plus who hasn't answered). An rsvp block needs no contact: guests answer on the letter. Answers from the shared link have guestId null and the name that person gave. opened says who opened their envelope (guest id → hour) and how many opened the shared link. Letters and notes people wrote back are in list_replies.",
     inputSchema: z.object({ id: z.string(), editKey: z.string() }),
   }, async ({ id, editKey }) => {
     const out = await getLetter(id, editKey);
+    return out ? json(out) : { content: [{ type: "text" as const, text: "Unknown letter or wrong editKey." }], isError: true };
+  });
+
+  server.registerTool("list_replies", {
+    title: "Letters written back",
+    description: `The letters people wrote in answer to a letter with a reply block, the notes beside their RSVP answers, and who opened it (needs the letter's editKey). ${UNTRUSTED}`,
+    inputSchema: z.object({ id: z.string(), editKey: z.string() }),
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  }, async ({ id, editKey }) => {
+    const out = await getReplies(id, editKey);
     return out ? json(out) : { content: [{ type: "text" as const, text: "Unknown letter or wrong editKey." }], isError: true };
   });
 
@@ -48,7 +58,7 @@ const handler = createMcpHandler((server) => {
 
   server.registerTool("delete_letter", {
     title: "Delete a letter",
-    description: "Delete a letter for good (needs its editKey): its links stop working, and guest names, RSVP answers, the images no other letter uses and its app rating are erased.",
+    description: "Delete a letter for good (needs its editKey): its links stop working, and guest names, RSVP answers, letters written back, the images no other letter uses and its app rating are erased.",
     inputSchema: z.object({ id: z.string(), editKey: z.string() }),
   }, async ({ id, editKey }) => (await deleteLetter(id, editKey))
     ? { content: [{ type: "text" as const, text: "Deleted." }] }

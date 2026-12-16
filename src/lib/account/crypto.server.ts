@@ -2,10 +2,10 @@ import "server-only";
 import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from "node:crypto";
 
 /**
- * What accounts keep secret, all from ACCOUNT_SECRET. Changing it loses every saved list and every account,
+ * What accounts and replies keep secret, all from ACCOUNT_SECRET. Changing it loses every saved list, account and reply,
  * so it never changes.
  */
-const secret = () => process.env.ACCOUNT_SECRET || (process.env.DATABASE_URL === "local" && !process.env.VERCEL ? "local development only, never in production" : "");
+const secret = () => process.env.ACCOUNT_SECRET || ((process.env.DATABASE_URL === "local" || process.env.NODE_ENV === "development") && !process.env.VERCEL ? "local development only, never in production" : "");
 export const hasSecret = () => secret().length >= 32;
 
 const keys = new Map<string, Buffer>();

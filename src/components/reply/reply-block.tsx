@@ -1,0 +1,43 @@
+"use client";
+
+import { MailOpen, PenLine } from "lucide-react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useState, type CSSProperties } from "react";
+import { useHydrated } from "@/lib/hooks";
+import { createPortal } from "react-dom";
+import type { Card } from "@/lib/model";
+import { onePerson, signedBy } from "@/lib/reply";
+import { keepFor, keptFor, sendReply, useExchange, type Draft, type Link as LetterLink } from "@/lib/replying";
+import { REPLY_TEXT } from "@/lib/ui-reply";
+
+const Writer = dynamic(() => import("./writer").then((m) => m.Writer), { ssr: false });
+
+/** One thing to do after reading: reply. Later, in the browser that replied, whether there is an answer. */
+export function ReplyBlock({ card, guestName, link, open: taking, action }: {
+  card: Card; guestName?: string; /** Missing in the host's preview: it all works and nothing is sent. */ link?: LetterLink;
+  /** Letters are taken through this link. */
+  open: boolean; action: { className: string; style: CSSProperties };
+}) {
+  const t = REPLY_TEXT[card.lang], to = signedBy(card);
+  const { letters, load } = useExchange(link);
+  const [writing, setWriting] = useState<Draft | null>(null);
+  const begun = useHydrated() && !writing && !!link && !!keptFor(link).draft?.text.trim();
+  const last = letters?.at(-1);
+  const start = () => setWriting({ text: "", name: guestName ?? "", ...(link ? keptFor(link).draft : {}) });
+  if (!taking && !letters?.length) return null;
+  return (
+    <div className="no-print text-center" data-reply={last?.from ?? "none"} style={{ fontFamily: "var(--c-body)", fontSize: "calc(1rem * var(--c-body-scale))" }}>
+      {last?.from === "host" ? (
+        <div className="space-y-3">
+          <p>{t.answered(onePerson(last.card.blocks.find((b) => b.type === "signature")?.text ?? ""))}</p>
+          <Link href={`/c/${link!.id}/answer${link!.g ? `?g=${link!.g}` : ""}`} {...action}><MailOpen size={17} aria-hidden /> {t.open}</Link>
+        </div>
+      ) : last ? <p role="status">{t.replied}</p>
+        : taking && <button type="button" {...action} onClick={start}><PenLine size={17} aria-hidden /> {begun ? t.edit : t.reply}</button>}
+      {writing && createPortal(
+        <Writer guest card={card} lang={card.lang} to={to} draft={writing} onKeep={(d) => link && keepFor(link, { draft: d })} onSend={link && ((d) => sendReply(link, d))}
+          onClose={(sent) => { setWriting(null); if (sent) void load(); }} />, document.body)}
+    </div>
+  );
+}

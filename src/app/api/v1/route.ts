@@ -15,6 +15,7 @@ export function GET() {
       schema: "GET /api/v1/schema",
       create: "POST /api/v1/letters",
       read: "GET /api/v1/letters/{id} (Authorization: Bearer <editKey>)",
+      replies: "GET /api/v1/letters/{id}/replies (Authorization: Bearer <editKey>)",
       update: "PATCH /api/v1/letters/{id} (Authorization: Bearer <editKey>)",
       rate: "POST /api/v1/letters/{id}/rating { stars } (Authorization: Bearer <editKey>)",
     },

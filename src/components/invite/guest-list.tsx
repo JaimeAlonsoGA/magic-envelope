@@ -8,6 +8,7 @@ import { useLang, useUI } from "@/lib/locale";
 import type { Guest, RsvpAnswer } from "@/lib/model";
 import { hasShareSheet } from "@/lib/native";
 import { INVITE_TEXT } from "@/lib/ui-invite";
+import { REPLY_TEXT } from "@/lib/ui-reply";
 import { Outcome } from "./outcome";
 import type { Delivery } from "./use-delivery";
 
@@ -16,19 +17,23 @@ export const ANSWER_TONE: Record<RsvpAnswer, string> = { yes: "text-[#2f7d46] da
 
 const iconBtn = "[&>svg]:shrink-0 inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-base text-muted hover:bg-ink/5 hover:text-ink disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-violet";
 
+/** What they wrote beside their answer: plain words, whatever is in them. More than one only if the link went round. */
+export const Notes = ({ list }: { list?: string[] }) => list?.map((n, i) => <p key={i} data-note className="whitespace-pre-line break-words px-2 pb-1 text-base italic text-muted">{n}</p>);
+
 /** One guest: who, where things stand, their own way to be reached, and the rest a tap away. */
-export function GuestRow({ guest: g, showing, onShow, state, unreachable, sent, answer, twin, delivery: d, drawing, byServer, onEmail, emailing, onChange, onSent, onRemove, onDownload }: {
+export function GuestRow({ guest: g, showing, onShow, state, unreachable, sent, answer, notes, wrote, opened, twin, delivery: d, drawing, byServer, onEmail, emailing, onChange, onSent, onRemove, onDownload }: {
   guest: Guest;
   /** The invitation on screen is addressed to this guest. */
   showing: boolean; onShow: () => void;
   /** What was done for them, in words. */
-  state: string | null; unreachable: boolean; sent: boolean; answer?: RsvpAnswer; twin: boolean; delivery: Delivery; drawing: boolean;
+  state: string | null; unreachable: boolean; sent: boolean; answer?: RsvpAnswer; /** Theirs, beside the answer. */ notes?: string[];
+  /** They answered with a letter. */ wrote: boolean; /** When they opened it, if they did. */ opened?: string; twin: boolean; delivery: Delivery; drawing: boolean;
   /** Magic Envelope sends the email; otherwise it opens in the host's own. */
   byServer: boolean; onEmail: () => void; emailing: boolean;
   onChange: (g: Guest) => void; onSent: (on: boolean) => void; onRemove: () => void; onDownload: () => void;
 }) {
   const ui = useUI();
-  const t = ui.invite, v = INVITE_TEXT[useLang()];
+  const lang = useLang(), t = ui.invite, v = INVITE_TEXT[lang], r = REPLY_TEXT[lang];
   const [open, setOpen] = useState<"all" | "name" | "contact" | null>(null);
   const [touched, setTouched] = useState(false);
   const nameBox = useRef<HTMLInputElement>(null), contactBox = useRef<HTMLInputElement>(null);
@@ -56,6 +61,8 @@ export function GuestRow({ guest: g, showing, onShow, state, unreachable, sent, 
         </button>
         {answer
           ? <span className={`inline-flex items-center gap-1 text-sm ${ANSWER_TONE[answer]}`}>{ANSWER_ICON[answer]} {ui.rsvp[answer]}</span>
+          : wrote ? <span className="text-sm text-violet">{r.wroteBack}</span>
+          : opened ? <span className="text-sm text-violet" title={new Date(opened).toLocaleString(lang, { day: "numeric", month: "long", hour: "numeric" })}>{r.opened}</span>
           : unreachable ? <span className="text-sm text-wax">{v.unreachable}</span>
             : state && <span className="text-sm text-violet">{state}</span>}
         <div className="ml-auto flex items-center">
@@ -69,9 +76,10 @@ export function GuestRow({ guest: g, showing, onShow, state, unreachable, sent, 
           </button>
         </div>
       </div>
+      <Notes list={notes} />
       <Outcome d={d} where={where} />
       {!open && bad && <button type="button" onClick={() => setOpen("contact")} className="min-h-9 px-2 text-left text-sm text-wax underline-offset-4 hover:underline">{t.contactBad}</button>}
-      {!open && unreachable && <p className="px-2 text-sm text-muted">{v.tryOther}</p>}
+      {!open && unreachable && !answer && !wrote && !opened && <p className="px-2 text-sm text-muted">{v.tryOther}</p>}
       {!open && !answer && !sent && !contact.trim() && <button type="button" onClick={() => setOpen("contact")} className="min-h-9 px-2 text-left text-sm text-violet underline-offset-4 hover:underline">{v.addContact}</button>}
       {!open && !name && !!contact.trim() && !bad && <button type="button" onClick={() => setOpen("name")} className="min-h-9 px-2 text-left text-sm text-violet underline-offset-4 hover:underline">{v.addName}</button>}
 

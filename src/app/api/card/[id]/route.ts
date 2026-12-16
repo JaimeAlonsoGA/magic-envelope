@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { proofOf } from "@/lib/account/access.server";
 import { limited } from "@/lib/ratelimit.server";
+import { listNotes, listOpened, listReplies, repliesOn } from "@/lib/replies.server";
 import { rsvpSummary } from "@/lib/api.server";
-import { deleteCard, loadCardForEdit, loadGuests } from "@/lib/store.server";
+import { closedLinks, deleteCard, loadCardForEdit, loadGuests } from "@/lib/store.server";
 
 const Body = z.object({ keep: z.array(z.string().max(100)).max(500).catch([]) }).catch({ keep: [] });
 
-/** Returns a card, its guest list and their RSVP answers, only to its owner: the edit key, or the account it is saved in. */
+/** Returns a card, its guest list, their answers, the letters they wrote back and who opened it, only to its owner: the edit key, or the account it is saved in. */
 export async function GET(req: Request, ctx: RouteContext<"/api/card/[id]">) {
   // the invite page reads answers here each time the host comes back to it
   if (limited(req, "card-read", 240, 60 * 60 * 1000)) return Response.json({ error: "rate" }, { status: 429 });
@@ -14,7 +15,12 @@ export async function GET(req: Request, ctx: RouteContext<"/api/card/[id]">) {
   const card = await loadCardForEdit(id, await proofOf(req, id, req.headers.get("x-edit-key") ?? ""));
   if (!card) return Response.json({ error: "forbidden" }, { status: 403 });
   const guests = (await loadGuests(id)) ?? [];
-  return Response.json({ card, guests, rsvps: await rsvpSummary(id, guests) });
+  // what can't be read (another secret, a broken record) doesn't take the answers with it
+  const soft = <T,>(work: Promise<T>, none: T) => work.catch((e) => { console.error("replies:", (e as Error)?.name); return none; });
+  const [notes, replies, opened, closed] = await Promise.all([
+    repliesOn() ? soft(listNotes(id), new Map<string, string[]>()) : undefined, repliesOn() ? soft(listReplies(id), null) : [], soft(listOpened(id, guests), null), closedLinks(id),
+  ]);
+  return Response.json({ card, guests, rsvps: await rsvpSummary(id, guests, notes), replies, opened, closed }, { headers: { "cache-control": "no-store" } });
 }
 
 /** Unpublish for good (deleting a published letter from the app). Optional body: { keep }, pictures that other drafts in that browser still show. */

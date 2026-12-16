@@ -18,6 +18,9 @@ export function LangProvider({ lang, children }: { lang: Lang; children: ReactNo
   return <PageLang.Provider value={lang}>{children}</PageLang.Provider>;
 }
 
+/** A part of the page in another language than the app's (the letter's). It changes nothing outside it. */
+export const InLang = ({ lang, children }: { lang: Lang; children: ReactNode }) => <PageLang.Provider value={lang}>{children}</PageLang.Provider>;
+
 const noop = () => () => {};
 
 export function useLang(): Lang {

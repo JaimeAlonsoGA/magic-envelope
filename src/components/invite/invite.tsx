@@ -4,7 +4,7 @@ import { Check, Copy, Download, FileSpreadsheet, Images, KeyRound, Loader2, Mess
 import { nanoid } from "nanoid";
 import QRCode from "qrcode";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { asksRsvp, eventDate, fileSlug, hasContent, listTitle, needsLink } from "@/lib/blocks";
+import { asksReply, asksRsvp, eventDate, fileSlug, hasContent, listTitle, needsLink } from "@/lib/blocks";
 import { changes, linked } from "@/lib/changes";
 import { getDraft, useDrafts } from "@/lib/drafts";
 import { channelOf, contactOf, labelOf, mergePeople } from "@/lib/guests";
@@ -17,15 +17,17 @@ import type { Suggestion } from "@/lib/suggest";
 import { useAccount } from "@/lib/account/client";
 import { ACCOUNT_TEXT } from "@/lib/ui-account";
 import { INVITE_TEXT } from "@/lib/ui-invite";
+import { REPLY_TEXT } from "@/lib/ui-reply";
 import { AfterSending } from "../account/after-sending";
 import { LockLinks, NeedsSignIn } from "../account/notes";
 import { PrivacyLink } from "../account/privacy-link";
 import { Expand } from "../expand";
 import { useLetterImages } from "../export-stage";
+import { Letters } from "../reply/letters";
 import { SketchButton } from "../sketch";
 import { Suggestions } from "../suggestions";
 import { GuestBox } from "./guest-box";
-import { ANSWER_ICON, ANSWER_TONE, GuestRow } from "./guest-list";
+import { ANSWER_ICON, ANSWER_TONE, GuestRow, Notes } from "./guest-list";
 import { NextStep, type Todo } from "./next-step";
 import { Outcome } from "./outcome";
 import { useDelivery } from "./use-delivery";
@@ -63,11 +65,11 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
   onAsk: () => void; missing: Suggestion[]; onFix: (s: Suggestion) => void;
 }) {
   const ui = useUI();
-  const t = ui.invite, v = INVITE_TEXT[useLang()];
+  const lang = useLang(), t = ui.invite, v = INVITE_TEXT[lang];
   const { card, id } = draft;
   const { me } = useAccount();
   const inAccount = !!me && draft.saved?.as === me.tag;
-  const a = ACCOUNT_TEXT[useLang()];
+  const a = ACCOUNT_TEXT[lang];
   const [delivered, setDelivered] = useState(false);
   /** The last change to the list, said and undoable. */
   const [notice, setNotice] = useState<{ text: string; undo: (now: Guest[]) => Guest[] } | null>(null);
@@ -128,6 +130,8 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
 
   // who answered: guests by their link, the rest with the name they gave on the shared one
   const answers = new Map((replies.data?.answers ?? []).filter((a) => a.guestId).map((a) => [a.guestId!, a.answer]));
+  const notes = new Map((replies.data?.answers ?? []).map((a) => [a.guestId, a.notes]));
+  const wrote = new Set(replies.letters.map((l) => l.guestId));
   const others = (replies.data?.answers ?? []).filter((a) => !a.guestId || !guests.some((g) => g.id === a.guestId));
   const total = (a: RsvpAnswer) => [...answers.entries()].filter(([gid, x]) => x === a && guests.some((g) => g.id === gid)).length + others.filter((x) => x.answer === a).length;
   const anyReply = ANSWERS.some((a) => total(a) > 0);
@@ -146,7 +150,7 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
   const [now] = useState(() => Date.now());
   const todo = ((): Todo => {
     if (!can) return null;
-    const all = people.map((g) => ({ id: g.id, answered: answers.has(g.id), ...standing(g) }));
+    const all = people.map((g) => ({ id: g.id, answered: answers.has(g.id) || wrote.has(g.id), ...standing(g) }));
     const due = all.filter((x) => x.via && !x.sent && !x.answered && !x.unreachable);
     const emails = due.filter((x) => x.via === "email").map((x) => x.id), chats = due.filter((x) => x.via === "whatsapp").map((x) => x.id);
     if (emails.length && mail.on === null) return null; // a moment, until we know who sends them
@@ -221,13 +225,13 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
           onStop={() => save({ run: undefined }, false)}
           onRemind={(emails, chats) => (emails.length ? mail.send(emails, "remind", () => { if (chats.length) start(chats, "remind", false); }) : start(chats, "remind", true))} />
 
-        {(anyReply || (asks && draft.publishedId)) && (
+        {(anyReply || ((asks || asksReply(card)) && draft.publishedId)) && (
           <div className="flex min-h-11 flex-wrap items-center gap-x-3">
             {anyReply ? (
               <ul aria-label={t.replies} className="mr-auto flex flex-wrap gap-x-3">
                 {ANSWERS.filter((a) => total(a) > 0).map((a) => <li key={a} className={`inline-flex items-center gap-1 ${ANSWER_TONE[a]}`}>{ANSWER_ICON[a]} {t.count[a](total(a))}</li>)}
               </ul>
-            ) : <span className="mr-auto text-base text-muted">{replies.data && t.noReplies}</span>}
+            ) : <span className="mr-auto text-base text-muted">{replies.data && !replies.letters.length && t.noReplies}</span>}
             <button type="button" aria-label={t.refresh} title={t.refresh} disabled={replies.state === "loading"} onClick={() => void replies.load()} className={`${quiet} w-11 justify-center`}>
               <RefreshCw size={17} aria-hidden className={replies.state === "loading" ? "animate-spin" : ""} />
             </button>
@@ -240,7 +244,7 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
             {guests.map((g) => {
               const s = standing(g);
               return (
-                <GuestRow key={g.id} guest={g} showing={who === g.id} onShow={() => onWho(g.id)} state={s.said} sent={s.sent} unreachable={s.unreachable} answer={answers.get(g.id)} twin={(twins.get(g.name.trim().toLowerCase()) ?? 0) > 1}
+                <GuestRow key={g.id} guest={g} showing={who === g.id} onShow={() => onWho(g.id)} state={s.said} sent={s.sent} unreachable={s.unreachable} answer={answers.get(g.id)} notes={notes.get(g.id)} wrote={wrote.has(g.id)} opened={replies.opened.guests[g.id]} twin={(twins.get(g.name.trim().toLowerCase()) ?? 0) > 1}
                   byServer={mail.on !== false} emailing={mail.on === null || !!mail.progress} onEmail={() => mail.send([g.id], "invite")}
                   delivery={d} drawing={drawing?.key === g.id} onChange={patch} onSent={(on) => markSent(g.id, on)} onRemove={() => remove(g)} onDownload={() => void draw(g.id, [g])} />
               );
@@ -250,16 +254,19 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
         {others.length > 0 && (
           <ul className="divide-y divide-ink/10 border-t border-ink/10" aria-label={t.viaShared}>
             {others.map((a, i) => (
-              <li key={i} className="flex min-h-11 items-center gap-3 py-1">
+              <li key={i} className="py-1"><div className="flex min-h-11 items-center gap-3">
                 <span className={`min-w-0 flex-1 break-words text-lg ${a.name ? "" : "text-muted"}`}>{a.name ?? t.noName}</span>
                 <span className={`inline-flex shrink-0 items-center gap-1 text-sm ${ANSWER_TONE[a.answer]}`}>{ANSWER_ICON[a.answer]} {ui.rsvp[a.answer]}</span>
-              </li>
+              </div><Notes list={a.notes} /></li>
             ))}
           </ul>
         )}
+        {replies.opened.shared > 0 && <p className="text-base text-muted">{REPLY_TEXT[lang].openedShared(replies.opened.shared)}</p>}
         {guests.some((g) => contactOf(g).trim()) && <p className="text-sm text-muted">{inAccount ? a.private : mail.on && guests.some((g) => g.email?.trim()) ? v.private : t.onDevice}{inAccount && mail.on && guests.some((g) => g.email?.trim()) && ` ${a.resend}`} <PrivacyLink inline /></p>}
         {!asks && event && can && <SketchButton size="sm" className="min-h-11" seed="ask" onClick={onAsk}>{t.ask}</SketchButton>}
       </section>
+
+      <Letters list={replies.letters} closed={replies.closed} guests={guests} draftId={id} onAllow={(l) => void replies.allow(l)} />
 
       <Expand className="border-t border-dashed border-ink/15 pt-2" buttonClass="w-full" bodyClass="flex flex-col items-start">
           {guests.length > 0 && <SamePeople lists={past} onPick={add} />}

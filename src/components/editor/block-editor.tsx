@@ -9,12 +9,13 @@ import { musicEmbed } from "@/lib/actions";
 import { countdownTarget, soon } from "@/lib/blocks";
 import { val } from "@/lib/fields";
 import { imagine, uploadImage } from "@/lib/image.client";
-import { useUI } from "@/lib/locale";
+import { useLang, useUI } from "@/lib/locale";
 import { RSVP_CHANNELS, type Block, type BlockOf, type BoardItem, type Card } from "@/lib/model";
 import { pickPhoto } from "@/lib/native";
 import { STAMP_IDS } from "@/lib/mail";
 import type { Focus } from "@/lib/suggest";
 import type { UIText } from "@/lib/ui";
+import { REPLY_TEXT } from "@/lib/ui-reply";
 import { parseWhen, whenTime } from "@/lib/when";
 import { imagePromptKey } from "../assistant";
 import { Stamp } from "../craft";
@@ -39,7 +40,7 @@ export function BlockEditor({ b, set, card, limit, focus, looks }: Looks & { b: 
 }
 
 function BlockFields({ b, set, card, limit, focus, looks }: Looks & { b: Block; set: (patch: Partial<Block>) => void; card: Card; limit?: { chars: number; lines: number }; focus?: Focus }) {
-  const ui = useUI();
+  const ui = useUI(), lang = useLang();
   switch (b.type) {
     case "heading":
       return (
@@ -121,6 +122,8 @@ function BlockFields({ b, set, card, limit, focus, looks }: Looks & { b: Block; 
         </div>
       );
     }
+    case "reply":
+      return <p className="text-lg">{REPLY_TEXT[lang].block}</p>;
     case "agenda":
       return <AgendaEditor b={b} set={set} />;
     case "dress":

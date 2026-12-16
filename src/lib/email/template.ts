@@ -82,3 +82,20 @@ export function codeEmail({ code, lang, stop, purpose }: { code: string; lang: L
     text: [`${c.title}: ${code}`, "", c.life, c.ignore, "", "--", `${t.stop}: ${stop}`].join("\n"),
   };
 }
+
+/** "You have a letter": only our words and what the owner called theirs. */
+export function noticeEmail({ title, lang, link, stop }: { title: string; lang: Lang; link: string; stop: string }): Out {
+  const t = EMAIL_TEXT[lang], about = t.notice.about(plain(title, 80));
+  const body = `
+<tr><td class="pad" align="center" bgcolor="#ffffff" style="background:#ffffff;border-radius:14px;padding:32px 36px;color:#1e1e1e">
+<h1 style="margin:0 0 10px;font:bold 22px/1.3 ${SANS};color:#1e1e1e">${esc(t.notice.title)}</h1>
+<p style="margin:0 0 22px;font:16px/1.5 ${SANS};color:#1e1e1e">${esc(about)}</p>
+<table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="#a3172b" style="background:#a3172b;border-radius:10px"><a href="${esc(link)}" style="display:inline-block;padding:13px 26px;font:bold 17px/1.2 ${SANS};color:#ffffff;text-decoration:none">${esc(t.notice.open)}</a></td></tr></table>
+</td></tr>`;
+  const foot = `Magic Envelope<br><a href="${esc(stop)}" style="color:#6b6458;text-decoration:underline">${esc(t.stop)}</a>`;
+  return {
+    subject: t.notice.title,
+    html: page({ lang, title: t.notice.title, preview: about, page: "#f3eee3", body, foot }),
+    text: [t.notice.title, about, "", `${t.notice.open}: ${link}`, "", "--", `${t.stop}: ${stop}`].join("\n"),
+  };
+}

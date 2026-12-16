@@ -1,13 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { Draft, RsvpSummary } from "@/lib/model";
+import type { Draft, Opened, ReplyEntry, RsvpSummary } from "@/lib/model";
 
-/** Who answered, read when the page opens, when the host comes back to it, and on request. */
+type Rest = { letters: ReplyEntry[]; opened: Opened; closed: string[] };
+const NONE: Rest = { letters: [], opened: { guests: {}, shared: 0 }, closed: [] };
+
+/** Who answered, who wrote back and who opened it, read when the page opens, when the host comes back to it, and on request. */
 export function useReplies(draft: Draft) {
   const { publishedId: id, editKey: key = "" } = draft;
   const own = !!key || !!draft.saved; // the key, or the account it is saved in
   const [data, setData] = useState<RsvpSummary | null>(null);
+  const [rest, setRest] = useState<Rest>(NONE);
   const [state, setState] = useState<"idle" | "loading" | "failed">("idle");
 
   const load = useCallback(async () => {
@@ -16,8 +20,10 @@ export function useReplies(draft: Draft) {
     try {
       const r = await fetch(`/api/card/${id}`, { headers: { "x-edit-key": key }, cache: "no-store" });
       if (!r.ok) throw new Error(String(r.status));
-      setData(((await r.json()) as { rsvps: RsvpSummary }).rsvps);
-      setState("idle");
+      const all = (await r.json()) as { rsvps: RsvpSummary; replies: ReplyEntry[] | null; opened: Opened | null; closed: string[] };
+      setData(all.rsvps);
+      setRest({ letters: all.replies ?? [], opened: all.opened ?? NONE.opened, closed: all.closed });
+      setState(all.replies ? "idle" : "failed");
     } catch {
       setState("failed");
     }
@@ -30,5 +36,10 @@ export function useReplies(draft: Draft) {
     return () => { clearTimeout(first); document.removeEventListener("visibilitychange", back); };
   }, [load]);
 
-  return { data, state, load };
+  /** Takes letters again from a link the host had stopped. */
+  const allow = async (link: string) => {
+    await fetch(`/api/card/${id}/link`, { method: "PUT", headers: { "x-edit-key": key, "content-type": "application/json" }, body: JSON.stringify({ link, closed: false }) }).catch(() => null);
+    await load();
+  };
+  return { data, ...rest, state, load, allow };
 }

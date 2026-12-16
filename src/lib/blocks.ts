@@ -1,7 +1,7 @@
 import { nanoid } from "nanoid";
 import {
   AlignCenter, CalendarDays, Clock3, Gift, Heading1, Hourglass, Image as ImageIcon, Link2,
-  MapPin, Mail, Music, PenLine, QrCode, SeparatorHorizontal, Shirt, Stamp as StampIcon, type LucideIcon,
+  MapPin, Mail, MailOpen, Music, PenLine, QrCode, SeparatorHorizontal, Shirt, Stamp as StampIcon, type LucideIcon,
 } from "lucide-react";
 import { musicEmbed } from "./actions";
 import { val } from "./fields";
@@ -14,13 +14,13 @@ import { parseWhen } from "./when";
 
 export const BLOCK_ICON: Record<BlockType, LucideIcon> = {
   heading: Heading1, text: AlignCenter, image: ImageIcon, date: CalendarDays, place: MapPin,
-  countdown: Hourglass, link: Link2, qr: QrCode, rsvp: Mail, agenda: Clock3,
+  countdown: Hourglass, link: Link2, qr: QrCode, rsvp: Mail, reply: MailOpen, agenda: Clock3,
   dress: Shirt, gift: Gift, signature: PenLine, divider: SeparatorHorizontal, music: Music, stamp: StampIcon,
 };
 
 /** Order of blocks in the "+" palette. */
 export const PALETTE: BlockType[] = [
-  "heading", "text", "image", "date", "place", "countdown", "rsvp", "agenda",
+  "heading", "text", "image", "date", "place", "countdown", "rsvp", "reply", "agenda",
   "dress", "gift", "link", "qr", "music", "signature", "divider",
 ];
 
@@ -47,6 +47,7 @@ export function newBlock(type: BlockType): Block {
     case "link": return { id, type, label: "", href: "", icon: "link", interactive: true };
     case "qr": return { id, type, data: "" };
     case "rsvp": return { id, type, collect: true, channel: "whatsapp", contacts: { whatsapp: "", sms: "", email: "" }, interactive: true };
+    case "reply": return { id, type };
     case "agenda": return { id, type, items: [{ time: "", what: "" }] };
     case "dress": return { id, type, text: "", board: [] };
     case "gift": return { id, type, text: "", interactive: true };
@@ -63,7 +64,7 @@ export function newBlock(type: BlockType): Block {
 
 /** Default start: a blank letter (title + text placeholders). */
 export function blankCard(style: StyleId, lang: Lang): Card {
-  return { v: 1, lang, kind: "letter", style, seal: "icon:sparkle", sealShape: "scallop", blocks: [newBlock("heading"), newBlock("text")] };
+  return { v: 1, lang, kind: "letter", style, seal: "icon:sparkle", sealShape: "scallop", blocks: [newBlock("heading"), newBlock("text"), newBlock("reply")] };
 }
 
 /**
@@ -169,7 +170,7 @@ export function countdownTarget(card: Card, to: string) {
 export const rsvpContact = (b: BlockOf<"rsvp">) => val(b.channel === "email" ? "email" : "phone", b.contacts[b.channel]);
 
 /** Digital-only blocks have nothing to show in an image. */
-export const DIGITAL_ONLY = new Set<Block["type"]>(["countdown", "music"]);
+export const DIGITAL_ONLY = new Set<Block["type"]>(["countdown", "music", "reply"]);
 
 export function isEmpty(b: Block, card: Card, flat = false) {
   if (flat && DIGITAL_ONLY.has(b.type)) return true;
@@ -194,8 +195,11 @@ export function isEmpty(b: Block, card: Card, flat = false) {
 /** Can guests answer on this letter? The server takes no answers for one that doesn't ask. */
 export const asksRsvp = (card: Card) => card.blocks.some((b) => b.type === "rsvp" && b.interactive && !isEmpty(b, card));
 
+/** Can it be answered with another letter? The same: without the block, none is taken. */
+export const asksReply = (card: Card) => card.blocks.some((b) => b.type === "reply");
+
 /** Does anything show for a guest? A letter with nothing on it can't be sent. */
-export const hasContent = (card: Card) => card.blocks.some((b) => b.type !== "divider" && !isEmpty(b, card));
+export const hasContent = (card: Card) => card.blocks.some((b) => b.type !== "divider" && b.type !== "reply" && !isEmpty(b, card));
 
 /** A QR with no content of its own encodes the letter's link, so even its image needs that link to exist. */
 export const needsLink = (card: Card) => card.blocks.some((b) => b.type === "qr" && !b.data.trim());

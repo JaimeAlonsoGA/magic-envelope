@@ -9,7 +9,7 @@ import { give, left, take as takePlaces, type Asker, type Tally } from "./limits
 import { dailyCap, fromAddress, provider, type Mail, type Sent } from "./provider.server";
 import { report, reportToken, sweepReports } from "./reports.server";
 import { keyed, personOf, stopToken } from "./secret.server";
-import { codeEmail, guestEmail } from "./template";
+import { codeEmail, guestEmail, noticeEmail } from "./template";
 import type { Lang } from "../model";
 
 /**
@@ -126,6 +126,20 @@ export async function sendCode(address: string, code: string, lang: Lang, ip: st
   });
   if (r !== "sent") await refund(who, [person]);
   return r === "sent" ? "sent" : r === "bad" ? "unreachable" : r === "full" ? "full" : "failed";
+}
+
+/** Somebody answered their letter. Same opt-out and daily limits as everything else; if it can't go, nothing is lost. */
+export async function sendNotice(address: string, about: { title: string; lang: Lang; link: string }, ip: string): Promise<boolean> {
+  const p = provider(), person = personOf(address);
+  if (!p || (await stopped(person))) return false;
+  const who: Asker = { kind: "notice", ip: ipId(ip) };
+  if (!(await reserve(who, [person]))[0]) return false;
+  const r = await p.send({
+    key: `notice/${keyed("mail", `${about.link}:${Date.now()}`)}`, to: address, from: FROM(),
+    ...noticeEmail({ ...about, stop: stopLink(person, about.lang) }), headers: headersFor(person),
+  }).catch((): Sent => "failed");
+  if (r !== "sent") await refund(who, [person]);
+  return r === "sent";
 }
 
 export type Job = {

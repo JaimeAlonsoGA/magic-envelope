@@ -12,7 +12,7 @@ export const es: BaseText = {
   moreStyles: "Más estilos",
   blocks: {
     heading: "Título", text: "Texto", image: "Imagen", date: "Fecha", place: "Lugar",
-    countdown: "Cuenta atrás", link: "Enlace", qr: "QR", rsvp: "Confirmación", agenda: "Programa",
+    countdown: "Cuenta atrás", link: "Enlace", qr: "QR", rsvp: "Confirmación", reply: "Carta de respuesta", agenda: "Programa",
     dress: "Vestimenta", gift: "Regalos", signature: "Firma", divider: "Separador", music: "Música", stamp: "Sello postal",
   },
   blank: "En blanco",
@@ -135,7 +135,7 @@ export const fr: BaseText = {
   moreStyles: "Plus de styles",
   blocks: {
     heading: "Titre", text: "Texte", image: "Image", date: "Date", place: "Lieu",
-    countdown: "Compte à rebours", link: "Lien", qr: "QR", rsvp: "Réponse", agenda: "Programme",
+    countdown: "Compte à rebours", link: "Lien", qr: "QR", rsvp: "Réponse", reply: "Lettre de réponse", agenda: "Programme",
     dress: "Dress code", gift: "Cadeaux", signature: "Signature", divider: "Séparateur", music: "Musique", stamp: "Timbre",
   },
   blank: "Vierge",
@@ -258,7 +258,7 @@ export const pt: BaseText = {
   moreStyles: "Mais estilos",
   blocks: {
     heading: "Título", text: "Texto", image: "Imagem", date: "Data", place: "Local",
-    countdown: "Contagem regressiva", link: "Link", qr: "QR", rsvp: "Confirmação", agenda: "Programa",
+    countdown: "Contagem regressiva", link: "Link", qr: "QR", rsvp: "Confirmação", reply: "Carta de resposta", agenda: "Programa",
     dress: "Traje", gift: "Presentes", signature: "Assinatura", divider: "Divisor", music: "Música", stamp: "Selo",
   },
   blank: "Em branco",
@@ -381,7 +381,7 @@ export const it: BaseText = {
   moreStyles: "Altri stili",
   blocks: {
     heading: "Titolo", text: "Testo", image: "Immagine", date: "Data", place: "Luogo",
-    countdown: "Conto alla rovescia", link: "Link", qr: "QR", rsvp: "Conferma", agenda: "Programma",
+    countdown: "Conto alla rovescia", link: "Link", qr: "QR", rsvp: "Conferma", reply: "Lettera di risposta", agenda: "Programma",
     dress: "Dress code", gift: "Regali", signature: "Firma", divider: "Separatore", music: "Musica", stamp: "Francobollo",
   },
   blank: "Vuota",
@@ -504,7 +504,7 @@ export const de: BaseText = {
   moreStyles: "Weitere Stile",
   blocks: {
     heading: "Titel", text: "Text", image: "Bild", date: "Datum", place: "Ort",
-    countdown: "Countdown", link: "Link", qr: "QR", rsvp: "Zusage", agenda: "Ablauf",
+    countdown: "Countdown", link: "Link", qr: "QR", rsvp: "Zusage", reply: "Antwortbrief", agenda: "Ablauf",
     dress: "Dresscode", gift: "Geschenke", signature: "Unterschrift", divider: "Trenner", music: "Musik", stamp: "Briefmarke",
   },
   blank: "Leer",

@@ -93,6 +93,8 @@ export const RsvpBlock = z.object({
   deadline: when.optional(),
   interactive,
 });
+/** Whoever reads the letter can answer with one of their own (lib/replies.server.ts). It has nothing to set. */
+export const ReplyBlock = z.object({ id, type: z.literal("reply") });
 export const AgendaBlock = z.object({
   id, type: z.literal("agenda"),
   items: z.array(z.object({ time: z.string().max(10), what: short })).max(20),
@@ -117,7 +119,7 @@ export const StampBlock = z.object({ id, type: z.literal("stamp"), stamp: z.unio
 
 export const Block = z.discriminatedUnion("type", [
   HeadingBlock, TextBlock, ImageBlock, DateBlock, PlaceBlock, CountdownBlock,
-  LinkBlock, QrBlock, RsvpBlock, AgendaBlock, DressBlock, GiftBlock,
+  LinkBlock, QrBlock, RsvpBlock, ReplyBlock, AgendaBlock, DressBlock, GiftBlock,
   SignatureBlock, DividerBlock, MusicBlock, StampBlock,
 ]);
 export type Block = z.infer<typeof Block>;
@@ -286,5 +288,28 @@ export const RsvpName = z.string().max(200)
   .pipe(z.string().min(1).max(RSVP_NAME_MAX).regex(/[\p{L}\p{N}]/u));
 
 /** One answer as the host reads it. `guestId` null: someone on the shared link, with the name they gave. */
-export type RsvpEntry = { guestId: string | null; name: string | null; answer: RsvpAnswer; at: string };
+export type RsvpEntry = { guestId: string | null; name: string | null; answer: RsvpAnswer; at: string; /** What they wrote beside it. Their words: plain text. */ notes?: string[] };
 export type RsvpSummary = { counts: Record<RsvpAnswer | "pending", number>; answers: RsvpEntry[] };
+
+/* ───────────── Replies: letters that answer a letter ───────────── */
+
+export const REPLY_MAX = 5000, NOTE_MAX = 280;
+/** Somebody else's words: no control or direction-changing characters (only the joiners emoji and some scripts need), line breaks kept. */
+const words = (max: number) => z.string().max(max * 2)
+  .transform((s) => s.normalize("NFC").replace(/\r\n?|[\p{Zl}\p{Zp}]/gu, "\n").replace(/[\p{Cc}\p{Cf}]/gu, (c) => (c === "\n" || c === "\u200c" || c === "\u200d" ? c : c === "\t" ? " " : "")).replace(/\n{4,}/g, "\n\n\n").trim())
+  .pipe(z.string().min(1).max(max));
+export const ReplyText = words(REPLY_MAX);
+export const NoteText = words(NOTE_MAX);
+
+/** What somebody writes back. The paper is the received letter's unless they pick another style. */
+export const ReplyInput = z.object({ text: ReplyText, name: RsvpName, style: styleId.optional() });
+export type ReplyInput = z.infer<typeof ReplyInput>;
+
+export type Side = "guest" | "host";
+export type ReplyLetter = { from: Side; at: number; card: Card };
+/** One exchange as the owner lists it. `cover`: the envelope of their last letter, with nothing inside. */
+export type ReplyEntry = { id: string; guestId: string | null; name: string; at: number; letters: number; /** Who wrote last. */ last: Side; cover: Card };
+/** When, to the hour; on the shared link only how many. */
+export type Opened = { guests: Record<string, string>; shared: number };
+/** In `closed`: the link for everybody. */
+export const SHARED_LINK = "*";
