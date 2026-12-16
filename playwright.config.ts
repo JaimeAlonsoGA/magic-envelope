@@ -1,0 +1,32 @@
+import { defineConfig, type Project } from "@playwright/test";
+
+/**
+ * End-to-end tests of the main journey. They run against a production build with local storage only: the
+ * Blob settings are blanked, so nothing here can reach a real store whatever is in .env.local.
+ */
+const PORT = Number(process.env.E2E_PORT ?? 4330);
+const baseURL = `http://localhost:${PORT}`;
+
+const size = (width: number, height: number): Project => {
+  const phone = width < 500;
+  return { name: String(width), use: { browserName: "chromium", viewport: { width, height }, isMobile: phone, hasTouch: phone } };
+};
+
+export default defineConfig({
+  testDir: "e2e",
+  outputDir: "test-results",
+  fullyParallel: true,
+  workers: 3,
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
+  reporter: [["list"]],
+  use: { baseURL, locale: "es-ES", timezoneId: "Europe/Madrid", trace: "retain-on-failure" },
+  projects: [size(320, 640), size(390, 844), size(1280, 900)],
+  webServer: {
+    command: `pnpm exec next build && pnpm exec next start -p ${PORT}`,
+    url: baseURL,
+    timeout: 300_000,
+    reuseExistingServer: false,
+    env: { BLOB_READ_WRITE_TOKEN: "", BLOB_STORE_ID: "", NEXT_PUBLIC_ASSISTANT: "on", NEXT_PUBLIC_SITE_URL: baseURL },
+  },
+});
