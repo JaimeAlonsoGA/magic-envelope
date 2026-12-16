@@ -27,7 +27,7 @@ const rnd = (i: number) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453;
 const cv = (w: number, h = w) => { const c = document.createElement("canvas"); c.width = Math.max(1, w); c.height = Math.max(1, h); return c; };
 
 /** Room around the envelope for things to leave it, in its units. craft.tsx lays the canvases out with the same. */
-export const ROOM = 60;
+export const ROOM = 90;
 function paint(c: HTMLCanvasElement, fn: ((x: X) => void) | null) {
   const w = Math.round(c.offsetWidth * Math.min(2, devicePixelRatio || 1)), h = Math.round((w * (200 + 2 * ROOM)) / (300 + 2 * ROOM));
   if (!w) return;
@@ -96,7 +96,9 @@ function sticker(img: HTMLCanvasElement, holo: boolean, metal: boolean, at: { x:
     const up = Math.min(1, p * 2), k = m.a;
     x.save(); x.setTransform(1, 0, 0, 1, 0, 0);
     x.shadowColor = "rgb(0 0 0 / .34)"; x.shadowBlur = (3 + up * 7) * k; x.shadowOffsetX = ca * 3 * k * up; x.shadowOffsetY = (2 + up * 4) * k;
-    x.drawImage(lift, 0, 0);
+    // only where the lifted part can be: blurring all of the canvas is what a slow phone notices
+    const r = size * 1.5 * k, l = Math.max(0, Math.round(m.a * (cx + ca * size * 0.7) + m.e - r)), u = Math.max(0, Math.round(m.d * (cy + sa * size * 0.7) + m.f - r)), w = Math.min(lift.width - l, Math.round(r * 2)), h = Math.min(lift.height - u, Math.round(r * 2));
+    if (w > 0 && h > 0) x.drawImage(lift, l, u, w, h, l, u, w, h);
     x.restore();
   };
   return {
@@ -105,7 +107,7 @@ function sticker(img: HTMLCanvasElement, holo: boolean, metal: boolean, at: { x:
       shine(glint);
       paint(top, p >= 1 ? null : (x) => {
         const go = part(p, 0.78, 1); // once it's off, it leaves with the hand that pulled it
-        x.translate(26 * go, -54 * go); x.globalAlpha = 1 - part(p, 0.86, 1);
+        x.translate(14 * go, -22 * go); x.globalAlpha = 1 - part(p, 0.8, 1);
         if (p > 0.005) peel(x, Math.min(1, p / 0.86)); else put(x, face, cx - size / 2, cy - size / 2, size);
       });
     },

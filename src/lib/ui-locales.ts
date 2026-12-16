@@ -535,7 +535,7 @@ export const de: BaseText = {
   to: "An",
   seal: "Siegel",
   closure: {
-    ticket: "Ticket", emoji: "Emoji", text: "Buchstaben", drawing: "Zeichnung", photo: "Foto", changePhoto: "Foto ändern", drawHere: "Hier zeichnen", clear: "Zeichnung löschen",
+    ticket: "Ticket", emoji: "Emoji", text: "Text", drawing: "Skizze", photo: "Foto", changePhoto: "Foto ändern", drawHere: "Hier zeichnen", clear: "Zeichnung löschen",
     vinyl: "Vinyl", holo: "Holo", metal: "Metall", wax: "Wachs", material: "Material", color: "Farbe", own: "Wie im Stil", none: "Ohne Siegel",
   },
   linkOnly: "nur im Link",
