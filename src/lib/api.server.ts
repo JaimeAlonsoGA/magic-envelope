@@ -348,10 +348,10 @@ export class ApiError extends Error {
   }
 }
 
-/** What is wrong with an input: the first twenty things, each of them short, however many there are. */
+/** What is wrong with an input: the first twenty things, each of them short, however many there are. A thousand characters fit the list of every style or occasion. */
 export function problems(e: z.ZodError) {
   const issues = e.issues.slice(0, 20).map((i) => JSON.stringify(i).length <= 1000 ? i
-    : { code: i.code, path: i.path.slice(0, 10).map((p) => (typeof p === "string" ? p.slice(0, 60) : p)), message: i.message.slice(0, 300) });
+    : { code: i.code, path: i.path.slice(0, 10).map((p) => (typeof p === "string" ? p.slice(0, 60) : p)), message: i.message.slice(0, 1000) });
   return { issues, ...(e.issues.length > issues.length ? { more: e.issues.length - issues.length } : {}) };
 }
 

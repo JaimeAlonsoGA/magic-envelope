@@ -46,6 +46,8 @@ const en = {
   moveUp: "Move up",
   moveDown: "Move down",
   add: "Add",
+  addGroups: { suggested: "Suggested", say: "What to say", when: "When and where", guests: "Guests", more: "Pictures and more" },
+  styleGroups: { Classic: "Classic", Elegant: "Elegant", Modern: "Modern", Playful: "Playful", Retro: "Retro" },
   editElsewhere: "Copy edit link",
   error: "Something went wrong. Try again.",
   limitReached: "Limit reached. Try again later.",

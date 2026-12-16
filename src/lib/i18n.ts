@@ -6,7 +6,7 @@ import { detectLang } from "./lang";
 import type { Kind, Lang } from "./model";
 
 type Guest = {
-  to: string; open: string; tapToOpen: string;
+  to: string; open: string;
   /** The sealed envelope: its label on the front (one tap turns it over), and the hint under it on each side. */
   turn: string; share: string; copied: string; print: string;
   calendar: string; map: string; attending: string; notAttending: string; maybe: string; deadline: string;
@@ -45,7 +45,7 @@ const es: Dict = {
     meetup: "Meetup", hackathon: "Hackatón", demoday: "Demo day", workshop: "Taller", webinar: "Webinar", conference: "Conferencia", offsite: "Jornada de equipo", farewell: "Despedida", retirement: "Jubilación", opening: "Inauguración", exhibition: "Exposición", concert: "Concierto", booklaunch: "Presentación de libro", movienight: "Noche de cine", loveletter: "Carta de amor", thanks: "Carta de agradecimiento", apology: "Carta de disculpa", futureself: "Carta a tu yo del futuro", santa: "Carta a Papá Noel y los Reyes", ask: "¿Quieres ser…?", housewarming: "Fiesta de casa nueva", gamenight: "Noche de juegos", barbecue: "Barbacoa", christmas: "Cena de Navidad", halloween: "Halloween", tournament: "Torneo", savethedate: "Reserva la fecha", bachelor: "Despedida de soltero/a", anniversary: "Aniversario", genderreveal: "Revelación de género", baptism: "Bautizo", communion: "Primera comunión", quinceanera: "Quinceañera", reunion: "Reencuentro", petbirthday: "Cumple de tu mascota",
   },
   guest: {
-    to: "Para", open: "Abrir", tapToOpen: "Toca el sobre", turn: "Dar la vuelta al sobre", share: "Compartir", copied: "¡Copiado!", print: "Descargar",
+    to: "Para", open: "Abrir", turn: "Dar la vuelta al sobre", share: "Compartir", copied: "¡Copiado!", print: "Descargar",
     calendar: "Añadir al calendario", map: "Cómo llegar", attending: "Allí estaré", notAttending: "No podré", maybe: "Quizás",
     deadline: "Responde antes del", days: "días", hours: "horas", minutes: "min", seconds: "seg", scan: "Escanéame",
     makeYourOwn: "Crea la tuya", report: "Denunciar", today: "¡Es hoy!",
@@ -70,7 +70,7 @@ const en: Dict = {
     meetup: "Meetup", hackathon: "Hackathon", demoday: "Demo day", workshop: "Workshop", webinar: "Webinar", conference: "Conference", offsite: "Company offsite", farewell: "Farewell", retirement: "Retirement", opening: "Grand opening", exhibition: "Exhibition", concert: "Concert", booklaunch: "Book launch", movienight: "Movie night", loveletter: "Love letter", thanks: "Thank-you letter", apology: "Apology", futureself: "Letter to your future self", santa: "Letter to Santa", ask: "Will you be…?", housewarming: "Housewarming", gamenight: "Game night", barbecue: "Barbecue", christmas: "Christmas dinner", halloween: "Halloween", tournament: "Tournament", savethedate: "Save the date", bachelor: "Bachelor(ette) party", anniversary: "Anniversary", genderreveal: "Gender reveal", baptism: "Baptism", communion: "First Communion", quinceanera: "Quinceañera", reunion: "Reunion", petbirthday: "Pet birthday",
   },
   guest: {
-    to: "To", open: "Open", tapToOpen: "Tap the envelope", turn: "Turn the envelope over", share: "Share", copied: "Copied!", print: "Download",
+    to: "To", open: "Open", turn: "Turn the envelope over", share: "Share", copied: "Copied!", print: "Download",
     calendar: "Add to calendar", map: "Directions", attending: "I'll be there", notAttending: "Can't make it", maybe: "Maybe",
     deadline: "Please reply by", days: "days", hours: "hours", minutes: "min", seconds: "sec", scan: "Scan me",
     makeYourOwn: "Make your own", report: "Report", today: "It's today!",
@@ -95,7 +95,7 @@ const fr: Dict = {
     meetup: "Meetup", hackathon: "Hackathon", demoday: "Demo day", workshop: "Atelier", webinar: "Webinaire", conference: "Conférence", offsite: "Séminaire d’équipe", farewell: "Pot de départ", retirement: "Départ à la retraite", opening: "Inauguration", exhibition: "Exposition", concert: "Concert", booklaunch: "Lancement de livre", movienight: "Soirée ciné", loveletter: "Lettre d’amour", thanks: "Lettre de remerciement", apology: "Lettre d’excuses", futureself: "Lettre à mon futur moi", santa: "Lettre au Père Noël", ask: "Veux-tu être… ?", housewarming: "Crémaillère", gamenight: "Soirée jeux", barbecue: "Barbecue", christmas: "Repas de Noël", halloween: "Halloween", tournament: "Tournoi", savethedate: "Save the date", bachelor: "EVJF / EVG", anniversary: "Anniversaire de mariage", genderreveal: "Révélation", baptism: "Baptême", communion: "Première communion", quinceanera: "Quinceañera", reunion: "Retrouvailles", petbirthday: "Anniversaire d’animal",
   },
   guest: {
-    to: "Pour", open: "Ouvrir", tapToOpen: "Touchez l'enveloppe", turn: "Retourner l'enveloppe", share: "Partager", copied: "Copié !", print: "Télécharger",
+    to: "Pour", open: "Ouvrir", turn: "Retourner l'enveloppe", share: "Partager", copied: "Copié !", print: "Télécharger",
     calendar: "Ajouter au calendrier", map: "Itinéraire", attending: "J'y serai", notAttending: "Je ne pourrai pas", maybe: "Peut-être",
     deadline: "Répondez avant le", days: "jours", hours: "heures", minutes: "min", seconds: "s", scan: "Scannez-moi",
     makeYourOwn: "Créez la vôtre", report: "Signaler", today: "C'est aujourd'hui !",
@@ -120,7 +120,7 @@ const pt: Dict = {
     meetup: "Meetup", hackathon: "Hackathon", demoday: "Demo day", workshop: "Oficina", webinar: "Webinar", conference: "Conferência", offsite: "Encontro da equipe", farewell: "Despedida", retirement: "Aposentadoria", opening: "Inauguração", exhibition: "Exposição", concert: "Show", booklaunch: "Lançamento de livro", movienight: "Noite de cinema", loveletter: "Carta de amor", thanks: "Carta de agradecimento", apology: "Pedido de desculpas", futureself: "Carta para o seu eu do futuro", santa: "Carta para o Papai Noel", ask: "Quer ser…?", housewarming: "Chá de casa nova", gamenight: "Noite de jogos", barbecue: "Churrasco", christmas: "Ceia de Natal", halloween: "Halloween", tournament: "Torneio", savethedate: "Reserve a data", bachelor: "Despedida de solteiro(a)", anniversary: "Bodas", genderreveal: "Chá revelação", baptism: "Batizado", communion: "Primeira comunhão", quinceanera: "Festa de 15 anos", reunion: "Reencontro", petbirthday: "Aniversário do pet",
   },
   guest: {
-    to: "Para", open: "Abrir", tapToOpen: "Toque no envelope", turn: "Virar o envelope", share: "Compartilhar", copied: "Copiado!", print: "Baixar",
+    to: "Para", open: "Abrir", turn: "Virar o envelope", share: "Compartilhar", copied: "Copiado!", print: "Baixar",
     calendar: "Adicionar à agenda", map: "Como chegar", attending: "Estarei lá", notAttending: "Não poderei", maybe: "Talvez",
     deadline: "Responda até", days: "dias", hours: "horas", minutes: "min", seconds: "seg", scan: "Escaneie",
     makeYourOwn: "Crie o seu", report: "Denunciar", today: "É hoje!",
@@ -145,7 +145,7 @@ const it: Dict = {
     meetup: "Meetup", hackathon: "Hackathon", demoday: "Demo day", workshop: "Laboratorio", webinar: "Webinar", conference: "Conferenza", offsite: "Giornata aziendale", farewell: "Festa d’addio", retirement: "Pensionamento", opening: "Inaugurazione", exhibition: "Mostra", concert: "Concerto", booklaunch: "Presentazione di un libro", movienight: "Serata cinema", loveletter: "Lettera d’amore", thanks: "Lettera di ringraziamento", apology: "Lettera di scuse", futureself: "Lettera al te del futuro", santa: "Letterina a Babbo Natale", ask: "Vuoi essere…?", housewarming: "Inaugurazione casa", gamenight: "Serata giochi", barbecue: "Grigliata", christmas: "Cena di Natale", halloween: "Halloween", tournament: "Torneo", savethedate: "Save the date", bachelor: "Addio al celibato/nubilato", anniversary: "Anniversario di matrimonio", genderreveal: "Gender reveal", baptism: "Battesimo", communion: "Prima comunione", quinceanera: "Quinceañera", reunion: "Rimpatriata", petbirthday: "Compleanno del pet",
   },
   guest: {
-    to: "Per", open: "Apri", tapToOpen: "Tocca la busta", turn: "Gira la busta", share: "Condividi", copied: "Copiato!", print: "Scarica",
+    to: "Per", open: "Apri", turn: "Gira la busta", share: "Condividi", copied: "Copiato!", print: "Scarica",
     calendar: "Aggiungi al calendario", map: "Indicazioni", attending: "Ci sarò", notAttending: "Non potrò", maybe: "Forse",
     deadline: "Rispondi entro il", days: "giorni", hours: "ore", minutes: "min", seconds: "sec", scan: "Scansionami",
     makeYourOwn: "Crea il tuo", report: "Segnala", today: "È oggi!",
@@ -170,7 +170,7 @@ const de: Dict = {
     meetup: "Meetup", hackathon: "Hackathon", demoday: "Demo Day", workshop: "Workshop", webinar: "Webinar", conference: "Konferenz", offsite: "Teamausflug", farewell: "Abschied", retirement: "Ruhestand", opening: "Eröffnung", exhibition: "Ausstellung", concert: "Konzert", booklaunch: "Buchpremiere", movienight: "Filmabend", loveletter: "Liebesbrief", thanks: "Dankesbrief", apology: "Entschuldigung", futureself: "Brief an dein zukünftiges Ich", santa: "Brief an den Weihnachtsmann", ask: "Willst du … sein?", housewarming: "Einweihungsparty", gamenight: "Spieleabend", barbecue: "Grillparty", christmas: "Weihnachtsessen", halloween: "Halloween", tournament: "Turnier", savethedate: "Save the Date", bachelor: "Junggesellenabschied", anniversary: "Hochzeitstag", genderreveal: "Gender Reveal", baptism: "Taufe", communion: "Erstkommunion", quinceanera: "Quinceañera", reunion: "Wiedersehen", petbirthday: "Haustier-Geburtstag",
   },
   guest: {
-    to: "An", open: "Öffnen", tapToOpen: "Umschlag antippen", turn: "Umschlag umdrehen", share: "Teilen", copied: "Kopiert!", print: "Herunterladen",
+    to: "An", open: "Öffnen", turn: "Umschlag umdrehen", share: "Teilen", copied: "Kopiert!", print: "Herunterladen",
     calendar: "Zum Kalender", map: "Route", attending: "Ich komme", notAttending: "Ich kann nicht", maybe: "Vielleicht",
     deadline: "Bitte antworte bis", days: "Tage", hours: "Std", minutes: "Min", seconds: "Sek", scan: "Scan mich",
     makeYourOwn: "Eigene erstellen", report: "Melden", today: "Heute ist es so weit!",
@@ -181,9 +181,9 @@ const de: Dict = {
     mail: {
       forYou: "Ein Brief für dich",
       hello: (n) => (n ? `Hallo ${n},` : "Hallo,"),
-      lead: "Ich lege dir einen Brief hin. Öffne ihn hier:",
+      lead: "Hier ist Post für dich. Öffne sie hier:",
       brand: "Gesendet mit Magic Envelope",
-      chat: (n) => (n ? `Hallo ${n}, ich lege dir einen Brief hin:` : "Ich lege dir einen Brief hin:"),
+      chat: (n) => (n ? `Hallo ${n}, hier ist Post für dich:` : "Hier ist Post für dich:"),
     },
   },
 };

@@ -101,6 +101,14 @@ test("however wrong the input, the answer is short", async () => {
   assert.ok(patch.error && patch.size < 10_000, `${patch.size}`);
 });
 
+test("a style or an occasion that doesn't exist is answered with all that do", async () => {
+  const { STYLE_IDS } = await import("../src/lib/styles.ts"), { KINDS } = await import("../src/lib/model.ts");
+  for (const [field, all] of [["style", STYLE_IDS], ["preset", KINDS]]) {
+    const wrong = { [field]: "nope", blocks: [text("x")] };
+    for (const said of [(await create(wrong)).error.issues[0].message, (await call("create_letter", wrong)).text]) for (const id of all) assert.ok(said.includes(`"${id}"`), `${field} ${id}`);
+  }
+});
+
 test("guests never get the contacts the host isn't using", async () => {
   const contacts = { whatsapp: "+34600000001", sms: "+34600000002", email: "unused@example.com" };
   const a = await create({ blocks: [{ type: "rsvp", channel: "whatsapp", contacts }], guests: [{ name: "Leo" }] });
