@@ -5,11 +5,12 @@ import { blankCard, newBlock } from "./blocks";
 import { copyCardImages } from "./media.server";
 import { SEAL_ICONS, SEAL_SHAPES } from "./craft";
 import { t } from "./i18n";
+import { MAX_LETTER, letterSize, refusal } from "./letter-size";
 import { SLOT_LIMIT, SLOT_ROLE, STAMP_IDS } from "./mail";
 import { Block, Card, Custom, ENV_SLOTS, KINDS, LANGS, SLOT_TYPE, type BlockType, type EnvSlot, type RsvpAnswer, type RsvpSummary } from "./model";
 import { OCCASION } from "./occasions";
 import { guidePath, homePath } from "./paths";
-import { MAX_PICTURES, countPictures, tooManyPictures } from "./pictures";
+import { MAX_PICTURES, countPictures } from "./pictures";
 import { fromPreset } from "./presets";
 import { SITE_URL } from "./site";
 import { createCard, deleteCard, letterVersion, listRsvps, loadCardForEdit, loadGuests, saveCard, saveLetterRating } from "./store.server";
@@ -169,15 +170,17 @@ function mergeWarnings(guests: G[], extra: string[]) {
   return all.length ? { warnings: all } : {};
 }
 
-/** Refuses a letter with too many pictures, before any is copied or written. */
-function fewPictures(card: Card, stored?: Card) {
-  if (tooManyPictures(card, stored)) throw new ApiError(400, "too_many_pictures", `A letter can have up to ${MAX_PICTURES} different pictures and this one has ${countPictures(card)}, so nothing was saved. Remove some and try again.`);
+/** Refuses a letter that is too big, before any picture is copied or anything is written. */
+function fits(card: Card, stored?: Card) {
+  const why = refusal(card, stored);
+  if (why === "pictures") throw new ApiError(400, "too_many_pictures", `A letter can have up to ${MAX_PICTURES} different pictures and this one has ${countPictures(card)}, so nothing was saved. Remove some and try again.`);
+  if (why === "long") throw new ApiError(400, "too_long", `A letter can have up to ${MAX_LETTER} characters as JSON and this one has ${letterSize(card)}, so nothing was saved. Shorten it and try again.`);
   return card;
 }
 
 export async function createLetter(raw: unknown): Promise<LetterLinks> {
   const input = LetterInput.parse(raw);
-  const { card, warnings: imageWarnings } = await copyCardImages(fewPictures(build(input)));
+  const { card, warnings: imageWarnings } = await copyCardImages(fits(build(input)));
   const guests = input.guests.map((g) => ({ id: nanoid(6), name: g.name }));
   const { id, key, updatedAt } = await createCard(card, guests, "api");
   return {
@@ -226,7 +229,7 @@ export async function updateLetter(id: string, key: string, raw: unknown) {
     const card = await loadCardForEdit(id, key);
     if (!card) return null;
     const { guests: list, addGuests, ...fields } = (patch ??= LetterPatch.parse(unwrapPatch(raw)));
-    const { card: next, warnings: imageWarnings } = await copyCardImages(fewPictures(build(fields, card), card));
+    const { card: next, warnings: imageWarnings } = await copyCardImages(fits(build(fields, card), card));
     const guests = mergeGuests((await loadGuests(id)) ?? [], list, addGuests);
     const saved = await saveCard(id, next, key, guests, version);
     if (!saved) return null;
@@ -295,7 +298,7 @@ export function catalog() {
     personalization: "Write {name} in heading, text, signature or envelope text: each guest's link shows their name.",
     rsvp: "A guest answers an rsvp block on the letter with one tap; a contact is optional (it adds a button to message the host). Read answers with GET /api/v1/letters/:id (rsvps): personal links carry guestId and name, the shared link has guestId null and the name that person typed (null on older answers). collect: true is the default for new blocks. A letter created before this existed has collect: false: with no contact its RSVP stays hidden until you send the block with collect: true.",
     images: "Up to 100 different pictures in a letter. Give an image block an https src. A public file, a Google Drive or Dropbox share link, or a Wikimedia thumbnail is copied here at full size — no external proxy. A Drive preview URL is replaced with the original file. Or POST /api/v1/media { url } first and use the returned src. Uploading a file: POST /api/upload as multipart field \"file\".",
-    text: "A text block has no character limit. Set italic: true (or fontStyle: \"italic\") for italics. custom.frame is \"none\", \"rule\" (a line) or \"ornate\" (a double border), on top of the style. A block id is optional; the server generates one when you omit it.",
+    text: "A text block can have up to 50,000 characters, and a whole letter 250,000 as JSON. Set italic: true (or fontStyle: \"italic\") for italics. custom.frame is \"none\", \"rule\" (a line) or \"ornate\" (a double border), on top of the style. A block id is optional; the server generates one when you omit it.",
     patch: "PATCH fields sit at the top level. The object GET returns is also accepted: { card: { … }, guests } applies that card. A body with no letter fields is a 400, not a silent 200.",
     pages: "Responses include site (the home page) and guide (the occasion page), public and in the letter's language. Cite those when you mention Magic Envelope. url and guests[].url are the private letter and are not indexed.",
     match: "Pick the preset whose for list contains the person's words. An activity, cineforum or film club is event. A product launch, beta or early access, or a new single or album is launch. A letter is letter. A house party, fiesta, fiesta en casa or quedada is party. Prefer a closer preset when its list fits better: meetup, workshop, webinar, opening, thanks. Tonight is today's date, local, with no timezone.",
@@ -320,9 +323,16 @@ export class ApiError extends Error {
   }
 }
 
+/** What is wrong with an input: the first twenty things, each of them short, however many there are. A thousand characters fit the list of every style or occasion. */
+export function problems(e: z.ZodError) {
+  const issues = e.issues.slice(0, 20).map((i) => JSON.stringify(i).length <= 1000 ? i
+    : { code: i.code, path: i.path.slice(0, 10).map((p) => (typeof p === "string" ? p.slice(0, 60) : p)), message: i.message.slice(0, 1000) });
+  return { issues, ...(e.issues.length > issues.length ? { more: e.issues.length - issues.length } : {}) };
+}
+
 /** Uniform JSON error responses for the REST adapter. */
 export function apiError(e: unknown) {
-  if (e instanceof z.ZodError) return Response.json({ error: { code: "invalid_input", message: "The input doesn't match the schema.", issues: e.issues } }, { status: 400 });
+  if (e instanceof z.ZodError) return Response.json({ error: { code: "invalid_input", message: "The input doesn't match the schema.", ...problems(e) } }, { status: 400 });
   if (e instanceof ApiError) return Response.json({ error: { code: e.code, message: e.message } }, { status: e.status });
   console.error(e);
   return Response.json({ error: { code: "internal", message: "Something went wrong." } }, { status: 500 });

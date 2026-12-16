@@ -6,7 +6,7 @@ import { getDraft, patchDraft } from "./drafts";
 import { haptic } from "./native";
 import type { Card } from "./model";
 
-export type PublishError = "offline" | "limit" | "pictures" | "failed";
+export type PublishError = "offline" | "limit" | "pictures" | "long" | "failed";
 class PublishFailure extends Error {
   constructor(readonly why: PublishError) { super(why); }
 }
@@ -24,7 +24,10 @@ async function send(draftId: string): Promise<string> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ card: d.card, id: d.publishedId, key: d.editKey, guests }),
   }).catch(() => { throw new PublishFailure(navigator.onLine ? "failed" : "offline"); });
-  if (!r.ok) throw new PublishFailure(r.status === 429 ? "limit" : (await r.json().catch(() => null))?.error === "pictures" ? "pictures" : "failed");
+  if (!r.ok) {
+    const why = (await r.json().catch(() => null))?.error; // what doesn't fit, so it can be put right
+    throw new PublishFailure(r.status === 429 ? "limit" : why === "pictures" || why === "long" ? why : "failed");
+  }
   const { id, key, card } = (await r.json()) as { id: string; key: string; card?: Card };
   // the server may have stored its own copy of the pictures; take it unless the host kept editing meanwhile
   const same = getDraft(draftId)?.card === d.card;

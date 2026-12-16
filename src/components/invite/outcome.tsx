@@ -9,7 +9,10 @@ import type { Delivery } from "./use-delivery";
 
 export function useErrorText() {
   const ui = useUI();
-  return (e: PublishError | null) => (e === "offline" ? ui.landing.offline : e === "limit" ? ui.invite.limit : e === "pictures" ? ui.tooManyPictures(MAX_PICTURES) : ui.invite.failed);
+  const text: Record<PublishError, string> = {
+    offline: ui.landing.offline, limit: ui.invite.limit, pictures: ui.tooManyPictures(MAX_PICTURES), long: ui.letterTooLong, failed: ui.invite.failed,
+  };
+  return (e: PublishError | null) => text[e ?? "failed"];
 }
 
 /** What came of a tap, right under it: creating the link, one more tap to finish, or what went wrong. */
