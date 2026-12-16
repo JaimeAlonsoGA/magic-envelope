@@ -97,14 +97,14 @@ export function Home({ rating, children }: { rating?: { count: number; average: 
   return (
     <main className="mx-auto flex min-h-dvh max-w-[84rem] flex-col items-center px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(.5rem,env(safe-area-inset-top))] font-hand lg:px-8">
       {/* whoever comes back for an invitation finds the way to it before anything else */}
-      <div className="flex min-h-11 w-full flex-wrap items-center">
+      <div className="flex min-h-11 w-full items-center gap-x-2">
         {(on || me) && (
           <button type="button" onClick={() => setAccount("account")} className={`inline-flex min-h-11 min-w-0 max-w-full items-center gap-2 px-2 text-left text-base leading-tight text-muted hover:text-ink ${focusRing}`}>
-            <CircleUserRound size={18} className="shrink-0" aria-hidden /> <span className="min-w-0 truncate">{!me ? a.entry : me.out ? a.out : me.email}</span>
+            <CircleUserRound size={18} className="shrink-0" aria-hidden /> <span className={me && !me.out ? "min-w-0 truncate" : "min-w-0 text-balance"}>{!me ? a.entry : me.out ? a.out : me.email}</span>
           </button>
         )}
         {drafts.length > 0 && (
-          <a href="#yours" className={`ml-auto inline-flex min-h-11 items-center gap-2 px-2 text-lg text-muted hover:text-ink ${focusRing}`}>
+          <a href="#yours" className={`ml-auto shrink-0 inline-flex min-h-11 items-center gap-2 px-2 text-lg text-muted hover:text-ink ${focusRing}`}>
             <Mail size={18} aria-hidden /> {ui.landing.yours} <span className="tabular-nums">({drafts.length})</span>
           </a>
         )}
