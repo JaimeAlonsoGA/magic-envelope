@@ -63,7 +63,7 @@ test("nobody twice, and nobody lost", () => {
 test("daily limits hold for everyone at once", () => {
   const who = { kind: "guest" as const, host: "h", card: "c", ip: "i" };
   const c = caps(100);
-  expect(c).toEqual({ all: 100, known: 10, enter: 20, guests: 70, host: 60, card: 60, ip: 70, codes: 15, codeIp: 6 });
+  expect(c).toEqual({ all: 100, known: 10, enter: 20, guests: 70, host: 60, card: 60, ip: 70, codes: 15, notices: 10, codeIp: 6 });
   const one = take({}, who, Array.from({ length: 70 }, (_, i) => `p${i}`), 100);
   expect(one.ok.filter(Boolean)).toHaveLength(60);
   expect(left(one.tally, who, 100)).toBe(0);
@@ -76,6 +76,11 @@ test("daily limits hold for everyone at once", () => {
   expect(strangers.ok).toBe(20);
   expect(codes("known", 50, strangers.tally).ok).toBe(10);
   expect(left(give(one.tally, who, ["p0", "p1"], 100), who, 100)).toBe(2);
+  // notices to owners have a small part, and one owner a few a day
+  let seen = {};
+  const told = (to: string, ip: string) => { const r = take(seen, { kind: "notice", ip }, [to], 100); seen = r.tally; return r.ok[0]; };
+  expect(Array.from({ length: 12 }, (_, i) => told("owner", `o${i}`)).filter(Boolean)).toHaveLength(8);
+  expect(Array.from({ length: 12 }, (_, i) => told(`w${i}`, `o${20 + i}`)).filter(Boolean)).toHaveLength(2);
   // one person can't be flooded from many invitations
   let t = {};
   const got = Array.from({ length: 6 }, (_, i) => { const r = take(t, { kind: "guest", host: `h${i}`, card: `c${i}`, ip: `i${i}` }, ["victim"], 1000); t = r.tally; return r.ok[0]; });

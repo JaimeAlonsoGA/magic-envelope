@@ -157,13 +157,13 @@ export async function removeAccount(account: string) {
   });
 }
 
-/** Its deletion began. It can't be undone, only finished. */
 /** The address of whoever saved this letter to their account. Only to write to them about it. */
 export async function ownerOf(publishedId: string): Promise<string | null> {
   if (!(await accountsOn())) return null;
   const [a] = await (await db()).query<{ id: string; email: string }>("select a.id, a.email from letter l join account a on a.id = l.account_id where l.published_id = $1 and a.deleting_at is null", [publishedId]);
   return a ? emailOf(a) : null;
 }
+/** Its deletion began. It can't be undone, only finished. */
 export const closing = async (account: string) => (await (await db()).query("select 1 from account where id = $1 and deleting_at is not null", [account])).length > 0;
 
 /** Deletions that stopped halfway, and what has expired. lib/cleanup.server.ts runs it. */

@@ -298,10 +298,10 @@ test("a new letter can be answered without setting anything; a party keeps its R
   await page.waitForURL(/\/edit\//);
   const types = async () => (await drafts(page)).at(0)?.card.blocks.map((b) => b.type) ?? [];
   await expect.poll(types).toContain("reply");
-  await page.locator("[aria-labelledby$='-kind']").filter({ has: page.locator("[data-reply]") }).click();
+  await page.locator("[aria-labelledby*='-kind']").filter({ has: page.locator("[data-reply]") }).click();
   await expect(panel(page).getByText("Quien la lea puede responder con una carta. Solo la ves tú.")).toBeVisible();
   await axe(page);
-  await panel(page).getByRole("button", { name: "Borrar", exact: true }).click();
+  await panel(page).getByRole("button", { name: "Eliminar", exact: true }).click();
   await expect.poll(types).not.toContain("reply");
 });
 
