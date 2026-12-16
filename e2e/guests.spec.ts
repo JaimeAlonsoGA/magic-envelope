@@ -63,7 +63,7 @@ test("nobody twice, and nobody lost", () => {
 test("daily limits hold for everyone at once", () => {
   const who = { kind: "guest" as const, host: "h", card: "c", ip: "i" };
   const c = caps(100);
-  expect(c).toEqual({ all: 100, known: 10, enter: 20, guests: 70, host: 60, card: 60, ip: 70, codes: 15, codeIp: 6 });
+  expect(c).toEqual({ all: 100, known: 10, enter: 20, guests: 70, host: 60, card: 60, ip: 70, codes: 15, codeIp: 6, knownIp: 3 });
   const one = take({}, who, Array.from({ length: 70 }, (_, i) => `p${i}`), 100);
   expect(one.ok.filter(Boolean)).toHaveLength(60);
   expect(left(one.tally, who, 100)).toBe(0);

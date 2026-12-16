@@ -1,8 +1,12 @@
 import { ImageResponse } from "next/og";
+import { spend } from "@/lib/budget.server";
 import { cardStyle, envelopeOf } from "@/lib/envelope";
 import { STAMPS } from "@/lib/mail";
 import { ogFont } from "@/lib/og-fonts.server";
 import { SHORT } from "@/lib/cache";
+import { connectionOf } from "@/lib/ratelimit.server";
+import { ogImage } from "@/lib/seo";
+import { SITE_URL } from "@/lib/site";
 import { loadPublished } from "@/lib/store.server";
 
 const W = 1200, H = 630;
@@ -19,6 +23,8 @@ export async function GET(req: Request, ctx: RouteContext<"/c/[id]/preview.png">
   const g = q.get("g") ?? undefined;
   const data = await loadPublished(id, g);
   if (!data) return new Response("Not found", { status: 404 });
+  // after the day's total, the site's own picture: a chat always has something to show
+  if (!(await spend("preview", connectionOf(req)))) return new Response(null, { status: 302, headers: { location: `${SITE_URL}${ogImage(data.card.lang).url}`, "cache-control": "no-store" } });
   const env = envelopeOf(data.card, data.guestName);
   const hand = cardStyle(data.card).sign;
   const slots = env.slots;
@@ -37,7 +43,7 @@ export async function GET(req: Request, ctx: RouteContext<"/c/[id]/preview.png">
         <div style={{
           position: "relative", width: EW, height: EH, display: "flex", alignItems: "center", justifyContent: "center",
           background: env.paper, borderRadius: 14, boxShadow: "0 2px 4px rgba(0,0,0,.08), 0 30px 60px -24px rgba(0,0,0,.35)",
-          fontFamily: font ? hand : undefined, color: env.ink,
+          color: env.ink, ...(font ? { fontFamily: hand } : {}), // an undefined family breaks the drawing
         }}>
           {sender && <div style={{ position: "absolute", top: 36, left: 44, fontSize: 30, maxWidth: 420, opacity: 0.85, display: "flex" }}>{sender}</div>}
           {stamp && (

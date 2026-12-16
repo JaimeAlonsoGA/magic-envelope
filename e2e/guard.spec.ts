@@ -105,3 +105,10 @@ test("the day's AI is used up: it says so kindly, and the way without it is righ
   await expect(page.getByRole("link", { name: "Empezar sin IA" })).toBeVisible();
   await expect(page.locator("#describe")).toHaveValue("Mi cumple el viernes en casa con tarta");
 });
+
+test("a letter whose envelope says nothing still has a preview", async ({ page }) => {
+  test.skip(test.info().project.name !== "1280", "doesn't depend on the width");
+  const { id } = await publish(page, { ...party(), envelope: { blocks: { "front-tl": { id: "e1", type: "text", text: "", align: "left", italic: false } } } } as ReturnType<typeof party>);
+  const r = await page.request.get(`/c/${id}/preview.png`);
+  expect([r.status(), r.headers()["content-type"]]).toEqual([200, "image/png"]);
+});
