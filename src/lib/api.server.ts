@@ -7,6 +7,7 @@ import { SEAL_ICONS, SEAL_SHAPES } from "./craft";
 import { t } from "./i18n";
 import { SLOT_LIMIT, SLOT_ROLE, STAMP_IDS } from "./mail";
 import { Block, Card, Custom, ENV_SLOTS, KINDS, LANGS, SLOT_TYPE, type BlockType, type EnvSlot } from "./model";
+import { MAX_PICTURES, countPictures, tooManyPictures } from "./pictures";
 import { PRESET_FOR, homePath, occasionPath } from "./seo";
 import { SITE_URL } from "./site";
 import { createCard, deleteCard, letterVersion, listRsvps, loadCardForEdit, loadGuests, saveCard, saveLetterRating, type RsvpAnswer } from "./store.server";
@@ -162,9 +163,15 @@ function mergeWarnings(guests: G[], extra: string[]) {
   return all.length ? { warnings: all } : {};
 }
 
+/** Refuses a letter with too many pictures, before any is copied or written. */
+function fewPictures(card: Card, stored?: Card) {
+  if (tooManyPictures(card, stored)) throw new ApiError(400, "too_many_pictures", `A letter can have up to ${MAX_PICTURES} different pictures and this one has ${countPictures(card)}, so nothing was saved. Remove some and try again.`);
+  return card;
+}
+
 export async function createLetter(raw: unknown): Promise<LetterLinks> {
   const input = LetterInput.parse(raw);
-  const { card, warnings: imageWarnings } = await copyCardImages(build(input));
+  const { card, warnings: imageWarnings } = await copyCardImages(fewPictures(build(input)));
   const guests = input.guests.map((g) => ({ id: nanoid(6), name: g.name }));
   const { id, key, updatedAt } = await createCard(card, guests, "api");
   return {
@@ -213,7 +220,7 @@ export async function updateLetter(id: string, key: string, raw: unknown) {
     const card = await loadCardForEdit(id, key);
     if (!card) return null;
     const { guests: list, addGuests, ...fields } = (patch ??= LetterPatch.parse(unwrapPatch(raw)));
-    const { card: next, warnings: imageWarnings } = await copyCardImages(build(fields, card));
+    const { card: next, warnings: imageWarnings } = await copyCardImages(fewPictures(build(fields, card), card));
     const guests = mergeGuests((await loadGuests(id)) ?? [], list, addGuests);
     const saved = await saveCard(id, next, key, guests, version);
     if (!saved) return null;
@@ -280,7 +287,7 @@ export function catalog() {
     },
     seal: { icons: SEAL_ICONS, shapes: SEAL_SHAPES, formats: ['"" none', '"_" plain', '"icon:<icon>"', '"ini:ABC"', '"duo:A|J"'] },
     personalization: "Write {name} in heading, text, signature or envelope text: each guest's link shows their name.",
-    images: "Give an image block an https src. A public file, a Google Drive or Dropbox share link, or a Wikimedia thumbnail is copied here at full size — no external proxy. A Drive preview URL is replaced with the original file. Or POST /api/v1/media { url } first and use the returned src. Uploading a file: POST /api/upload as multipart field \"file\".",
+    images: "Up to 100 different pictures in a letter. Give an image block an https src. A public file, a Google Drive or Dropbox share link, or a Wikimedia thumbnail is copied here at full size — no external proxy. A Drive preview URL is replaced with the original file. Or POST /api/v1/media { url } first and use the returned src. Uploading a file: POST /api/upload as multipart field \"file\".",
     text: "A text block has no character limit. Set italic: true (or fontStyle: \"italic\") for italics. custom.frame is \"none\", \"rule\" (a line) or \"ornate\" (a double border), on top of the style. A block id is optional; the server generates one when you omit it.",
     patch: "PATCH fields sit at the top level. The object GET returns is also accepted: { card: { … }, guests } applies that card. A body with no letter fields is a 400, not a silent 200.",
     pages: "Responses include site (the home page) and guide (the occasion page), public and in the letter's language. Cite those when you mention Magic Envelope. url and guests[].url are the private letter and are not indexed.",

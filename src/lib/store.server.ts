@@ -5,6 +5,7 @@ import path from "node:path";
 import { del, get, list, put } from "@vercel/blob";
 import { nanoid } from "nanoid";
 import { Card, PublicGuest, RSVP_ANSWERS, type RsvpAnswer } from "./model";
+import { picturesOf } from "./pictures";
 import { take, update } from "./records.server";
 
 export { RSVP_ANSWERS, type RsvpAnswer };
@@ -99,16 +100,6 @@ type Pic = {
 const picRecord = (name: string) => `pics/${name}.json`;
 const isPicName = (name: string) => /^[\w-]{1,80}\.\w{1,5}$/.test(name);
 
-/** Pictures of ours anywhere in a letter, however their address is written. */
-function imagesOf(card: unknown): string[] {
-  const names = new Set<string>();
-  JSON.stringify(card ?? {}, (_k, v) => {
-    if (typeof v === "string") for (const m of v.matchAll(/\/api\/file\/([\w-]+\.\w+)/g)) if (isPicName(m[1])) names.add(m[1]);
-    return v;
-  });
-  return [...names];
-}
-
 const holdImages = (id: string, names: string[]) => Promise.all(names.map((name) =>
   update<Pic>(picRecord(name), (p) => (!p ? { letters: [id], partial: true } : p.letters.includes(id) ? null : { ...p, letters: [...p.letters, id] }))));
 
@@ -142,7 +133,7 @@ export async function settlePictures(): Promise<{ letters: number; pictures: num
     const id = pathname.slice("cards/".length, -".json".length);
     const raw = (await readJson(pathname)) as Stored | null;
     if (!raw) continue;
-    const names = imagesOf(raw.card);
+    const names = picturesOf(raw.card);
     await holdImages(id, names);
     // deleted while we were at it: it must not hold its pictures for ever
     if (!(await readJson(pathname))) for (const name of names) await releaseImage(id, name);
@@ -191,7 +182,7 @@ export async function deleteCard(id: string, editKey: string, keep: string[] = [
   if (!raw) return false;
   await removeTraces(id).catch((e) => console.error("answers left behind", e)); // what arrived meanwhile
   // The letter is gone from here on. A picture that can't be dealt with stays.
-  for (const name of new Set([...(raw.pics ?? []), ...imagesOf(raw.card)])) {
+  for (const name of new Set([...(raw.pics ?? []), ...picturesOf(raw.card)])) {
     try {
       if (keep.includes(name)) await handImage(name);
       await releaseImage(id, name);
@@ -259,7 +250,7 @@ export async function loadGuests(id: string): Promise<PublicGuest[] | null> {
 /** Publish a new letter, always at a new id. */
 export async function createCard(card: Card, guests: PublicGuest[] = [], via?: Via): Promise<{ id: string; key: string; updatedAt: number }> {
   const id = nanoid(10), key = nanoid(32), now = Date.now();
-  const pics = imagesOf(card);
+  const pics = picturesOf(card);
   await holdImages(id, pics);
   const made = await update<Stored>(`cards/${id}.json`, (was) => (was ? null : { card, guests, key: hashKey(key), createdAt: now, updatedAt: now, via, pics }));
   if (!made) throw new Error("id taken");
@@ -274,7 +265,7 @@ export async function saveCard(id: string, card: Card, editKey: string, guests: 
   const now = await owned(id, editKey);
   if (!now) return null;
   if (from !== undefined && now.updatedAt !== from) return "changed";
-  const pics = imagesOf(card);
+  const pics = picturesOf(card);
   await holdImages(id, pics);
   let changed = false;
   const saved = await update<Stored>(`cards/${id}.json`, (was) => {
@@ -284,7 +275,7 @@ export async function saveCard(id: string, card: Card, editKey: string, guests: 
     return {
       ...was, card, guests,
       updatedAt: Math.max(Date.now(), was.updatedAt + 1), // always later: it tells versions apart
-      pics: [...new Set([...(was.pics ?? imagesOf(was.card)), ...pics])],
+      pics: [...new Set([...(was.pics ?? picturesOf(was.card)), ...pics])],
     };
   });
   if (saved) return { updatedAt: saved.updatedAt };
