@@ -5,11 +5,13 @@ import { defineConfig, type Project } from "@playwright/test";
  * Blob settings are blanked, so nothing here can reach a real store whatever is in .env.local.
  */
 const PORT = Number(process.env.E2E_PORT ?? 4330);
+/** E2E_BROWSER=webkit runs the same tests on Safari's engine. */
+const browserName = process.env.E2E_BROWSER === "webkit" ? "webkit" : "chromium";
 const baseURL = `http://localhost:${PORT}`;
 
 const size = (width: number, height: number): Project => {
   const phone = width < 500;
-  return { name: String(width), use: { browserName: "chromium", viewport: { width, height }, isMobile: phone, hasTouch: phone } };
+  return { name: String(width), use: { browserName, viewport: { width, height }, isMobile: phone, hasTouch: phone } };
 };
 
 export default defineConfig({

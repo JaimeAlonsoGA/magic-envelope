@@ -9,6 +9,14 @@ export const test = base.extend({
   page: async ({ page, context, browserName }, provide) => {
     // only Chromium asks for these
     if (browserName === "chromium") await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    // WebKit never lets a script read the clipboard: keep what the app wrote, once the browser has accepted it
+    else await context.addInitScript(() => {
+      const c = navigator.clipboard, w = window as unknown as { copied?: string };
+      if (!c) return;
+      const write = c.write.bind(c), writeText = c.writeText.bind(c);
+      c.writeText = async (t) => { await writeText(t); w.copied = t; };
+      c.write = async (items) => { await write(items); w.copied = await (await items[0].getType("text/plain")).text(); };
+    });
     // the headers above would break the map's own requests, and no test needs the outside world
     await context.route((u) => u.hostname !== "localhost", (r) => r.abort());
     const errors: string[] = [];
@@ -25,6 +33,9 @@ export const drafts = (page: Page) => page.evaluate(() => JSON.parse(localStorag
 /** Where things are edited and sent: beside the invitation on a wide screen, from the bottom on a phone. */
 export const panel = (page: Page) => page.locator("[data-panel]");
 export const isWide = (page: Page) => page.viewportSize()!.width >= 1024;
+
+/** What the last copy left on the clipboard. */
+export const clipboard = (page: Page) => page.evaluate(() => (window as unknown as { copied?: string }).copied ?? navigator.clipboard.readText());
 
 export const noSideScroll = async (page: Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), "sideways scroll").toBeLessThanOrEqual(0);

@@ -1,4 +1,4 @@
-import { drafts, expect, noSideScroll, party, seed, test } from "./helpers";
+import { clipboard, drafts, expect, noSideScroll, party, seed, test } from "./helpers";
 
 test("describe it, then invite: from a sentence to a working link", async ({ page }) => {
   let asked = "";
@@ -24,7 +24,7 @@ test("describe it, then invite: from a sentence to a working link", async ({ pag
   await expect(page.getByRole("button", { name: "Copiado" })).toBeVisible();
   console.log(`[${test.info().project.name}] sentence to link: ${taps} taps, ${((Date.now() - started) / 1000).toFixed(1)} s (AI answer mocked)`);
 
-  const link = await page.evaluate(() => navigator.clipboard.readText());
+  const link = await clipboard(page);
   const id = (await drafts(page))[0].publishedId;
   expect(link).toMatch(new RegExp(`/c/${id}$`));
   expect((await page.request.get(link)).ok()).toBe(true);

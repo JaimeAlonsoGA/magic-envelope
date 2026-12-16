@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { drafts, expect, noSideScroll, panel, party, seed, test } from "./helpers";
+import { clipboard, drafts, expect, noSideScroll, panel, party, seed, test } from "./helpers";
 
 test("add guests one by one and from a list, and copy their links", async ({ page }) => {
   const id = await seed(page);
@@ -20,13 +20,22 @@ test("add guests one by one and from a list, and copy their links", async ({ pag
   await page.getByRole("button", { name: "Opciones de Hugo" }).click();
   await page.locator("[data-guest=Hugo]").getByRole("button", { name: "Copiar enlace" }).click();
   await expect(page.locator("[data-guest=Hugo]").getByText("Copiado")).toBeVisible();
-  const link = await page.evaluate(() => navigator.clipboard.readText());
+  const link = await clipboard(page);
   expect(link).toContain(`?g=${guests[2].id}`);
   expect(await (await page.request.get(link)).text()).toContain("Hugo");
   // phones and emails stay here
   const stored = await page.request.get(`/api/card/${(await drafts(page))[0].publishedId}`, { headers: { "x-edit-key": (await drafts(page))[0].editKey as string } });
   expect(await stored.text()).not.toContain("hugo@example.com");
   await noSideScroll(page);
+});
+
+test("a link that takes a while to create is still copied with one tap", async ({ page }) => {
+  const id = await seed(page);
+  await page.route("**/api/publish", async (r) => { await new Promise((ok) => setTimeout(ok, 7000)); await r.continue(); }); // longer than a tap lasts
+  await page.goto(`/edit/${id}/invite`);
+  await page.getByRole("button", { name: "Copiar enlace", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Copiado" })).toBeVisible();
+  expect(await clipboard(page)).toMatch(new RegExp(`/c/${(await drafts(page))[0].publishedId}$`));
 });
 
 test("sending opens the guest's chat with the invitation written, and marks it", async ({ page, context }) => {
@@ -107,6 +116,54 @@ test("downloading gives a picture and publishes nothing", async ({ page }) => {
   await page.getByRole("button", { name: "Una por invitado" }).click();
   expect((await file).suggestedFilename()).toMatch(/\.zip$/);
   expect((await drafts(page))[0].publishedId).toBeUndefined();
+});
+
+test("the downloaded picture has its photos, and the round one is round", async ({ page }) => {
+  const photo = (id: string, shape: string) => ({ id, type: "image", src: "/e2e-photo.jpg", shape });
+  const card = party();
+  card.blocks.unshift(photo("b-img1", "round") as never);
+  card.blocks.push(photo("b-img2", "wide") as never);
+  const id = await seed(page, { card });
+  // a noisy red photo, that takes a moment to decode; nothing else on the letter is red
+  const jpg = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 1600;
+    const g = c.getContext("2d")!, d = g.createImageData(1600, 1600);
+    for (let i = 0; i < d.data.length; i += 4) d.data.set([200 + Math.random() * 55, Math.random() * 60, Math.random() * 60, 255], i);
+    g.putImageData(d, 0, 0);
+    return c.toDataURL("image/jpeg", 0.8).split(",")[1];
+  });
+  await page.route("**/e2e-photo.jpg*", (r) => r.fulfill({ contentType: "image/jpeg", body: Buffer.from(jpg, "base64") }));
+  await page.addInitScript(() => { const real = matchMedia; window.matchMedia = (q: string) => (q === "(pointer: coarse)" ? ({ matches: false } as MediaQueryList) : real(q)); });
+  await page.goto(`/edit/${id}/invite`);
+  const file = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Descargar imagen", exact: true }).click();
+  const png = readFileSync(await (await file).path()).toString("base64");
+  const red = await page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = 400; c.height = Math.round((400 * img.naturalHeight) / img.naturalWidth);
+    const g = c.getContext("2d")!;
+    g.drawImage(img, 0, 0, c.width, c.height);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    // how much of its own box each photo fills: all of it, or pi/4 if it is a circle
+    const fill = (from: number, to: number) => {
+      let n = 0, x0 = 1e9, x1 = 0, y0 = 1e9, y1 = 0;
+      for (let y = from; y < to; y++) for (let x = 0; x < c.width; x++) {
+        const i = (y * c.width + x) * 4;
+        if (d[i] < 190 || d[i + 1] > 60 || d[i + 2] > 60) continue;
+        n++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      }
+      return n / ((x1 - x0 + 1) * (y1 - y0 + 1));
+    };
+    const half = Math.round(c.height / 2);
+    return { top: fill(0, half), bottom: fill(half, c.height) };
+  }, png);
+  expect(red.top, "the round photo").toBeGreaterThan(0.7);
+  expect(red.top, "the round photo").toBeLessThan(0.85);
+  expect(red.bottom, "the wide photo").toBeGreaterThan(0.95);
 });
 
 test("a QR to this invitation needs its link: it says so, and creates it", async ({ page }) => {

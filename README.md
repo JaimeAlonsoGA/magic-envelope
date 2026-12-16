@@ -12,7 +12,7 @@ pnpm install
 pnpm dev          # http://localhost:3000
 ```
 
-Checks: `pnpm lint`, `pnpm typecheck`, `pnpm build`, and `pnpm e2e` for the main journey (Playwright at 320, 390, 1024, 1280, 1440 and 1920 px; the first time, `pnpm exec playwright install chromium`). The e2e run makes its own build and blanks the Blob settings, so it only ever writes to `.data/`. `node scripts/words.mjs <url>` counts the interface words on each screen, in Spanish and English.
+Checks: `pnpm lint`, `pnpm typecheck`, `pnpm build`, and `pnpm e2e` for the main journey (Playwright at 320, 390, 1024, 1280, 1440 and 1920 px; the first time, `pnpm exec playwright install chromium`). `E2E_BROWSER=webkit pnpm e2e` runs them on Safari's engine. The e2e run makes its own build and blanks the Blob settings, so it only ever writes to `.data/`. `node scripts/words.mjs <url>` counts the interface words on each screen, in Spanish and English.
 
 Locally, without any keys, published cards and uploaded images are saved under `.data/`. Only AI images need a key.
 
