@@ -188,3 +188,25 @@ test("removing a guest can be undone", async ({ page }) => {
   await panel(page).getByRole("button", { name: "Deshacer" }).click();
   expect((await drafts(page))[0].guests!.map((g) => g.name)).toEqual(["Leo", "Martina"]);
 });
+
+test("a letter that doesn't fit says what to take out, and goes once it does", async ({ page }) => {
+  const card = party();
+  const board = (n: number) => ({ id: `b-dress${n}`, type: "dress", text: "", board: Array.from({ length: 12 }, (_, i) => ({ kind: "image", value: `/api/file/p${n}x${i}.jpg` })) });
+  const long = (n: number) => ({ id: `b-long${n}`, type: "text", text: "Había una vez. ".repeat(3300), align: "center", italic: false });
+  const tell = async (blocks: object[], says: string | null) => {
+    await page.goto("/llms.txt");
+    await page.evaluate(([b]) => {
+      const [d] = JSON.parse(localStorage.getItem("me:drafts")!);
+      localStorage.setItem("me:drafts", JSON.stringify([{ ...d, card: { ...d.card, blocks: b } }]));
+    }, [blocks]);
+    await page.goto(`/edit/${id}/invite`);
+    await panel(page).getByRole("button", { name: "Copiar enlace" }).first().click();
+    if (says) await expect(panel(page).getByText(says)).toBeVisible();
+    else await expect.poll(async () => (await drafts(page))[0].publishedId).toBeTruthy();
+    return (await drafts(page))[0].publishedId;
+  };
+  const id = await seed(page, { card });
+  expect(await tell([...card.blocks, ...Array.from({ length: 9 }, (_, n) => board(n))], "Máximo 100 imágenes. Quita alguna.")).toBeUndefined();
+  expect(await tell([...card.blocks, ...Array.from({ length: 6 }, (_, n) => long(n))], "Esta carta es demasiado larga. Acórtala.")).toBeUndefined();
+  await tell(card.blocks, null);
+});
