@@ -42,6 +42,17 @@ async function refresh(): Promise<boolean> {
   return false;
 }
 
+/** Its code may not arrive, with no connection or a bad one: it tries again until it does. */
+function keepSaving() {
+  if (!activeTag()) return;
+  sync().then((s) => s.startSync(), () => {
+    let again: ReturnType<typeof setTimeout> | undefined = undefined;
+    const go = () => { clearTimeout(again); removeEventListener("online", go); keepSaving(); };
+    again = setTimeout(go, 30_000);
+    addEventListener("online", go);
+  });
+}
+
 let started = false;
 function start() {
   if (started) return;
@@ -49,7 +60,7 @@ function start() {
   onMe(() => set({ me: getMe() }));
   set({ me: getMe() });
   // without a connection too: it goes on as soon as there is one
-  if (getMe()) void refresh().then(async () => { if (activeTag()) (await sync()).startSync(); });
+  if (getMe()) void refresh().catch(() => {}).then(keepSaving);
   else void ask("/on").then((r) => set({ on: r.data.on === true }));
 }
 

@@ -99,13 +99,16 @@ export async function save(account: string, id: string, base: number, c: Content
   return now ? { error: "changed", letter: now } : { error: base === 0 ? "full" : "gone" };
 }
 
-/** Deletes a letter for good: its link, its guests, its replies and the pictures no other letter of theirs uses. */
+/** Pictures that another saved letter shows. Whoever receives a letter can name its pictures in one of their own, and deleting that one must not take them away. */
+const usedElsewhere = async (images: string[], other: string, params: unknown[]) =>
+  (await (await db()).query<{ name: string }>(`select distinct n.name from letter l, unnest(l.images) as n(name) where n.name = any($1) and (${other})`, [images, ...params])).map((r) => r.name);
+
+/** Deletes a letter for good: its link, its guests, its replies and the pictures no other letter uses. */
 export async function remove(account: string, id: string) {
   const { query } = await db();
   const [row] = await query<Row>(`select ${COLS} from letter where account_id = $1 and id = $2`, [account, id]);
   if (!row) return;
-  const others = await query<{ name: string }>("select distinct unnest(images) as name from letter where account_id = $1 and id <> $2", [account, id]);
-  const keep = others.map((o) => o.name);
+  const keep = await usedElsewhere(row.images, "l.account_id <> $2 or l.id <> $3", [account, id]);
   // the row goes last: if anything fails, asking again finishes it
   if (row.published_id) await deleteCard(row.published_id, OWNER, keep);
   await dropImages(row.images.filter((n) => !keep.includes(n)));
@@ -131,9 +134,10 @@ export async function removeAccount(account: string) {
   const d = await db();
   await d.query("update account set deleting_at = coalesce(deleting_at, now()) where id = $1", [account]);
   const rows = await d.query<{ published_id: string | null; images: string[] }>("select published_id, images from letter where account_id = $1", [account]);
+  const keep = await usedElsewhere(rows.flatMap((r) => r.images), "l.account_id <> $2", [account]);
   for (const r of rows) {
-    if (r.published_id) await deleteCard(r.published_id, OWNER);
-    await dropImages(r.images);
+    if (r.published_id) await deleteCard(r.published_id, OWNER, keep);
+    await dropImages(r.images.filter((n) => !keep.includes(n)));
   }
   await dropCopies(await copiesOf(account));
   await d.tx(async (q) => {

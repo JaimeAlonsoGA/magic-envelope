@@ -4,7 +4,7 @@ import { nanoid } from "nanoid";
 import { allDrafts, getDraft, onDrafts, putDrafts } from "../drafts";
 import { Card, type Draft } from "../model";
 import { activeTag, forgot, forgotten, getMe, setMe } from "./here";
-import type { Content, Saved, SaveError } from "./letters";
+import type { Saved, SaveError } from "./letters";
 import { baseOf, contentOf, digest, merge, wrote } from "./merge";
 
 /**

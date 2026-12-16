@@ -1,7 +1,7 @@
 "use client";
 
 import { LogOut, Trash2, X } from "lucide-react";
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { deleteAll, leave, loose, removePasskey, useAccount } from "@/lib/account/client";
 import type { SyncState } from "@/lib/account/sync";
 import { useDrafts } from "@/lib/drafts";
@@ -36,7 +36,8 @@ export function AccountDialog({ start = "account", onClose }: { start?: Step; on
   const then = useRef<Step>("account"); // where they were going when we asked who they are
   const box = useRef<HTMLDialogElement>(null), title = useRef<HTMLHeadingElement>(null);
   const close = useEffectEvent(onClose);
-  useEffect(() => {
+  // before it leaves the page: that's what gives focus back to whatever opened it
+  useLayoutEffect(() => {
     const d = box.current!;
     if (!d.open) d.showModal();
     const off = onBack(() => (close(), true));
