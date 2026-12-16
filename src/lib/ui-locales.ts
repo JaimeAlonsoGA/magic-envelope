@@ -7,6 +7,8 @@ import type { BaseText } from "./ui";
 
 export const es: BaseText = {
   kinds: t("es").kinds,
+  more: "Más",
+  less: "Menos",
   blocks: {
     heading: "Título", text: "Texto", image: "Imagen", date: "Fecha", place: "Lugar",
     countdown: "Cuenta atrás", link: "Enlace", qr: "QR", rsvp: "Confirmación", agenda: "Programa",
@@ -125,6 +127,8 @@ export const es: BaseText = {
 
 export const fr: BaseText = {
   kinds: t("fr").kinds,
+  more: "Plus",
+  less: "Moins",
   blocks: {
     heading: "Titre", text: "Texte", image: "Image", date: "Date", place: "Lieu",
     countdown: "Compte à rebours", link: "Lien", qr: "QR", rsvp: "Réponse", agenda: "Programme",
@@ -243,6 +247,8 @@ export const fr: BaseText = {
 
 export const pt: BaseText = {
   kinds: t("pt").kinds,
+  more: "Mais",
+  less: "Menos",
   blocks: {
     heading: "Título", text: "Texto", image: "Imagem", date: "Data", place: "Local",
     countdown: "Contagem regressiva", link: "Link", qr: "QR", rsvp: "Confirmação", agenda: "Programa",
@@ -361,6 +367,8 @@ export const pt: BaseText = {
 
 export const it: BaseText = {
   kinds: t("it").kinds,
+  more: "Altro",
+  less: "Meno",
   blocks: {
     heading: "Titolo", text: "Testo", image: "Immagine", date: "Data", place: "Luogo",
     countdown: "Conto alla rovescia", link: "Link", qr: "QR", rsvp: "Conferma", agenda: "Programma",
@@ -479,6 +487,8 @@ export const it: BaseText = {
 
 export const de: BaseText = {
   kinds: t("de").kinds,
+  more: "Mehr",
+  less: "Weniger",
   blocks: {
     heading: "Titel", text: "Text", image: "Bild", date: "Datum", place: "Ort",
     countdown: "Countdown", link: "Link", qr: "QR", rsvp: "Zusage", agenda: "Ablauf",

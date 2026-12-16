@@ -21,6 +21,8 @@ export const BLOCK_LABEL: Record<BlockType, string> = {
 
 const en = {
   kinds: KIND_LABEL,
+  more: "More",
+  less: "Less",
   blocks: BLOCK_LABEL,
   blank: "Blank",
   send: "Send",

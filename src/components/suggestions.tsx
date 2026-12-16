@@ -1,9 +1,10 @@
 "use client";
 
 import { PencilLine, Plus } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useUI } from "@/lib/locale";
 import type { Suggestion } from "@/lib/suggest";
+import { MoreButton } from "./expand";
 
 const chip = "inline-flex min-h-11 items-center gap-1.5 rounded-full border border-dashed border-violet/60 bg-violet-soft/30 px-3.5 text-base text-ink transition-colors hover:border-solid hover:bg-violet-soft/60 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-2 focus-visible:outline-violet";
 
@@ -11,25 +12,25 @@ const chip = "inline-flex min-h-11 items-center gap-1.5 rounded-full border bord
 export function Suggestions({ list, onPick }: { list: Suggestion[]; onPick: (s: Suggestion) => void }) {
   const ui = useUI();
   const [all, setAll] = useState(false);
+  const id = useId();
   if (!list.length) return null;
-  const shown = all ? list : list.slice(0, 3);
+  const chips = (some: Suggestion[]) => some.map((s) => (
+    <li key={s.blockId}>
+      <button type="button" className={chip} onClick={() => onPick(s)}>{s.adds ? <Plus size={15} className="shrink-0 text-violet" aria-hidden /> : <PencilLine size={15} className="shrink-0 text-violet" aria-hidden />} {s.label}</button>
+    </li>
+  ));
+  const rest = list.slice(3);
   return (
     <section aria-label={ui.editor.missing}>
       <p className="mb-1.5 text-sm text-muted">{ui.editor.missing}</p>
-      <ul className="flex flex-wrap gap-2">
-        {shown.map((s) => (
-          <li key={s.blockId}>
-            <button type="button" className={chip} onClick={() => onPick(s)}>{s.adds ? <Plus size={15} className="shrink-0 text-violet" aria-hidden /> : <PencilLine size={15} className="shrink-0 text-violet" aria-hidden />} {s.label}</button>
-          </li>
-        ))}
-        {list.length > shown.length && (
-          <li><button type="button" onClick={() => setAll(true)} className="inline-flex min-h-11 items-center px-2 text-base text-muted underline-offset-4 hover:text-ink hover:underline">{ui.editor.rest(list.length - shown.length)}</button></li>
-        )}
-      </ul>
+      <ul className="flex flex-wrap gap-2">{chips(list.slice(0, 3))}</ul>
+      {rest.length > 0 && <>
+        <MoreButton open={all} onClick={() => setAll(!all)} controls={id} label={ui.editor.rest(rest.length)} className="mt-1 text-base text-muted" />
+        <ul id={id} className={all ? "mt-1 flex flex-wrap gap-2" : "hidden"}>{chips(rest)}</ul>
+      </>}
     </section>
   );
 }
-
 /** Guests see an older version: says so, with the one tap that fixes it. Says nothing when they're up to date. */
 export function Behind({ rsvpNew, busy, error, onUpdate }: { rsvpNew?: boolean; busy: boolean; error?: string | null; onUpdate: () => void }) {
   const ui = useUI();

@@ -1,12 +1,13 @@
 "use client";
 
-import { Check, ChevronDown, RotateCcw } from "lucide-react";
+import { Check, RotateCcw } from "lucide-react";
 import { cardStyle } from "@/lib/envelope";
 import { FLAGS, t } from "@/lib/i18n";
 import { useLang, useUI } from "@/lib/locale";
 import { ENVELOPE_PAPERS } from "@/lib/mail";
 import { LANGS, type Card } from "@/lib/model";
 import { FONTS, FONT_IDS, STYLES, STYLE_IDS, resolveStyle, styleName, type Custom, type FontId } from "@/lib/styles";
+import { Expand } from "../expand";
 import { StyleSwatch } from "../style-swatch";
 import { Choice } from "./field";
 
@@ -94,11 +95,7 @@ export function StylePanel({ card, setCard, envelope }: { card: Card; setCard: (
         </Section>
       )}
 
-      <details className="group border-t border-dashed border-ink/15 pt-2">
-        <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-lg marker:content-none [&::-webkit-details-marker]:hidden">
-          <ChevronDown size={18} aria-hidden className="transition-transform group-open:rotate-180" /> {ui.editor.more}
-        </summary>
-        <div className="space-y-6 pt-3">
+      <Expand className="border-t border-dashed border-ink/15 pt-2" buttonClass="w-full" bodyClass="space-y-6 pt-3">
           <Section title={ui.border}>
             <Choice label={ui.border} value={custom.frame ?? "auto"} onChange={(v) => setCustom({ frame: v === "auto" ? undefined : v })}
               options={[["auto", ui.borders.auto], ["none", ui.borders.none], ["rule", ui.borders.rule], ["ornate", ui.borders.ornate]]} />
@@ -121,8 +118,7 @@ export function StylePanel({ card, setCard, envelope }: { card: Card; setCard: (
               {LANGS.map((l) => <option key={l} value={l}>{FLAGS[l]} {t(l).langName}</option>)}
             </select>
           </label>
-        </div>
-      </details>
+      </Expand>
     </div>
   );
 }

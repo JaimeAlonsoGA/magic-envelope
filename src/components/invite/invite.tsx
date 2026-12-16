@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, Copy, Download, FileSpreadsheet, Images, KeyRound, Loader2, MessageCircle, QrCode, RefreshCw, Share2, Undo2 } from "lucide-react";
+import { Check, Copy, Download, FileSpreadsheet, Images, KeyRound, Loader2, MessageCircle, QrCode, RefreshCw, Share2, Undo2 } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { asksRsvp, fileSlug, hasContent, listTitle, needsLink } from "@/lib/blocks";
@@ -17,6 +17,7 @@ import type { Suggestion } from "@/lib/suggest";
 import { ThanksCard } from "../editor/thanks-card";
 import { useLetterImages } from "../export-stage";
 import { SketchButton } from "../sketch";
+import { Expand } from "../expand";
 import { Suggestions } from "../suggestions";
 import { ANSWER_ICON, ANSWER_TONE, AddGuests, GuestRow } from "./guest-list";
 import { Outcome } from "./outcome";
@@ -162,9 +163,7 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
         {!asks && event && can && <SketchButton size="sm" className="min-h-11" seed="ask" onClick={onAsk}>{t.ask}</SketchButton>}
       </section>
 
-      <details className="group border-t border-dashed border-ink/15 pt-2">
-        <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-lg marker:content-none [&::-webkit-details-marker]:hidden"><ChevronDown size={18} aria-hidden className="transition-transform group-open:rotate-180" /> {t.more}</summary>
-        <div className="flex flex-col items-start">
+      <Expand className="border-t border-dashed border-ink/15 pt-2" buttonClass="w-full" bodyClass="flex flex-col items-start">
           {writesName && (
             <label className="mb-2 block w-full"><span className="block text-sm text-muted">{t.fallback}</span>
               <input className="field text-lg" value={card.nameFallback ?? ""} placeholder={fallbackName({ ...card, nameFallback: undefined })} maxLength={60}
@@ -198,8 +197,7 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
             {d.copied === "key" ? <Check size={17} aria-hidden /> : <KeyRound size={17} aria-hidden />} {d.copied === "key" ? ui.copied : ui.editElsewhere}
           </button>
           <Outcome d={d} where="key" error={pub.error} />
-        </div>
-      </details>
+      </Expand>
 
       {delivered && <ThanksCard />}
     </div>

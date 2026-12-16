@@ -44,7 +44,7 @@ export function AddGuests({ guests, setGuests }: { guests: Guest[]; setGuests: (
       </form>
       <div className="flex flex-wrap gap-x-4">
         <button type="button" aria-expanded={pasting} onClick={() => setPasting(!pasting)} className="inline-flex min-h-11 items-center gap-1.5 text-base text-violet underline-offset-4 hover:underline">
-          <ClipboardList size={16} aria-hidden /> {t.paste}
+          {pasting ? <ChevronDown size={16} aria-hidden className="rotate-180" /> : <ClipboardList size={16} aria-hidden />} {pasting ? ui.less : t.paste}
         </button>
         {contacts && (
           <button type="button" onClick={() => void pickContacts().then(add)} className="inline-flex min-h-11 items-center gap-1.5 text-base text-violet underline-offset-4 hover:underline">
@@ -113,7 +113,7 @@ export function GuestRow({ guest: g, showing, onShow, sentAt, answer, twin, deli
           {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : d.copied === where ? <Check size={16} aria-hidden /> : channel?.via === "email" ? <Mail size={16} aria-hidden /> : channel ? <MessageCircle size={16} aria-hidden /> : copies ? <Copy size={16} aria-hidden /> : <Share2 size={16} aria-hidden />}
           {d.copied === where ? ui.copied : copies ? ui.copyShort : t.send}
         </SketchButton>
-        <button type="button" aria-expanded={open} aria-label={t.options(name || t.noName)} title={t.options(name || t.noName)} onClick={() => { setOpen(!open); if (!open) onShow(); }}
+        <button type="button" aria-expanded={open} aria-label={t.options(name || t.noName)} title={open ? ui.less : t.options(name || t.noName)} onClick={() => { setOpen(!open); if (!open) onShow(); }}
           className="grid h-11 w-9 shrink-0 place-items-center rounded-md text-muted hover:bg-ink/5 hover:text-ink focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-violet ">
           <ChevronDown size={20} aria-hidden className={`transition-transform ${open ? "rotate-180" : ""}`} />
         </button>

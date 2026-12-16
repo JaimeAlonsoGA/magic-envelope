@@ -6,13 +6,12 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { eventDate, listTitle } from "@/lib/blocks";
 import { deleteDraft, duplicateDraft, useDrafts } from "@/lib/drafts";
-import { envelopeOf } from "@/lib/envelope";
 import { useFlash } from "@/lib/hooks";
 import { useLang, useUI } from "@/lib/locale";
 import type { Draft } from "@/lib/model";
 import { haptic } from "@/lib/native";
 import { Assistant } from "./assistant";
-import { EnvelopeBack, envelopeLift } from "./craft";
+import { CardPreview } from "./card/card-preview";
 import { OccasionTiles } from "./occasion-tiles";
 import { SiteFooter } from "./site-footer";
 import { RoughUnderline } from "./sketch";
@@ -32,7 +31,7 @@ function relative(at: number, now: number, lang: string) {
   return rtf.format(0, "minute");
 }
 
-/** A letter in the list: the same envelope, sealed once published. */
+/** An invitation in the list: the top of it, its title and where it stands, in line with its neighbours. */
 function DraftTile({ dr }: { dr: Draft }) {
   const ui = useUI();
   const router = useRouter();
@@ -46,15 +45,12 @@ function DraftTile({ dr }: { dr: Draft }) {
     deleteDraft(dr.id);
   };
   return (
-    <li className="group/tile relative">
+    <li className="group/tile relative row-span-3 grid grid-rows-subgrid content-start gap-y-1.5">
       <Link href={`/edit/${dr.id}`} tabIndex={-1} aria-hidden className={`group block ${focusRing}`}>
-        <div className={envelopeLift}>
-          {/* list envelopes show the sealed back only: handwriting doesn't read at thumbnail size */}
-          <EnvelopeBack env={{ ...envelopeOf(dr.card), slots: {} }} />
-        </div>
+        <CardPreview card={dr.card} className="transition-transform duration-200 group-hover:-translate-y-1" />
       </Link>
-      {/* actions sit on the envelope's corner, so the title and details below get the full width */}
-      <div className="absolute right-1.5 top-1.5 flex gap-0.5 rounded-lg bg-bg/85 p-0.5 shadow-sm backdrop-blur transition-opacity sm:opacity-0 sm:group-focus-within/tile:opacity-100 sm:group-hover/tile:opacity-100">
+      {/* actions sit on the preview's lower corner: clear of its title, and the words below get the full width */}
+      <div className="absolute right-1.5 top-[calc(var(--h)-.375rem)] flex -translate-y-full gap-0.5 rounded-lg bg-bg/85 p-0.5 shadow-sm backdrop-blur transition-opacity sm:opacity-0 sm:group-focus-within/tile:opacity-100 sm:group-hover/tile:opacity-100">
         <Link href={`/edit/${dr.id}/invite`} aria-label={`${ui.editor.invite} · ${listTitle(dr.card)}`} title={ui.editor.invite}
           className="grid h-9 w-9 place-items-center rounded-md text-muted hover:bg-ink/5 hover:text-ink">
           <Send size={15} />
@@ -69,10 +65,10 @@ function DraftTile({ dr }: { dr: Draft }) {
           <Trash2 size={15} />
         </button>
       </div>
-      <Link href={`/edit/${dr.id}`} className="mt-2 block hover:text-wax">
+      <Link href={`/edit/${dr.id}`} className="row-span-2 grid grid-rows-subgrid hover:text-wax">
         <span className="line-clamp-2 text-lg leading-tight">{listTitle(dr.card)}</span>
         {/* when it is, who it's for, whether it's out */}
-        <span className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-sm text-muted">
+        <span className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 self-start text-sm text-muted">
           {when
             ? <span className="inline-flex items-center gap-1 whitespace-nowrap"><CalendarDays size={13} />{shortDate(when, lang)}</span>
             : <span>{ui.tile.edited(relative(dr.updatedAt, now, lang))}</span>}
@@ -128,7 +124,7 @@ export function Home({ rating, children }: { rating?: { count: number; average: 
       {drafts.length > 0 && (
         <section id="yours" className="mt-14 w-full scroll-mt-4">
           <h2 className="mb-5 text-2xl">{ui.landing.yours}</h2>
-          <ul className="grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-8 [--h:13rem] [--z:.34] sm:grid-cols-3 sm:gap-x-6 sm:[--h:19rem] sm:[--z:.5] lg:grid-cols-4">
             {drafts.map((dr) => <DraftTile key={dr.id} dr={dr} />)}
           </ul>
         </section>

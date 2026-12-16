@@ -329,10 +329,6 @@ export function EnvelopeFlip({ env, side, className = "", overlay }: { env: EnvM
   );
 }
 
-const shadow = "[filter:drop-shadow(0_6px_10px_rgb(0_0_0/.14))] group-hover:[filter:drop-shadow(0_12px_22px_rgb(0_0_0/.2))]";
-/** Envelopes in a list: may lift slightly on hover. */
-export const envelopeLift = `transition-[transform,filter] duration-300 ease-out ${shadow} group-hover:-translate-y-1 group-active:translate-y-0`;
-
 const FLIP_MS = 700;
 /** The envelope's resting shadow (same as the CTA's, without the hover). */
 const ENV_SHADOW = "[filter:drop-shadow(0_6px_10px_rgb(0_0_0/.14))]";
