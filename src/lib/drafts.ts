@@ -108,7 +108,14 @@ export const exampleGuest = (d: Draft) => (d.guests ?? []).find((g) => g.name.tr
 export function deleteDraft(id: string) {
   const d = read().find((x) => x.id === id);
   write(read().filter((x) => x.id !== id));
-  if (d?.publishedId && d.editKey) void fetch(`/api/card/${d.publishedId}`, { method: "DELETE", headers: { "x-edit-key": d.editKey }, keepalive: true }).catch(() => {});
+  if (!d?.publishedId || !d.editKey) return;
+  // A duplicate that isn't published yet shows the same pictures, and only this browser knows about it.
+  const pictures = (of: unknown) => [...(JSON.stringify(of) ?? "").matchAll(/\/api\/file\/([\w-]+\.\w+)/g)].map((m) => m[1]);
+  const others = new Set(pictures([...read().map((x) => x.card), ...broken]));
+  const keep = [...new Set(pictures(d.card))].filter((n) => others.has(n));
+  void fetch(`/api/card/${d.publishedId}`, {
+    method: "DELETE", keepalive: true, headers: { "x-edit-key": d.editKey, "content-type": "application/json" }, body: JSON.stringify({ keep }),
+  }).catch(() => {});
 }
 
 /** Opens a published letter here. Guests come along with their ids, so their links stay the same. */

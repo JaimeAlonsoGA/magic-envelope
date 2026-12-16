@@ -51,6 +51,7 @@ const en = {
   editElsewhere: "Copy edit link",
   error: "Something went wrong. Try again.",
   limitReached: "Limit reached. Try again later.",
+  tooManyPictures: (n: number) => `Up to ${n} pictures. Remove some.`,
   to: "To",
   seal: "Seal",
   linkOnly: "link only",

@@ -64,7 +64,7 @@ export function GET() {
           requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/LetterPatch" } } } },
           responses: { 200: { description: "Updated letter and links (plus warnings, e.g. duplicate guest names)" }, 403: { description: "Unknown letter or wrong key" } },
         },
-        delete: { operationId: "deleteLetter", summary: "Delete for good: links stop working; guest names, answers, images and the letter's app rating are erased", security: auth, responses: { 204: { description: "Deleted" }, 403: { description: "Unknown letter or wrong key" } } },
+        delete: { operationId: "deleteLetter", summary: "Delete for good: links stop working; guest names, answers, the images no other letter uses and the letter's app rating are erased", security: auth, responses: { 204: { description: "Deleted" }, 403: { description: "Unknown letter or wrong key" } } },
       },
       "/api/v1/letters/{id}/rating": {
         post: {
