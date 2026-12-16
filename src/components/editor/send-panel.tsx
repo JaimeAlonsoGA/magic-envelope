@@ -13,6 +13,7 @@ import { val } from "@/lib/fields";
 import { useFlash, useOnline } from "@/lib/hooks";
 import { useUI } from "@/lib/locale";
 import type { Card, Draft, Guest, RsvpAnswer } from "@/lib/model";
+import { MAX_PICTURES } from "@/lib/pictures";
 import { copy, haptic, openOutbound, saveFile, share } from "@/lib/native";
 import { Seal } from "../craft";
 import { SketchButton, SketchLink } from "../sketch";
@@ -21,7 +22,7 @@ import { ThanksCard } from "./thanks-card";
 /** Publishing is idempotent: same id + edit key overwrites the published copy (guest names included). */
 export function usePublish(draft: Draft | undefined, save: (p: Partial<Draft>, touch?: boolean) => void) {
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState(false);
+  const [err, setErr] = useState<false | "error" | "pictures">(false);
   const stale = !!draft && (!draft.publishedAt || draft.updatedAt > draft.publishedAt);
 
   const run = async () => {
@@ -37,12 +38,16 @@ export function usePublish(draft: Draft | undefined, save: (p: Partial<Draft>, t
           guests: (draft.guests ?? []).filter((g) => g.name.trim()).map(({ id, name }) => ({ id, name: name.trim() })),
         }),
       });
-      if (!r.ok) throw new Error(String(r.status));
+      if (!r.ok) {
+        setErr((await r.json().catch(() => null))?.error === "pictures" ? "pictures" : "error");
+        haptic("warn");
+        return;
+      }
       const { id, key, card } = await r.json();
       save({ publishedId: id, editKey: key, publishedAt: Date.now(), ...(card ? { card } : {}) }, false);
       haptic("success");
     } catch {
-      setErr(true);
+      setErr("error");
       haptic("warn");
     } finally {
       setBusy(false);
@@ -97,7 +102,7 @@ export function SendPanel({ draft, pub, origin, save, initialTab, onAddGuests }:
         ) : (
           <>
             {!online && <span className="flex items-center gap-2 text-muted"><WifiOff size={16} /> {ui.offline}</span>}
-            {pub.err && <p className="text-sm text-wax">{ui.error}</p>}
+            {pub.err && <p className="text-sm text-wax">{pub.err === "pictures" ? ui.tooManyPictures(MAX_PICTURES) : ui.error}</p>}
             <SketchButton tone="wax" size="lg" disabled={!online} onClick={pub.run}><Send size={18} /> {ui.publish}</SketchButton>
           </>
         )}
@@ -122,7 +127,7 @@ export function SendPanel({ draft, pub, origin, save, initialTab, onAddGuests }:
           </SketchButton>
         )}
       </div>
-      {pub.err && <p className="text-sm text-wax">{ui.error}</p>}
+      {pub.err && <p className="text-sm text-wax">{pub.err === "pictures" ? ui.tooManyPictures(MAX_PICTURES) : ui.error}</p>}
 
       {/* any way of sending it (data-delivers) completes the story: then say thanks */}
       <div className="space-y-5" onClickCapture={(e) => (e.target as HTMLElement).closest("[data-delivers]") && setDelivered(true)}>
