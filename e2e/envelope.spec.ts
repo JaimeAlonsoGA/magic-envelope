@@ -1,8 +1,8 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { backdrop } from "../src/lib/backdrop";
 import { contrast } from "../src/lib/color";
 import { STYLE_IDS, resolveStyle } from "../src/lib/styles";
-import { drafts, isWide, noSideScroll, openEnvelope, panel, party, publish, seed } from "./helpers";
+import { drafts, expect, isWide, noSideScroll, openEnvelope, panel, party, publish, seed, test } from "./helpers";
 
 const HINTS = /Toca para|Tap to|Touchez pour|Toque para|Tocca per|Zum Umdrehen|Antippen/i;
 const sealed = (page: Page) => page.locator("main.reveal [role=button]").first();

@@ -27,8 +27,8 @@ export function StopEmails({ token, lang }: { token: string | null; lang: Lang |
       <p className="text-lg text-muted">{token ? t.text : t.bad}</p>
       <p role="status" className="text-lg empty:hidden">{state === "done" ? t.done : state === "undone" ? t.undone : state === "stays" ? t.stays : state === "failed" ? t.failed : null}</p>
       {token && (state === "done"
-        ? <SketchButton onClick={() => void go(true)}>{t.undo}</SketchButton>
-        : state !== "stays" && <SketchButton tone="wax" aria-disabled={state === "busy"} onClick={() => { if (state !== "busy") void go(false); }}>{t.go}</SketchButton>)}
+        ? <SketchButton key="undo" onClick={() => void go(true)}>{t.undo}</SketchButton>
+        : state !== "stays" && <SketchButton key="go" tone="wax" aria-disabled={state === "busy"} onClick={() => { if (state !== "busy") void go(false); }}>{t.go}</SketchButton>)}
     </main>
   );
 }

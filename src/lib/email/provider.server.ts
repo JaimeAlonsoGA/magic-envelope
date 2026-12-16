@@ -53,7 +53,8 @@ function resend(apiKey: string, hookSecret: string): EmailProvider {
         if ((r.status === 429 || r.status >= 500) && i < 3) { await wait(Math.min(5000, (Number(r.headers.get("retry-after")) || 2 ** i) * 1000) + Math.random() * 300); continue; }
         // never the provider's message: it can quote the address
         console.error(`email: resend ${r.status} ${name}`);
-        return r.status === 422 ? "bad" : "failed";
+        // ours to fix, not the guest's
+        return r.status === 422 && !["invalid_from_address", "missing_required_field"].includes(name) ? "bad" : "failed";
       }
     },
     async troubles(req) {

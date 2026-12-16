@@ -81,6 +81,7 @@ export async function publish(page: Page, card: object, guests: object[] = []) {
 
 /** No accessibility problems that a scan can find, on what's on screen now. */
 export async function axe(page: Page) {
+  await page.evaluate(() => scrollTo(0, 0)); // or the top bar covers whatever happens to be under it
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
   if (!(await page.evaluate(() => "axe" in window))) await page.evaluate(readFileSync(createRequire(__filename).resolve("axe-core/axe.min.js"), "utf8"));
   const found = await page.evaluate(async () => {
