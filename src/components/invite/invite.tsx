@@ -204,7 +204,7 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
         <GuestBox onAdd={add} />
         {!guests.length && <SamePeople lists={past} onPick={add} />}
         {notice && (
-          <p role="status" className="pop flex flex-wrap items-center gap-x-3 rounded-lg bg-ink/5 px-3 text-base">
+          <p role="status" className="pop flex flex-wrap items-center gap-x-3 rounded-lg border border-dashed border-ink/20 px-3 text-base">
             {notice.text}
             <button type="button" onClick={() => { setGuests(notice.undo(getDraft(id)?.guests ?? [])); setNotice(null); }} className="inline-flex min-h-11 items-center gap-1.5 text-violet underline-offset-4 hover:underline"><Undo2 size={16} aria-hidden /> {ui.undo}</button>
           </p>
