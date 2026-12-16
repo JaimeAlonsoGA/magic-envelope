@@ -5,7 +5,7 @@ import { STAMP_IDS, type StampId } from "./mail";
 import { FONT_IDS, STYLE_IDS, type FontId, type StyleId } from "./styles";
 import { parseWhen } from "./when";
 
-/* ───────────── Card languages (the app UI itself is always English) ───────────── */
+/* ───────────── Languages (of the app and of each letter) ───────────── */
 
 export const LANGS = ["es", "en", "fr", "pt", "it", "de"] as const;
 export type Lang = (typeof LANGS)[number];
@@ -76,6 +76,11 @@ export type RsvpChannel = (typeof RSVP_CHANNELS)[number];
 /** One contact per channel: switching channel never reuses a value typed for another format. */
 export const RsvpBlock = z.object({
   id, type: z.literal("rsvp"),
+  /**
+   * Guests can answer on the letter itself, contact or not. Letters stored before this existed have no
+   * value and read as false: with no contact their RSVP stays hidden until the host updates them.
+   */
+  collect: z.boolean().default(false).describe("Guests can answer on the letter even without a contact; answers come back in rsvps. New blocks set it to true. false on letters from before this existed: with no contact, their RSVP is hidden."),
   channel: z.enum(RSVP_CHANNELS),
   contacts: z.object({ whatsapp: short.default(""), sms: short.default(""), email: short.default("") }),
   deadline: when.optional(),
@@ -225,16 +230,31 @@ export type Draft = {
   card: Card;
   guests?: Guest[];
   sent?: Record<string, number>; // guest id → when their link/image was sent from this device
-  /** How this letter is previewed (editor + preview page share it). */
-  view?: "link" | "image";
-  previewGuest?: string; // guest id to preview as
   publishedId?: string;
   editKey?: string; // lets this device re-publish to the same link
   publishedAt?: number;
+  /** What guests see now (lib/changes.ts): the published card's fingerprint and the names on the links. */
+  publishedCard?: string;
+  publishedGuests?: Record<string, string>;
+  /** Published while an RSVP with no contact was still hidden: updating turns its buttons on. */
+  rsvpNew?: boolean;
 };
 
 /* ───────────── RSVP ───────────── */
 
-/** A guest's answer, as recorded for the host (the message itself goes out on the host's channel). */
+/** A guest's answer, as recorded for the host. */
 export const RSVP_ANSWERS = ["yes", "maybe", "no"] as const;
 export type RsvpAnswer = (typeof RSVP_ANSWERS)[number];
+
+/**
+ * The name someone signs with on the shared link. Short (it is part of a file name in the store), one line,
+ * no control or direction-changing characters, and with at least one letter or number.
+ */
+export const RSVP_NAME_MAX = 50;
+export const RsvpName = z.string().max(200)
+  .transform((s) => s.normalize("NFC").replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ").replace(/\s+/g, " ").trim())
+  .pipe(z.string().min(1).max(RSVP_NAME_MAX).regex(/[\p{L}\p{N}]/u));
+
+/** One answer as the host reads it. `guestId` null: someone on the shared link, with the name they gave. */
+export type RsvpEntry = { guestId: string | null; name: string | null; answer: RsvpAnswer; at: string };
+export type RsvpSummary = { counts: Record<RsvpAnswer | "pending", number>; answers: RsvpEntry[] };

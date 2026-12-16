@@ -110,13 +110,13 @@ export const STYLES = {
   },
   brutal: {
     name: "Brutal", group: "Modern", head: "bebas", body: "grotesk", sign: "grotesk",
-    paper: "#f1f1ec", ink: "#0a0a0a", accent: "#ff3b00", onAccent: "#ffffff", wax: "#ff3b00", envelope: "#e1e1da",
+    paper: "#f1f1ec", ink: "#0a0a0a", accent: "#ff3b00", onAccent: "#0a0a0a", wax: "#ff3b00", envelope: "#e1e1da",
     texture: "none", frame: "none", shape: "pixel", headCase: "upper", headTracking: "0.01em",
   },
   bubblegum: {
     name: "Bubblegum", group: "Playful", head: "fredoka", body: "fredoka", sign: "fredoka",
     paper: "#ffe3ef", bg: "linear-gradient(160deg, #ffd6e8 0%, #e2dcff 55%, #d9f7ec 100%)",
-    ink: "#3b2a5a", accent: "#ff4f9a", onAccent: "#ffffff", wax: "#ff4f9a", envelope: "#ffc2dc",
+    ink: "#3b2a5a", accent: "#ff4f9a", onAccent: "#1f1033", wax: "#ff4f9a", envelope: "#ffc2dc",
     texture: "none", frame: "soft", shape: "solid", headWeight: 600,
   },
   confetti: {
@@ -162,7 +162,7 @@ export function resolveStyle(id: StyleId, custom?: Custom): Resolved {
     ...(custom?.body ? { body: custom.body } : {}),
     ...(custom?.frame ? { frame: custom.frame } : {}),
   };
-  if (custom?.accent) s.onAccent = luminance(custom.accent) > 0.45 ? "#141414" : "#ffffff";
+  if (custom?.accent) s.onAccent = luminance(custom.accent) > 0.18 ? "#141414" : "#ffffff";
   return { ...s, id, dark: luminance(s.paper) < 0.3 };
 }
 

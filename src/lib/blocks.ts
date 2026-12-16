@@ -49,7 +49,7 @@ export function newBlock(type: BlockType): Block {
     case "countdown": return { id, type, to: "" };
     case "link": return { id, type, label: "", href: "", icon: "link", interactive: true };
     case "qr": return { id, type, data: "" };
-    case "rsvp": return { id, type, channel: "whatsapp", contacts: { whatsapp: "", sms: "", email: "" }, interactive: true };
+    case "rsvp": return { id, type, collect: true, channel: "whatsapp", contacts: { whatsapp: "", sms: "", email: "" }, interactive: true };
     case "agenda": return { id, type, items: [{ time: "", what: "" }] };
     case "dress": return { id, type, text: "", board: [] };
     case "gift": return { id, type, text: "", interactive: true };
@@ -100,6 +100,15 @@ export function fromPreset(kind: Kind, style: StyleId, lang: Lang): Card {
   });
   return { v: 1, lang, kind, style, seal: SEAL[kind], sealShape: "scallop", blocks };
 }
+
+/**
+ * A preset as someone starts editing it. The sample date only makes previews look real: in a letter
+ * that will be sent it would be a made-up date nobody chose, so it starts blank, to be filled in.
+ */
+export const toFill = (card: Card): Card => ({ ...card, blocks: card.blocks.map(blankDate) });
+const blankDate = (b: Block): Block => (b.type === "date" ? { ...b, start: "", end: undefined } : b);
+/** A new block from the "Add" palette (same rule: no made-up date). */
+export const addBlock = (type: BlockType) => blankDate(newBlock(type));
 
 export function cardTitle(card: Card, guestName?: string) {
   const h = card.blocks.find((b) => b.type === "heading" && b.text.trim());
@@ -204,7 +213,8 @@ export function isEmpty(b: Block, card: Card, flat = false) {
     case "image": return !val("url", b.src);
     case "place": return !b.name.trim() && !b.address.trim();
     case "link": return !val("url", b.href);
-    case "rsvp": return !rsvpContact(b);
+    // answering needs the letter itself; on paper only a contact is of any use
+    case "rsvp": return !rsvpContact(b) && (flat || !b.collect || !b.interactive);
     case "agenda": return !b.items.some((i) => i.what.trim());
     case "dress": return !b.text.trim() && b.board.length === 0;
     case "gift": return !b.text.trim() && !b.iban?.trim() && !val("url", b.href);
@@ -216,3 +226,11 @@ export function isEmpty(b: Block, card: Card, flat = false) {
   }
 }
 
+/** Can guests answer on this letter? The server takes no answers for one that doesn't ask. */
+export const asksRsvp = (card: Card) => card.blocks.some((b) => b.type === "rsvp" && b.interactive && !isEmpty(b, card));
+
+/** Does anything show for a guest? A letter with nothing on it can't be sent. */
+export const hasContent = (card: Card) => card.blocks.some((b) => b.type !== "divider" && !isEmpty(b, card));
+
+/** A QR with no content of its own encodes the letter's link, so even its image needs that link to exist. */
+export const needsLink = (card: Card) => card.blocks.some((b) => b.type === "qr" && !b.data.trim());

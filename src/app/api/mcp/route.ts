@@ -25,7 +25,7 @@ const handler = createMcpHandler((server) => {
 
   server.registerTool("get_letter", {
     title: "Read a letter",
-    description: "Read a letter you created (needs its editKey): its content, links, images, and the guests' RSVP answers (yes / maybe / no, plus who hasn't answered).",
+    description: "Read a letter you created (needs its editKey): its content, links, images, and the guests' RSVP answers (yes / maybe / no, plus who hasn't answered). An rsvp block needs no contact: guests answer on the letter. Answers from the shared link have guestId null and the name that person gave.",
     inputSchema: z.object({ id: z.string(), editKey: z.string() }),
   }, async ({ id, editKey }) => {
     const out = await getLetter(id, editKey);

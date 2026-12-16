@@ -42,7 +42,7 @@ const nullable = <T extends z.ZodType>(t: T) => t.nullable();
 /** The editor's own words for its parts (in the language the person sees the app in), so the note points at what they see. */
 const sections = (l: Lang) => {
   const u = UI_TEXT[l];
-  return `guests panel "${u.guests.title}", send "${u.send}", style "${u.theme}", image block "${u.blocks.image}" and its button "${u.imagine}", link button "${u.blocks.link}", QR block "${u.blocks.qr}", signature "${u.blocks.signature}", RSVP "${u.blocks.rsvp}"`;
+  return `the page for guests and sending "${u.editor.invite}", add a part "${u.add}", style "${u.theme}", image block "${u.blocks.image}" and its button "${u.imagine}", link button "${u.blocks.link}", QR block "${u.blocks.qr}", signature "${u.blocks.signature}", RSVP "${u.blocks.rsvp}"`;
 };
 
 const Plan = z.object({
@@ -58,7 +58,7 @@ const Plan = z.object({
   place: nullable(z.object({ name: z.string().describe("Short name of the place"), address: z.string().describe("What a map can find: town, address or landmark. Empty if unknown.") })),
   link: nullable(z.object({ label: z.string(), href: z.string().describe("Exact URL given by the person, or empty if they only described it") })).describe("A link the guests should open (e.g. a WhatsApp group, a playlist, a gift list)"),
   qr: nullable(z.object({ data: z.string().describe("Exact URL to encode, or empty if not given yet"), caption: z.string() })).describe("A QR code, when the person asks for one or the letter is likely printed"),
-  rsvp: nullable(z.object({ channel: z.enum(["whatsapp", "sms", "email"]), contact: z.string().describe("Phone or email given, or empty") })),
+  rsvp: nullable(z.object({ channel: z.enum(["whatsapp", "sms", "email"]), contact: z.string().describe("Phone or email given, or empty") })).describe("Only when they gave a contact for replies. Guests can always reply on the invitation itself."),
   schedule: nullable(z.array(z.object({ time: z.string().describe("HH:mm"), what: z.string() }))),
   dressCode: nullable(z.string()),
   gifts: nullable(z.string()),
@@ -66,7 +66,7 @@ const Plan = z.object({
   initials: nullable(z.string().describe("1-3 letters for the wax seal, from the host's name")),
   illustration: nullable(z.string()).describe("If the person describes a setting, theme or mood worth picturing, a short English prompt for an illustration of it (scene only, no text or lettering). Otherwise null."),
   guests: z.array(z.string()).describe("Guest names mentioned (empty if none were given)"),
-  notes: z.string().describe("Two or three short sentences to the person, in their language: what you prepared, and exactly what they still need to fill in (e.g. paste the WhatsApp group link into the QR block, add guests' names). Answer their questions about how to do things in the app."),
+  notes: z.string().describe("One or two short sentences to the person, in their language: what you prepared, and the answer to anything they asked. Don't list what is missing: the app shows that itself. Empty if there is nothing useful to add."),
 });
 type Plan = z.infer<typeof Plan>;
 
@@ -74,14 +74,15 @@ const instructions = (today: string, uiLang: Lang) => `You set up invitations an
 Today is ${today}.
 
 What the app can do (so you can answer "can it…?" questions and use it):
-- Blocks: title, text, date (with add-to-calendar), place (map + directions), countdown, link button, QR code, RSVP (guests reply by WhatsApp, SMS or email with one tap), schedule, dress code, gifts, music, signature.
+- Blocks: title, text, date (with add-to-calendar), place (map + directions), countdown, link button, QR code, RSVP (guests reply on the invitation with one tap and the host sees who is coming; no phone or email needed), schedule, dress code, gifts, music, signature.
 - Guests: one personal link per guest; {name} in the title/text becomes each guest's name. Letters can also be exported as images (one per guest, or a ZIP) to send or print.
 - Styles (choose the one that best fits the occasion and the setting described):
 ${Object.entries(STYLE_MOOD).map(([id, mood]) => `  - ${id}: ${mood}`).join("\n")}
 
 Rules:
-- Only use facts the person gave. Never invent phone numbers, emails, links, times or addresses: leave them empty and say in notes what to fill in.
-- Only add a link, QR, RSVP, schedule, dress code or gifts when the person mentions or asks for them (null otherwise). Date, place and a warm message are always welcome.
+- Only use facts the person gave. Never invent phone numbers, emails, links, times or addresses: leave them empty.
+- Text in [square brackets] is a blank the person didn't fill in: treat it as unknown and never copy it.
+- Only add a link, QR, schedule, dress code or gifts when the person mentions or asks for them (null otherwise). Date, place and a warm message are always welcome.
 - Write in the person's language, warmly and briefly, like the host would.
 - If they'll invite several people or ask for a template with different names, put {name} in the title.
 - In notes, never write {name}: say that each guest's name appears on their own letter once they add guests.
@@ -103,9 +104,13 @@ export function letterFrom(p: Plan): { card: Card; guests: { id: string; name: s
     blocks.push(img);
   }
   if (p.message) blocks.push(block("text", { text: p.message.slice(0, 2000) }));
-  if (p.date && parseWhen(p.date.start)) blocks.push(block("date", { start: p.date.start, ...(p.date.end && parseWhen(p.date.end) ? { end: p.date.end } : {}) }));
+  // Something people come to always has its date, its place and who's coming: what isn't known yet stays
+  // blank, which guests never see and the editor points at.
+  const gathering = p.kind !== "letter" && p.kind !== "launch";
+  const start = p.date && parseWhen(p.date.start) ? p.date.start : "";
+  if (start || gathering) blocks.push(block("date", { start, ...(start && p.date?.end && parseWhen(p.date.end) ? { end: p.date.end } : {}) }));
   if (p.date && parseWhen(p.date.start) && (p.kind === "birthday" || p.kind === "party" || p.kind === "wedding" || p.kind === "launch")) blocks.push(block("countdown", { to: "" }));
-  if (p.place) blocks.push(block("place", { name: p.place.name.slice(0, 200), address: p.place.address.slice(0, 200) }));
+  if (p.place || gathering) blocks.push(block("place", { name: (p.place?.name ?? "").slice(0, 200), address: (p.place?.address ?? "").slice(0, 200) }));
   if (p.schedule?.length) blocks.push(block("agenda", { items: p.schedule.slice(0, 20).map((s) => ({ time: s.time.slice(0, 10), what: s.what.slice(0, 200) })) }));
   if (p.dressCode) blocks.push(block("dress", { text: p.dressCode.slice(0, 200) }));
   // One place to paste a link. An empty QR would encode this letter's own link (the app's default),
@@ -114,7 +119,7 @@ export function letterFrom(p: Plan): { card: Card; guests: { id: string; name: s
   if (p.link || (p.qr && !qrUrl)) blocks.push(block("link", { label: (p.link?.label || p.qr?.caption || "").slice(0, 200), href: (p.link?.href || qrUrl).slice(0, 2048) }));
   if (p.qr && qrUrl) blocks.push(block("qr", { data: qrUrl.slice(0, 2048), caption: p.qr.caption.slice(0, 200) }));
   if (p.gifts) blocks.push(block("gift", { text: p.gifts.slice(0, 200) }));
-  if (p.rsvp) blocks.push(block("rsvp", { channel: p.rsvp.channel, contacts: { whatsapp: "", sms: "", email: "", [p.rsvp.channel]: p.rsvp.contact.slice(0, 200) } }));
+  if (p.rsvp || gathering) blocks.push(block("rsvp", p.rsvp ? { channel: p.rsvp.channel, contacts: { whatsapp: "", sms: "", email: "", [p.rsvp.channel]: p.rsvp.contact.slice(0, 200) } } : {}));
   // always signed: an unknown host leaves an empty signature to fill (guests never see empty blocks)
   blocks.push(block("signature", { text: (p.signature ?? "").slice(0, 200) }));
   // a couple's two initials go on the paired seal (E♥N); anyone else's on the initials seal

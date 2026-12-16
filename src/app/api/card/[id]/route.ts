@@ -4,7 +4,8 @@ import { deleteCard, loadCardForEdit, loadGuests } from "@/lib/store.server";
 
 /** Returns a card, its guest list and their RSVP answers, only to holders of its edit key. */
 export async function GET(req: Request, ctx: RouteContext<"/api/card/[id]">) {
-  if (limited(req, "card", 30, 60 * 60 * 1000)) return Response.json({ error: "rate" }, { status: 429 });
+  // the invite page reads answers here each time the host comes back to it
+  if (limited(req, "card-read", 240, 60 * 60 * 1000)) return Response.json({ error: "rate" }, { status: 429 });
   const key = req.headers.get("x-edit-key") ?? "";
   const { id } = await ctx.params;
   const card = await loadCardForEdit(id, key);

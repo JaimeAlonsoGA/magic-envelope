@@ -2,6 +2,8 @@
 
 import { nanoid } from "nanoid";
 import { useCallback, useSyncExternalStore } from "react";
+import { rsvpContact } from "./blocks";
+import { fingerprint, namesOf } from "./changes";
 import { guessLang } from "./i18n";
 import { Card, LANGS, type Draft, type Lang, type PublicGuest } from "./model";
 
@@ -15,6 +17,21 @@ let broken: unknown[] = []; // drafts that fail validation are kept untouched, n
 
 const emit = () => listeners.forEach((l) => l());
 
+/**
+ * A draft from before guests could answer without a contact. This copy is the host's working version, so
+ * its RSVP turns on here; what is already published stays as it was sent (and shows as not updated yet).
+ */
+function adopt(d: Draft): Draft {
+  if (!d.card.blocks.some((b) => b.type === "rsvp" && !b.collect)) return d;
+  const inSync = !!d.publishedId && !d.publishedCard && !!d.publishedAt && d.updatedAt <= d.publishedAt;
+  return {
+    ...d,
+    ...(inSync ? { publishedCard: fingerprint(d.card), publishedGuests: namesOf(d.guests) } : {}),
+    ...(d.publishedId && d.card.blocks.some((b) => b.type === "rsvp" && !b.collect && b.interactive && !rsvpContact(b)) ? { rsvpNew: true } : {}),
+    card: { ...d.card, blocks: d.card.blocks.map((b) => (b.type === "rsvp" ? { ...b, collect: true } : b)) },
+  };
+}
+
 function read(): Draft[] {
   if (cache) return cache;
   cache = [];
@@ -22,7 +39,7 @@ function read(): Draft[] {
   try {
     for (const raw of JSON.parse(localStorage.getItem(KEY) ?? "[]") as Draft[]) {
       const card = Card.safeParse(raw?.card);
-      if (card.success) cache.push({ ...raw, card: card.data });
+      if (card.success) cache.push(adopt({ ...raw, card: card.data }));
       else broken.push(raw);
     }
   } catch {}
@@ -53,14 +70,20 @@ function subscribe(l: () => void) {
   };
 }
 
+/** The draft as it is right now (for work that outlives a render, like publishing). */
+export const getDraft = (id: string) => read().find((d) => d.id === id);
+
+/** Change a draft from outside a component's render. */
+export const patchDraft = (id: string, patch: Partial<Omit<Draft, "id">>, touch = true) =>
+  write(read().map((d) => (d.id === id ? { ...d, ...patch, ...(touch ? { updatedAt: Date.now() } : {}) } : d)));
+
 const EMPTY: Draft[] = [];
 export const useDrafts = () => useSyncExternalStore(subscribe, read, () => EMPTY);
 
 export function useDraft(id: string) {
   const draft = useDrafts().find((d) => d.id === id);
   const save = useCallback(
-    (patch: Partial<Omit<Draft, "id">>, touch = true) =>
-      write(read().map((d) => (d.id === id ? { ...d, ...patch, ...(touch ? { updatedAt: Date.now() } : {}) } : d))),
+    (patch: Partial<Omit<Draft, "id">>, touch = true) => patchDraft(id, patch, touch),
     [id],
   );
   return [draft, save] as const;
@@ -78,11 +101,8 @@ export const duplicateDraft = (id: string) => {
   return src ? createDraft(structuredClone(src.card)) : null;
 };
 
-/** The guest used as the example in the editor and preview: the one picked in Guests, else the first. */
-export const exampleGuest = (d: Draft) => {
-  const guests = (d.guests ?? []).filter((g) => g.name.trim());
-  return guests.find((g) => g.id === d.previewGuest) ?? guests[0];
-};
+/** The guest the editor and "View as guest" show the letter for: the first on the list. */
+export const exampleGuest = (d: Draft) => (d.guests ?? []).find((g) => g.name.trim());
 
 /** Delete a letter here; a published one is also taken down (its links stop working). */
 export function deleteDraft(id: string) {
@@ -95,7 +115,9 @@ export function deleteDraft(id: string) {
 export function importDraft(publishedId: string, editKey: string, card: Card, guests: PublicGuest[] = []) {
   const existing = read().find((d) => d.publishedId === publishedId);
   if (existing) return existing.id;
-  return createDraft(card, { publishedId, editKey, publishedAt: Date.now() + 1, guests });
+  const id = nanoid(10), now = Date.now();
+  write([adopt({ id, card, updatedAt: now, publishedId, editKey, publishedAt: now, guests, publishedCard: fingerprint(card), publishedGuests: namesOf(guests) }), ...read()]);
+  return id;
 }
 
 /* ───────────── Last letter language (wizard default) ───────────── */

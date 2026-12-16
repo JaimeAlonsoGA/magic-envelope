@@ -1,6 +1,6 @@
 /**
  * Letter languages: everything a *guest* reads (template copy, action buttons on the card, the envelope).
- * App UI copy lives in lib/ui.ts and is always English.
+ * App UI copy lives in lib/ui.ts.
  */
 import { detectLang } from "./lang";
 import type { Kind, Lang } from "./model";
@@ -24,9 +24,15 @@ type Guest = {
     brand: string;
     chat: (name?: string) => string;
   };
+  mapFrame: string; musicFrame: string; // names of the embedded map and player, for screen readers
   rsvpFlat: string; // printed RSVP line, e.g. "Please confirm"
+  /** Answering on the letter: who it is (shared link only), how it went, and messaging the host as an extra. */
+  rsvp: {
+    ask: string; name: string; needName: string; saving: string; saved: string; change: string;
+    failed: string; retry: string; message: (via: string) => string; email: string; demo: string;
+  };
 };
-type Dict = {
+export type Dict = {
   langName: string;
   kinds: Record<Kind, string>; // fallback title when a letter has no heading
   guest: Guest;
@@ -42,7 +48,8 @@ const es: Dict = {
     deadline: "Responde antes del", days: "días", hours: "horas", minutes: "min", seconds: "seg", scan: "Escanéame",
     makeYourOwn: "Crea tu sobre mágico", today: "¡Es hoy!",
     rate: "¿Qué te ha parecido?", rated: "Gracias.", stars: (n) => `${n} de 5`,
-    friend: "Querido Invitado", rsvpFlat: "Confirma tu asistencia",
+    friend: "Querido Invitado", mapFrame: "Mapa", musicFrame: "Reproductor de música", rsvpFlat: "Confirma tu asistencia",
+    rsvp: { ask: "¿Vienes?", name: "Tu nombre", needName: "Escribe tu nombre para que sepan quién responde.", saving: "Guardando tu respuesta…", saved: "¡Gracias! Tu respuesta ha llegado.", change: "Cambiar respuesta", failed: "Tu respuesta no ha llegado. Comprueba tu conexión e inténtalo otra vez.", retry: "Intentar otra vez", message: (via) => `Escribir también por ${via}`, email: "email", demo: "Es una prueba: no se ha guardado ninguna respuesta." },
     reply: { thanks: (h?: string) => (h ? `¡Gracias por la invitación, ${h}!` : "¡Gracias por la invitación!"), yes: "Allí estaré.", maybe: "Puede que vaya; te lo confirmo pronto.", no: "Por desgracia, no podré ir." },
     mail: {
       forYou: "Una carta para ti",
@@ -74,7 +81,8 @@ const en: Dict = {
     deadline: "Please reply by", days: "days", hours: "hours", minutes: "min", seconds: "sec", scan: "Scan me",
     makeYourOwn: "Make your own magic envelope", today: "It's today!",
     rate: "How was it?", rated: "Thank you.", stars: (n) => `${n} of 5`,
-    friend: "Dear Guest", rsvpFlat: "Please RSVP",
+    friend: "Dear Guest", mapFrame: "Map", musicFrame: "Music player", rsvpFlat: "Please RSVP",
+    rsvp: { ask: "Are you coming?", name: "Your name", needName: "Write your name so they know who's replying.", saving: "Saving your reply…", saved: "Thank you! Your reply has arrived.", change: "Change reply", failed: "Your reply didn't arrive. Check your connection and try again.", retry: "Try again", message: (via) => `Send a message by ${via} too`, email: "email", demo: "This is a preview: no reply was saved." },
     reply: { thanks: (h?: string) => (h ? `Thanks for inviting me, ${h}!` : "Thanks for the invitation!"), yes: "I'll be there.", maybe: "I might make it — I'll let you know soon.", no: "Sadly, I can't make it." },
     mail: {
       forYou: "A letter for you",
@@ -106,7 +114,8 @@ const fr: Dict = {
     deadline: "Répondez avant le", days: "jours", hours: "heures", minutes: "min", seconds: "s", scan: "Scannez-moi",
     makeYourOwn: "Créez votre enveloppe magique", today: "C'est aujourd'hui !",
     rate: "Qu'en as-tu pensé ?", rated: "Merci.", stars: (n) => `${n} sur 5`,
-    friend: "Cher Invité", rsvpFlat: "Merci de confirmer",
+    friend: "Cher Invité", mapFrame: "Carte", musicFrame: "Lecteur de musique", rsvpFlat: "Merci de confirmer",
+    rsvp: { ask: "Tu viens ?", name: "Ton nom", needName: "Écris ton nom pour qu'on sache qui répond.", saving: "Envoi de ta réponse…", saved: "Merci ! Ta réponse est bien arrivée.", change: "Changer de réponse", failed: "Ta réponse n'est pas arrivée. Vérifie ta connexion et réessaie.", retry: "Réessayer", message: (via) => `Écrire aussi par ${via}`, email: "e-mail", demo: "C'est un aperçu : aucune réponse n'a été enregistrée." },
     reply: { thanks: (h?: string) => (h ? `Merci pour l’invitation, ${h} !` : "Merci pour l’invitation !"), yes: "Je serai là.", maybe: "Je viendrai peut-être, je te confirme bientôt.", no: "Malheureusement, je ne pourrai pas venir." },
     mail: {
       forYou: "Une lettre pour toi",
@@ -138,7 +147,8 @@ const pt: Dict = {
     deadline: "Responda até", days: "dias", hours: "horas", minutes: "min", seconds: "seg", scan: "Escaneie",
     makeYourOwn: "Crie seu envelope mágico", today: "É hoje!",
     rate: "O que achou?", rated: "Obrigado.", stars: (n) => `${n} de 5`,
-    friend: "Querido Convidado", rsvpFlat: "Confirme presença",
+    friend: "Querido Convidado", mapFrame: "Mapa", musicFrame: "Player de música", rsvpFlat: "Confirme presença",
+    rsvp: { ask: "Você vem?", name: "Seu nome", needName: "Escreva seu nome para saberem quem está respondendo.", saving: "Salvando sua resposta…", saved: "Obrigado! Sua resposta chegou.", change: "Mudar resposta", failed: "Sua resposta não chegou. Verifique sua conexão e tente de novo.", retry: "Tentar de novo", message: (via) => `Escrever também por ${via}`, email: "e-mail", demo: "Esta é uma prévia: nenhuma resposta foi salva." },
     reply: { thanks: (h?: string) => (h ? `Obrigado pelo convite, ${h}!` : "Obrigado pelo convite!"), yes: "Estarei lá.", maybe: "Talvez eu vá — te confirmo em breve.", no: "Infelizmente, não vou poder ir." },
     mail: {
       forYou: "Uma carta para você",
@@ -170,7 +180,8 @@ const it: Dict = {
     deadline: "Rispondi entro il", days: "giorni", hours: "ore", minutes: "min", seconds: "sec", scan: "Scansionami",
     makeYourOwn: "Crea la tua busta magica", today: "È oggi!",
     rate: "Che te n'è parso?", rated: "Grazie.", stars: (n) => `${n} su 5`,
-    friend: "Caro Ospite", rsvpFlat: "Conferma la tua presenza",
+    friend: "Caro Ospite", mapFrame: "Mappa", musicFrame: "Lettore musicale", rsvpFlat: "Conferma la tua presenza",
+    rsvp: { ask: "Vieni?", name: "Il tuo nome", needName: "Scrivi il tuo nome, così sanno chi risponde.", saving: "Invio della risposta…", saved: "Grazie! La tua risposta è arrivata.", change: "Cambia risposta", failed: "La tua risposta non è arrivata. Controlla la connessione e riprova.", retry: "Riprova", message: (via) => `Scrivi anche con ${via}`, email: "email", demo: "È un'anteprima: nessuna risposta è stata salvata." },
     reply: { thanks: (h?: string) => (h ? `Grazie per l’invito, ${h}!` : "Grazie per l’invito!"), yes: "Ci sarò.", maybe: "Forse riesco a venire, ti confermo presto.", no: "Purtroppo non riesco a esserci." },
     mail: {
       forYou: "Una lettera per te",
@@ -202,7 +213,8 @@ const de: Dict = {
     deadline: "Bitte antworte bis", days: "Tage", hours: "Std", minutes: "Min", seconds: "Sek", scan: "Scan mich",
     makeYourOwn: "Erstelle deinen magischen Umschlag", today: "Heute ist es so weit!",
     rate: "Wie fandest du es?", rated: "Danke.", stars: (n) => `${n} von 5`,
-    friend: "Lieber Gast", rsvpFlat: "Bitte gib Bescheid",
+    friend: "Lieber Gast", mapFrame: "Karte", musicFrame: "Musikplayer", rsvpFlat: "Bitte gib Bescheid",
+    rsvp: { ask: "Kommst du?", name: "Dein Name", needName: "Schreib deinen Namen, damit klar ist, wer antwortet.", saving: "Antwort wird gespeichert…", saved: "Danke! Deine Antwort ist angekommen.", change: "Antwort ändern", failed: "Deine Antwort ist nicht angekommen. Prüf deine Verbindung und versuch es noch einmal.", retry: "Noch einmal versuchen", message: (via) => `Auch per ${via} schreiben`, email: "E-Mail", demo: "Das ist eine Vorschau: Es wurde keine Antwort gespeichert." },
     reply: { thanks: (h?: string) => (h ? `Danke für die Einladung, ${h}!` : "Danke für die Einladung!"), yes: "Ich bin dabei.", maybe: "Vielleicht schaffe ich es – ich sage dir bald Bescheid.", no: "Leider kann ich nicht kommen." },
     mail: {
       forYou: "Ein Brief für dich",
@@ -230,6 +242,5 @@ export const t = (lang: Lang) => DICTS[lang];
 
 export const FLAGS: Record<Lang, string> = { es: "🇪🇸", en: "🇬🇧", fr: "🇫🇷", pt: "🇧🇷", it: "🇮🇹", de: "🇩🇪" };
 
-/** Best default letter language for this device. */
 /** Default letter language for a new letter: the language this person reads the app in. */
 export const guessLang = (): Lang => detectLang();

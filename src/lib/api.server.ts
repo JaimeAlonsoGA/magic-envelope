@@ -6,10 +6,10 @@ import { copyCardImages } from "./media.server";
 import { SEAL_ICONS, SEAL_SHAPES } from "./craft";
 import { t } from "./i18n";
 import { SLOT_LIMIT, SLOT_ROLE, STAMP_IDS } from "./mail";
-import { Block, Card, Custom, ENV_SLOTS, KINDS, LANGS, SLOT_TYPE, type BlockType, type EnvSlot } from "./model";
+import { Block, Card, Custom, ENV_SLOTS, KINDS, LANGS, SLOT_TYPE, type BlockType, type EnvSlot, type RsvpAnswer, type RsvpSummary } from "./model";
 import { PRESET_FOR, homePath, occasionPath } from "./seo";
 import { SITE_URL } from "./site";
-import { deleteCard, letterVersion, listRsvps, loadCardForEdit, loadGuests, saveCard, saveLetterRating, type RsvpAnswer } from "./store.server";
+import { deleteCard, letterVersion, listRsvps, loadCardForEdit, loadGuests, saveCard, saveLetterRating } from "./store.server";
 import { FONTS, STYLES, STYLE_IDS, type StyleId } from "./styles";
 import { BLOCK_LABEL, KIND_LABEL } from "./ui";
 
@@ -230,14 +230,14 @@ export async function rateLetter(id: string, key: string, raw: unknown) {
 /** Delete a letter for good (links stop working; guest names, answers and images are erased). */
 export const deleteLetter = (id: string, key: string) => deleteCard(id, key);
 
-/** Who answered what. Answers from the generic link have no guest. */
-export async function rsvpSummary(id: string, guests: G[]) {
+/** Who answered what. Answers from the shared link have no guest id, only the name that person gave. */
+export async function rsvpSummary(id: string, guests: G[]): Promise<RsvpSummary> {
   const records = await listRsvps(id);
   const name = new Map(guests.map((g) => [g.id, g.name]));
   const count = (a: RsvpAnswer) => records.filter((r) => r.answer === a).length;
   return {
     counts: { yes: count("yes"), maybe: count("maybe"), no: count("no"), pending: guests.filter((g) => !records.some((r) => r.guestId === g.id)).length },
-    answers: records.map((r) => ({ guestId: r.guestId, name: r.guestId ? name.get(r.guestId) ?? null : null, answer: r.answer, at: r.at })),
+    answers: records.map((r) => ({ guestId: r.guestId, name: r.guestId ? name.get(r.guestId) ?? null : r.name, answer: r.answer, at: r.at })),
   };
 }
 
@@ -272,6 +272,7 @@ export function catalog() {
     },
     seal: { icons: SEAL_ICONS, shapes: SEAL_SHAPES, formats: ['"" none', '"_" plain', '"icon:<icon>"', '"ini:ABC"', '"duo:A|J"'] },
     personalization: "Write {name} in heading, text, signature or envelope text: each guest's link shows their name.",
+    rsvp: "A guest answers an rsvp block on the letter with one tap; a contact is optional (it adds a button to message the host). Read answers with GET /api/v1/letters/:id (rsvps): personal links carry guestId and name, the shared link has guestId null and the name that person typed (null on older answers). collect: true is the default for new blocks. A letter created before this existed has collect: false: with no contact its RSVP stays hidden until you send the block with collect: true.",
     images: "Give an image block an https src. A public file, a Google Drive or Dropbox share link, or a Wikimedia thumbnail is copied here at full size — no external proxy. A Drive preview URL is replaced with the original file. Or POST /api/v1/media { url } first and use the returned src. Uploading a file: POST /api/upload as multipart field \"file\".",
     text: "A text block has no character limit. Set italic: true (or fontStyle: \"italic\") for italics. custom.frame is \"none\", \"rule\" (a line) or \"ornate\" (a double border), on top of the style. A block id is optional; the server generates one when you omit it.",
     patch: "PATCH fields sit at the top level. The object GET returns is also accepted: { card: { … }, guests } applies that card. A body with no letter fields is a 400, not a silent 200.",
