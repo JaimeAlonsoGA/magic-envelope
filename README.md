@@ -1,6 +1,6 @@
 # ✉ Magic Envelope
 
-Free invitations and letters: birthdays, weddings, parties, dinners, letters…
+Free online invitations for events, launches, letters and parties, and 40 more occasions.
 Pick a ready-made template or build one from typed blocks. Send a link: each guest opens an envelope with their name on it and replies in one tap.
 
 Not an editor. Everything is typed and modular.

@@ -9,7 +9,7 @@ export const MCP_VERSION = "1.0.0";
 export const MCP_URL = `${SITE_URL}/api/mcp`;
 export const SERVER_CARD_URL = `${MCP_URL}/server-card`;
 export const REPO_URL = "https://github.com/JaimeAlonsoGA/magic-envelope";
-export const MCP_DESCRIPTION = "Create and send free online invitations and letters, one personal link per guest.";
+export const MCP_DESCRIPTION = "Free online invitations and letters: events, launches, parties. One personal link per guest.";
 
 export const serverCard = () => ({
   $schema: "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",

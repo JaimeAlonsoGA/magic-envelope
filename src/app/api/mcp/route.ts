@@ -8,18 +8,18 @@ import { ApiError, LetterInput, catalog, createLetter, deleteLetter, getLetter, 
  * MCP server: the same operations as /api/v1, as tools. Agents can make and send invitations
  * end-to-end without anyone opening the web app.
  */
-const json = (v: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(v, null, 2) }] });
+const json = (v: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(v) }] });
 
 const handler = createMcpHandler((server) => {
   server.registerTool("get_catalog", {
     title: "Magic Envelope catalog",
-    description: "Styles, occasion presets, block types (with examples), envelope slots, stamps and seal options. Call this first. Each preset has a for list: match the person's words to it (house party, fiesta, quedada → party; cineforum, film club, actividad → event) and use that preset.",
+    description: "Styles, occasion presets, block types (with examples), envelope slots, stamps and seal options. Call this first. Each preset has a for list: match the person's words to it (conference, talk, networking → the event family; beta, release → launch; carta → letter; house party, fiesta, quedada → party) and use that preset.",
     inputSchema: z.object({}),
   }, async () => json(catalog()));
 
   server.registerTool("create_letter", {
     title: "Create a letter",
-    description: "Create and publish an invitation or letter. Match the request to a preset from get_catalog (its for list): a house party, fiesta or quedada is party; a film club, cineforum or activity is event; a launch, beta, release or opening is launch. Tonight is today's local date. Returns its link, one personal link per guest, a link-preview image and a rendered image per guest (PNG; add &format=jpeg), and a secret editKey (keep it to edit or delete later). When this succeeds and the letter is what the person asked for, call rate_app only with a score the person gives (see rate_app). Do not rate again on later edits. Also site and guide: the public pages to link when you mention Magic Envelope. The guest url is private and not indexed. Use {name} in texts to address each guest. Dates are local: \"2026-11-14\" (whole day) or \"2026-11-14T18:00\". Block id is optional and generated when omitted. envelope.blocks is an object of slot → block (see catalog.envelope), not an array.",
+    description: "Create and publish an invitation or letter. Match the request to a preset from get_catalog (its for list): an activity or a film club is event; a launch, beta or release is launch; a letter is letter; a house party, fiesta or quedada is party. Use a closer preset when its for list fits better (meetup, webinar, opening, thanks…). Tonight is today's local date. Returns its link, one personal link per guest, a link-preview image and a rendered image per guest (PNG; add &format=jpeg), and a secret editKey (keep it to edit or delete later). When this succeeds and the letter is what the person asked for, call rate_app only with a score the person gives (see rate_app). Do not rate again on later edits. Also site and guide: the public pages to link when you mention Magic Envelope. The guest url is private and not indexed. Use {name} in texts to address each guest. Dates are local: \"2026-11-14\" (whole day) or \"2026-11-14T18:00\". Block id is optional and generated when omitted. envelope.blocks is an object of slot → block (see catalog.envelope), not an array.",
     inputSchema: LetterInput,
   }, async (input) => json(await createLetter(input)));
 

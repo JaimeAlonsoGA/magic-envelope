@@ -11,7 +11,7 @@ import type { EnvSlot, Kind, Lang } from "./model";
 const en = {
   landing: {
     ask: "What are you celebrating?",
-    placeholder: "Vera's birthday, Saturday at 5 pm at Chiquipark",
+    placeholder: "Launch party, Thursday at 7 pm at the studio",
     go: "Create invitation",
     working: "Writing…",
     short: "What, when and where?",
@@ -145,7 +145,7 @@ export type FlowText = typeof en;
 const es: FlowText = {
   landing: {
     ask: "¿Qué quieres celebrar?",
-    placeholder: "Cumple de Vera, el sábado a las 17:00 en Chiquipark",
+    placeholder: "Fiesta de lanzamiento, el jueves a las 19:00 en el estudio",
     go: "Crear invitación",
     working: "Escribiendo…",
     short: "¿Qué, cuándo y dónde?",
@@ -277,7 +277,7 @@ const es: FlowText = {
 const fr: FlowText = {
   landing: {
     ask: "Que voulez-vous fêter ?",
-    placeholder: "Anniversaire de Véra, samedi à 17 h à Chiquipark",
+    placeholder: "Soirée de lancement, jeudi à 19 h au studio",
     go: "Créer l'invitation",
     working: "Rédaction…",
     short: "Quoi, quand et où ?",
@@ -409,7 +409,7 @@ const fr: FlowText = {
 const pt: FlowText = {
   landing: {
     ask: "O que você quer comemorar?",
-    placeholder: "Aniversário da Vera, sábado às 17h no Chiquipark",
+    placeholder: "Festa de lançamento, quinta às 19h no estúdio",
     go: "Criar convite",
     working: "Escrevendo…",
     short: "O quê, quando e onde?",
@@ -541,7 +541,7 @@ const pt: FlowText = {
 const it: FlowText = {
   landing: {
     ask: "Che cosa vuoi festeggiare?",
-    placeholder: "Compleanno di Vera, sabato alle 17 al Chiquipark",
+    placeholder: "Festa di lancio, giovedì alle 19 in studio",
     go: "Crea l'invito",
     working: "Scrivo…",
     short: "Che cosa, quando e dove?",
@@ -673,7 +673,7 @@ const it: FlowText = {
 const de: FlowText = {
   landing: {
     ask: "Was möchtest du feiern?",
-    placeholder: "Veras Geburtstag, Samstag um 17 Uhr im Chiquipark",
+    placeholder: "Launch-Party, Donnerstag um 19 Uhr im Studio",
     go: "Einladung erstellen",
     working: "Wird geschrieben…",
     short: "Was, wann und wo?",

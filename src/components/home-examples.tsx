@@ -6,15 +6,20 @@ import { occasionPath, type PagedKind } from "@/lib/paths";
 import { sampleCard } from "@/lib/samples";
 import { UI_TEXT } from "@/lib/ui";
 
-const SHOWN: [PagedKind, 0 | 1 | 2][] = [["birthday", 2], ["wedding", 0], ["party", 0]];
+/** One example of each lead, in four different styles. */
+const SHOWN: [PagedKind, 0 | 1 | 2][] = [["event", 2], ["launch", 0], ["letter", 0], ["party", 0]];
+
+export function LeadExamples({ lang }: { lang: Lang }) {
+  const ui = UI_TEXT[lang];
+  return <Examples label={ui.site.examples} items={SHOWN.map(([kind, i]) => ({ card: sampleCard(kind, lang, i), href: occasionPath(lang, kind), name: ui.kinds[kind] }))} />;
+}
 
 /** Below the one thing to do on the home page: what people make here, and what they ask. */
 export function HomeExamples({ lang }: { lang: Lang }) {
-  const ui = UI_TEXT[lang];
   return (
     <>
       <div className="mt-14 w-full">
-        <Examples label={ui.site.examples} items={SHOWN.map(([kind, i]) => ({ card: sampleCard(kind, lang, i), href: occasionPath(lang, kind), name: ui.kinds[kind] }))} />
+        <LeadExamples lang={lang} />
       </div>
       <Questions className="mt-14 w-full max-w-2xl" items={brief(lang)} />
     </>
