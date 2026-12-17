@@ -22,6 +22,22 @@ const signedIn = (page: Page, host: object) => page.addInitScript((h) => localSt
 const box = (page: Page) => page.getByLabel("Nombres, emails o teléfonos");
 const row = (page: Page, name: string) => page.locator(`[data-guest="${name}"]`);
 
+test("what arrives without a key press (dictation, a suggestion) stays, even if the page is drawn again right then", async ({ page }) => {
+  const id = await seed(page);
+  // before the app hears of the text, the draft changes in another tab
+  await page.addInitScript(() => document.addEventListener("input", () => {
+    const [d] = JSON.parse(localStorage.getItem("me:drafts")!);
+    localStorage.setItem("me:drafts", JSON.stringify([{ ...d, updatedAt: d.updatedAt + 1 }]));
+    dispatchEvent(new StorageEvent("storage", { key: "me:drafts" }));
+  }, true));
+  await page.goto(`/edit/${id}/invite`);
+  await box(page).fill("Hugo");
+  await expect(box(page)).toHaveValue("Hugo");
+  await page.getByRole("button", { name: "Añadir", exact: true }).click();
+  await expect(row(page, "Hugo")).toBeVisible();
+  await expect(box(page)).toHaveValue("");
+});
+
 test("write to people by email: confirm once, send, and see who was sent it", async ({ page }) => {
   const id = await seed(page), host = someone("vera"), hugo = someone("hugo"), nora = someone("nora");
   await page.goto(`/edit/${id}/invite`);
