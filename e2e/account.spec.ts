@@ -543,7 +543,7 @@ test("without a database it's the app of always, and offers nothing", async ({ p
   await expect(page.getByText(/¿Qué tal\?/)).toBeVisible();
   await expect(page.getByText("Guárdalo en tu email")).toHaveCount(0);
   for (const [m, p] of [["GET", ""], ["POST", "/code"], ["POST", "/session"], ["POST", "/sync"], ["DELETE", ""]]) expect((await page.request.fetch(at(`/api/account${p}`), { method: m, headers: { origin: bare.origin } })).status()).toBe(503);
-  expect(await (await page.request.get(at("/api/account/on"))).json()).toEqual({ on: false });
+  expect(await (await page.request.get(at("/api/account/on"))).json()).toEqual({ on: false, google: false, code: false });
 });
 
 /* ───────────── Privacy ───────────── */

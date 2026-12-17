@@ -25,7 +25,7 @@ test.beforeAll(async () => {
   Object.assign(process.env, env);
   pg = await PGlite.create();
   const exec = async (sql: string) => ((await pg.exec(sql)).at(-1) ?? { rows: [] }) as { rows: Record<string, unknown>[] };
-  expect(await migrate(exec, path.join(process.cwd(), "migrations"))).toEqual(["0001_accounts"]);
+  expect(await migrate(exec, path.join(process.cwd(), "migrations"))).toEqual(["0001_accounts", "0002_google"]);
   expect(await migrate(exec, path.join(process.cwd(), "migrations")), "running it again does nothing").toEqual([]);
   const query = async (sql: string, params?: unknown[]) => (await pg.query(sql, params)).rows;
   (globalThis as unknown as { accountDb: unknown }).accountDb = Promise.resolve({ query, tx: (work: (q: typeof query) => unknown) => pg.transaction((t) => work(async (sql, params) => (await t.query(sql, params)).rows) as never) });
