@@ -3,7 +3,7 @@ import { browserId } from "@/lib/account/http.server";
 import { provider } from "@/lib/email/provider.server";
 import { address } from "@/lib/email/safe";
 import { personOf } from "@/lib/email/secret.server";
-import { sendCode, stopped } from "@/lib/email/sending.server";
+import { sendCode, stopped, usedUp } from "@/lib/email/sending.server";
 import { LANGS } from "@/lib/model";
 import { ipOf, limited } from "@/lib/ratelimit.server";
 import { newCode } from "@/lib/verify.server";
@@ -19,6 +19,7 @@ export async function POST(req: Request) {
   const email = body.success ? address(body.data.email) : null;
   if (!body.success || !email) return fail("bad", 400);
   if (await stopped(personOf(email))) return fail("unreachable", 409);
+  if (await usedUp("send", ipOf(req))) return fail("full", 429);
   const c = await newCode("send", email, { browser: await browserId(), ip: ipOf(req) });
   if ("error" in c) return fail(c.error, 429);
   const r = await sendCode(email, c.code, body.data.lang, ipOf(req), "send");

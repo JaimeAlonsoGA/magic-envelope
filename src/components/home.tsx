@@ -4,7 +4,7 @@ import { CalendarDays, CircleUserRound, CopyPlus, Link2, Mail, Send, Star, Trash
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { loose, useAccount } from "@/lib/account/client";
+import { endReturn, loose, useAccount } from "@/lib/account/client";
 import { eventDate, listTitle } from "@/lib/blocks";
 import { deleteDraft, duplicateDraft, useDrafts } from "@/lib/drafts";
 import { useFlash } from "@/lib/hooks";
@@ -89,9 +89,10 @@ export function Home({ rating, children }: { rating?: { count: number; average: 
   const ui = useUI();
   const lang = useLang();
   const drafts = useDrafts();
-  const { on, me } = useAccount();
+  const { on, me, back } = useAccount();
   const a = ACCOUNT_TEXT[lang];
-  const [account, setAccount] = useState<Step | null>(null);
+  const [asked, setAccount] = useState<Step | null>(null);
+  const account = asked ?? (back ? "account" : null); // back from Google: as it was
   const onlyHere = me && !me.out ? loose().length : 0;
 
   return (
@@ -147,7 +148,7 @@ export function Home({ rating, children }: { rating?: { count: number; average: 
           )}
         </section>
       )}
-      {account && <AccountDialog start={account} onClose={() => setAccount(null)} />}
+      {account && <AccountDialog start={account} onClose={() => { setAccount(null); endReturn(); }} />}
 
       {children}
 

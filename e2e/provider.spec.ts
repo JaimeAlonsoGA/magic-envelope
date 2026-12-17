@@ -53,11 +53,15 @@ test("the webhook only listens to the provider", async () => {
     const text = JSON.stringify(body);
     return new Request("http://x/", { method: "POST", body: text, headers: { "svix-id": "m1", "svix-timestamp": String(at), "svix-signature": sig || `v1,bad= v1,${createHmac("sha256", secret).update(`m1.${at}.${text}`).digest("base64")}` } });
   };
-  const bounce = { type: "email.bounced", data: { to: ["leo@example.com"], tags: { letter: "abc", guest: "leo001" }, bounce: { type: "Permanent" } } };
+  const bounce = { type: "email.bounced", data: { from: "Magic Envelope <invitations@magic-envelope.com>", to: ["leo@example.com"], tags: { letter: "abc", guest: "leo001" }, bounce: { type: "Permanent" } } };
   const p = provider()!;
   expect(await p.troubles(req(bounce))).toEqual([{ to: ["leo@example.com"], why: "bounced", tags: { letter: "abc", guest: "leo001" } }]);
   expect(await p.troubles(req({ ...bounce, type: "email.complained" }))).toMatchObject([{ why: "complained" }]);
   expect(await p.troubles(req({ ...bounce, data: { ...bounce.data, bounce: { type: "Temporary" } } }))).toEqual([]);
+  for (const type of ["email.suppressed", "email.complained", "email.bounced"]) for (const from of ["Other <hello@other.example.com>", "hello@magic-envelope.com.other.example.com", "\"a@magic-envelope.com\" <x@other.example.com>", undefined]) {
+    expect(await p.troubles(req({ ...bounce, type, data: { ...bounce.data, from } })), `${type} ${from}`).toEqual([]);
+  }
+  expect(await p.troubles(req({ ...bounce, data: { ...bounce.data, from: "invitations@Magic-Envelope.com" } }))).toHaveLength(1);
   expect(await p.troubles(req({ type: "email.delivered", data: { to: ["leo@example.com"] } }))).toEqual([]);
   expect(await p.troubles(req(bounce, { secret: randomBytes(24) }))).toBeNull();
   expect(await p.troubles(req(bounce, { sig: "v1,AAAA" }))).toBeNull();

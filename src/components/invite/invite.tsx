@@ -68,7 +68,7 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
   const ui = useUI();
   const lang = useLang(), t = ui.invite, v = INVITE_TEXT[lang];
   const { card, id } = draft;
-  const { me } = useAccount();
+  const { me, back } = useAccount();
   const inAccount = !!me && draft.saved?.as === me.tag;
   const a = ACCOUNT_TEXT[lang];
   const [delivered, setDelivered] = useState(false);
@@ -153,15 +153,16 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
     if (!can) return null;
     const all = people.map((g) => ({ id: g.id, answered: answers.has(g.id) || wrote.has(g.id), ...standing(g) }));
     const due = all.filter((x) => x.via && !x.sent && !x.answered && !x.unreachable);
-    const emails = due.filter((x) => x.via === "email").map((x) => x.id), chats = due.filter((x) => x.via === "whatsapp").map((x) => x.id);
+    const emails = due.filter((x) => x.via === "email").map((x) => x.id), chats = due.filter((x) => x.via === "whatsapp").map((x) => x.id), ours = emails.filter(mail.sends);
     if (emails.length && mail.on === null) return null; // a moment, until we know who sends them
-    if (emails.length && mail.on) return { what: "emails", ids: emails };
+    if (ours.length) return { what: "emails", ids: ours };
+    // without our emails, or with today's used up, theirs: nobody is left waiting
     if (chats.length || emails.length) return { what: "chats", ids: chats.length ? chats : emails };
     // reminding: only who was written to more than a day ago, hasn't answered, and still has something to come to
     const date = eventDate(card);
     if (!asks || !replies.data || (date && date.getTime() + DAY < now)) return null;
     const quietOnes = all.filter((x) => x.via && x.sent && !x.answered && !x.unreachable && now - x.last > DAY);
-    const r = { emails: quietOnes.filter((x) => x.via === "email" && mail.on).map((x) => x.id), chats: quietOnes.filter((x) => x.via === "whatsapp" || !mail.on).map((x) => x.id) };
+    const r = { emails: quietOnes.filter((x) => x.via === "email" && mail.sends(x.id)).map((x) => x.id), chats: quietOnes.filter((x) => x.via === "whatsapp" || !mail.sends(x.id)).map((x) => x.id) };
     return r.emails.length + r.chats.length ? { what: "remind", ...r } : null;
   })();
   // who is left in a run, without anyone gone, answered or out of reach since it began
@@ -250,7 +251,7 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
               const s = standing(g);
               return (
                 <GuestRow key={g.id} guest={g} showing={who === g.id} onShow={() => onWho(g.id)} state={s.said} sent={s.sent} unreachable={s.unreachable} answer={answers.get(g.id)} notes={notes.get(g.id)} wrote={wrote.has(g.id)} opened={replies.opened.guests[g.id]} twin={(twins.get(g.name.trim().toLowerCase()) ?? 0) > 1}
-                  byServer={mail.on !== false} emailing={mail.on === null || !!mail.progress} onEmail={() => mail.send([g.id], "invite")}
+                  byServer={mail.sends(g.id) !== false} emailing={mail.on === null || !!mail.progress} onEmail={() => mail.send([g.id], "invite")}
                   delivery={d} drawing={drawing?.key === g.id} onChange={patch} onSent={(on) => markSent(g.id, on)} onRemove={() => remove(g)} onDownload={() => void draw(g.id, [g])} />
               );
             })}
@@ -306,7 +307,7 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
           <LockLinks draft={draft} className={quiet} />
       </Expand>
 
-      {(delivered || !!mail.report?.sent) && !run && !mail.progress && <AfterSending draftId={id} host={mail.host} />}
+      {(delivered || !!mail.report?.sent || (back?.place === "after" && back.path.startsWith(`/edit/${id}`))) && !run && !mail.progress && <AfterSending draftId={id} host={mail.host} />}
     </div>
   );
 }

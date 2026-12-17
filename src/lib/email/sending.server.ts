@@ -2,11 +2,12 @@ import "server-only";
 import { asksRsvp } from "../blocks";
 import type { Card, PublicGuest } from "../model";
 import { SITE_URL } from "../site";
+import { hasGoogle } from "../account/google-id.server";
 import { exists, listRsvps } from "../store.server";
 import { sweepVerify } from "../verify.server";
 import { names, read, remove, take, update } from "../records.server";
 import { tellOf } from "../replies.server";
-import { give, left, take as takePlaces, type Asker, type Tally } from "./limits";
+import { give, left, shut, take as takePlaces, type Asker, type Tally } from "./limits";
 import { dailyCap, fromAddress, provider, type Mail, type Sent } from "./provider.server";
 import { report, reportToken, sweepReports, tell } from "./reports.server";
 import { address, esc } from "./safe";
@@ -52,13 +53,24 @@ const ipId = (ip: string) => keyed(`ip:${dayPath()}`, ip).slice(0, 22);
 async function reserve(who: Asker, people: string[]): Promise<boolean[]> {
   let ok: boolean[] = [];
   await update<Tally>(dayPath(), (now) => {
-    const r = takePlaces(now ?? {}, who, people, dailyCap());
+    const r = takePlaces(now ?? {}, who, people, dailyCap(), hasGoogle());
     ok = r.ok;
     return r.tally;
   });
   return ok;
 }
 const refund = (who: Asker, people: string[]) => (people.length ? update<Tally>(dayPath(), (now) => (now ? give(now, who, people, dailyCap()) : null)) : null);
+
+/** The provider takes no more today, from any of us. */
+async function shutDay() {
+  console.error("email: the provider's quota is used up; no more until tomorrow");
+  await update<Tally>(dayPath(), (now) => (now?.shut ? null : shut(now ?? {})));
+}
+/** Nothing fits today for this asker: known before making a code nobody will get. */
+export async function usedUp(kind: "send" | "enter" | "known", ip: string) {
+  const now = (await read<Tally>(dayPath())) ?? {}, can = (k: typeof kind) => left(now, { kind: k, ip: ipId(ip) }, dailyCap(), hasGoogle()) > 0;
+  return !can(kind) && !(kind === "known" && can("enter"));
+}
 
 /** Counts older than yesterday, spent codes, finished passes and old reports go. lib/cleanup.server.ts runs it. */
 export async function sweep() {
@@ -114,7 +126,7 @@ export async function tellReport(letter: string, from: string) {
   const { many } = turn, place = await noticePlace(from);
   if (!place) return void (await turn.untell());
   const text = `${many === 1 ? "Someone reported this letter" : `${many} people have reported this letter`}:\n${SITE_URL}/c/${letter}\n\nTo take it down, or to put it back: scripts/reports.mjs (stop-letter, allow-letter).${place.last ? LAST : ""}`;
-  await p.send({ key: `letter-report/${letter}/${many}`, to, from: FROM(), subject: `Letter reported: ${letter}`, text, html: `<p>${esc(text).replaceAll("\n", "<br>")}</p>` });
+  if ((await p.send({ key: `letter-report/${letter}/${many}`, to, from: FROM(), subject: `Letter reported: ${letter}`, text, html: `<p>${esc(text).replaceAll("\n", "<br>")}</p>` })) === "full") await shutDay();
 }
 /** The same for a letter somebody wrote back, within the same limits: once for each exchange, and not a word of what it says. */
 export async function tellReply(letter: string, reply: string, from: string) {
@@ -125,7 +137,7 @@ export async function tellReply(letter: string, reply: string, from: string) {
   const place = await noticePlace(from);
   if (!place) return void (await turn.untell());
   const text = `${turn.by.includes("guest") ? "A guest reported what the host answered them" : "A host reported a letter they were sent"}, about this letter:\n${SITE_URL}/c/${letter}\n\nTo read it, or to delete it: scripts/reports.mjs (read-reply ${letter} ${reply}, delete-reply ${letter} ${reply}).${place.last ? LAST : ""}`;
-  await p.send({ key: `reply-report/${letter}/${reply}`, to, from: FROM(), subject: `Reply reported: ${letter}`, text, html: `<p>${esc(text).replaceAll("\n", "<br>")}</p>` });
+  if ((await p.send({ key: `reply-report/${letter}/${reply}`, to, from: FROM(), subject: `Reply reported: ${letter}`, text, html: `<p>${esc(text).replaceAll("\n", "<br>")}</p>` })) === "full") await shutDay();
 }
 const LAST = "\n\nThis is the last notice today. There may be more: scripts/reports.mjs lists them all.";
 /** A place among the notices of the day, for this connection. `last`: there are no more after it. Null: none left. */
@@ -134,7 +146,7 @@ async function noticePlace(from: string): Promise<{ last: boolean } | null> {
   await update<Tally>(dayPath(), (now) => {
     const n = now?.notices ?? 0, theirs = now?.[`nf:${from}`] ?? 0;
     last = n + 1 === NOTICES;
-    ok = n < NOTICES && theirs < NOTICES_FROM_ONE && (now?.all ?? 0) < dailyCap();
+    ok = n < NOTICES && theirs < NOTICES_FROM_ONE && !now?.shut && (now?.all ?? 0) < dailyCap();
     return ok ? { ...now, notices: n + 1, [`nf:${from}`]: theirs + 1, all: (now?.all ?? 0) + 1 } : null;
   });
   return ok ? { last } : null;
@@ -171,6 +183,7 @@ export async function sendCode(address: string, code: string, lang: Lang, ip: st
     ...codeEmail({ code, lang, purpose: kind === "send" ? "send" : "account", stop: stopLink(person, lang) }), headers: headersFor(person),
   });
   if (r !== "sent") await refund(who, [person]);
+  if (r === "full") await shutDay();
   return r === "sent" ? "sent" : r === "bad" ? "unreachable" : r === "full" ? "full" : "failed";
 }
 
@@ -185,6 +198,7 @@ export async function sendNotice(address: string, about: { title: string; lang: 
     ...noticeEmail({ ...about, stop: stopLink(person, about.lang) }), headers: headersFor(person),
   }).catch((): Sent => "failed");
   if (r !== "sent") await refund(who, [person]);
+  if (r === "full") await shutDay();
   return r === "sent";
 }
 
@@ -255,6 +269,7 @@ export async function sendToGuests({ id, card, guests, kind, ip, host, to }: Job
       results.set(j.guest.id, r);
     });
     await refund(who, going.filter((j) => !["sent", "busy"].includes(results.get(j.guest.id)!)).map((j) => j.person));
+    if (full) await shutDay();
   } finally {
     // whatever happened above, nobody is left as "sending"
     await update<Ledger>(ledgerPath(id), (now) => {
@@ -287,5 +302,5 @@ export async function sentStatus(id: string) {
 
 /** How many more emails this host can send today from here. */
 export async function leftToday(who: { address?: string; id: string; ip: string }) {
-  return left((await read<Tally>(dayPath())) ?? {}, { kind: "guest", host: who.address ? hostId(who.address) : undefined, card: who.id, ip: ipId(who.ip) }, dailyCap());
+  return left((await read<Tally>(dayPath())) ?? {}, { kind: "guest", host: who.address ? hostId(who.address) : undefined, card: who.id, ip: ipId(who.ip) }, dailyCap(), hasGoogle());
 }

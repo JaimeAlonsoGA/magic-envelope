@@ -24,7 +24,7 @@ const put = (page: Page, id: string, letter: object, { base = 0, key = "" } = {}
 const pull = async (page: Page, known = {}) => (await (await api(page, "POST", "/api/account/sync", { known })).json()) as { letters: { id: string; v: number; card: { blocks: { text?: string }[] }; guests?: { name: string; email?: string }[] }[]; gone: string[] };
 const newId = () => `l${Math.random().toString(36).slice(2, 12)}`;
 
-const entry = (page: Page) => page.getByRole("button", { name: "Guardar o abrir con mi email" });
+const entry = (page: Page) => page.getByRole("button", { name: "Entrar", exact: true });
 /** Gets in from the home. */
 async function signInAtHome(page: Page, email: string) {
   await page.goto("/es");
@@ -68,11 +68,11 @@ test("nothing asks for an account until the invitation is out; then one offer, a
   const id = await seed(page, { guests }), email = someone("vera");
   await page.goto(`/edit/${id}`);
   await expect(page.locator(".print-card").first()).toBeVisible();
-  await expect(page.getByText("Guárdalo en tu email")).toHaveCount(0);
+  await expect(page.getByText("Guarda tus invitaciones")).toHaveCount(0);
   await page.goto(`/edit/${id}/invite`);
-  await expect(page.getByText("Guárdalo en tu email")).toHaveCount(0);
+  await expect(page.getByText("Guarda tus invitaciones")).toHaveCount(0);
   await page.getByRole("button", { name: "Copiar enlace", exact: true }).click();
-  const offer = page.getByRole("complementary", { name: "Guárdalo en tu email" });
+  const offer = page.getByRole("complementary", { name: "Guarda tus invitaciones" });
   await expect(offer).toBeVisible();
   await expect(offer.getByRole("checkbox", { name: /¡Cumplo 6 años!.*2 invitados/ })).toBeChecked();
   await expect(offer.getByRole("link", { name: "Privacidad" })).toHaveAttribute("href", "/es/privacidad");
@@ -151,7 +151,7 @@ test("closed once, it doesn't come back; the way in stays on the home", async ({
   const id = await seed(page);
   await page.goto(`/edit/${id}/invite`);
   await page.getByRole("button", { name: "Copiar enlace", exact: true }).click();
-  const offer = page.getByRole("complementary", { name: "Guárdalo en tu email" });
+  const offer = page.getByRole("complementary", { name: "Guarda tus invitaciones" });
   await offer.getByRole("button", { name: "Ahora no" }).click();
   await expect(offer).toHaveCount(0);
   await page.reload();
@@ -454,7 +454,7 @@ test("edit links go on working after saving; turned off, only the account gets i
   const email = someone("vera");
   await page.goto("/edit/draft00001/invite");
   await page.getByRole("button", { name: "Copiar enlace", exact: true }).click();
-  await expect(page.getByRole("complementary", { name: "Guárdalo en tu email" })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Guarda tus invitaciones" })).toBeVisible();
   const { publishedId, editKey } = (await drafts(page))[0] as unknown as { publishedId: string; editKey: string };
   await signInAtHome(page, email);
   await page.getByRole("dialog").getByRole("button", { name: "Guardar 1" }).click();
@@ -541,9 +541,9 @@ test("without a database it's the app of always, and offers nothing", async ({ p
   await page.goto(at("/edit/draft00001/invite"));
   await page.getByRole("button", { name: "Copiar enlace", exact: true }).click();
   await expect(page.getByText(/¿Qué tal\?/)).toBeVisible();
-  await expect(page.getByText("Guárdalo en tu email")).toHaveCount(0);
+  await expect(page.getByText("Guarda tus invitaciones")).toHaveCount(0);
   for (const [m, p] of [["GET", ""], ["POST", "/code"], ["POST", "/session"], ["POST", "/sync"], ["DELETE", ""]]) expect((await page.request.fetch(at(`/api/account${p}`), { method: m, headers: { origin: bare.origin } })).status()).toBe(503);
-  expect(await (await page.request.get(at("/api/account/on"))).json()).toEqual({ on: false });
+  expect(await (await page.request.get(at("/api/account/on"))).json()).toEqual({ on: false, google: false, code: false });
 });
 
 /* ───────────── Privacy ───────────── */
@@ -572,7 +572,7 @@ test("dark: the offer, the dialog and the notes read well", async ({ page }) => 
   await seed(page, { guests });
   await page.goto("/edit/draft00001/invite");
   await page.getByRole("button", { name: "Copiar enlace", exact: true }).click();
-  await expect(page.getByRole("complementary", { name: "Guárdalo en tu email" })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Guarda tus invitaciones" })).toBeVisible();
   await axe(page);
   await signInAtHome(page, someone("vera"));
   const box = page.getByRole("dialog");

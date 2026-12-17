@@ -342,7 +342,7 @@ test("the link in the email opens the letter where it is, and tells nothing wher
   await page.waitForURL(/\/edit\/draft00001\/invite$/);
   const { page: g, context } = await guest(page);
   await g.goto(`/e/${id}`);
-  await expect(g.getByText("Entra con tu email para abrirla.")).toBeVisible();
+  await expect(g.getByText("Entra para abrirla.")).toBeVisible();
   await expect(g.getByText("Querida Ana")).toHaveCount(0);
   await axe(g);
   await context.close();

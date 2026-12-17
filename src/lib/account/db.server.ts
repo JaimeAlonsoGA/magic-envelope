@@ -11,8 +11,8 @@ import { migrate } from "../../../migrations/apply.mjs";
 export type Query = <T = Record<string, unknown>>(sql: string, params?: unknown[]) => Promise<T[]>;
 export interface Db { query: Query; tx<T>(work: (q: Query) => Promise<T>): Promise<T> }
 
-/** The last file in migrations/ that this code needs. */
-const NEEDS = "0001_accounts";
+/** The files in migrations/ that accounts need, and what Google needs besides. */
+export type Needs = "0001_accounts" | "0002_google";
 
 const url = () => process.env.DATABASE_URL ?? "";
 const embedded = () => url() === "local" && !process.env.VERCEL;
@@ -64,16 +64,17 @@ export function db(): Promise<Db> {
   return shared.accountDb;
 }
 
-let upToDate = false, lookedAt = 0;
-/** Is it there, with the tables this code needs? Deploying before migrating must not break anything. */
-export async function ready(): Promise<boolean> {
-  if (upToDate || !hasDatabase()) return upToDate;
-  if (Date.now() - lookedAt < 15_000) return false;
+const done = new Set<string>();
+let lookedAt = 0;
+/** Is it there, with the tables this needs? Deploying before migrating must not break anything. */
+export async function ready(needs: Needs = "0001_accounts"): Promise<boolean> {
+  if (done.has(needs)) return true;
+  if (!hasDatabase() || Date.now() - lookedAt < 15_000) return false;
   try {
-    upToDate = (await (await db()).query("select 1 from migration where name = $1", [NEEDS])).length > 0;
+    for (const m of await (await db()).query<{ name: string }>("select name from migration")) done.add(m.name);
   } catch (e) {
     console.error("account: database not ready", (e as { code?: string }).code ?? "");
   }
   lookedAt = Date.now();
-  return upToDate;
+  return done.has(needs);
 }

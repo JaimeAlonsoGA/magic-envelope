@@ -29,6 +29,7 @@ export type CodeError = keyof InviteText["codeError"];
 /** How the last round went, until the next one. */
 type Report = { sent: number; later: number; failed: string[]; kind: MailKind; /** We stopped this host: trying again does nothing. */ blocked?: boolean };
 const BATCH = 10;
+const today = () => new Date().toISOString().slice(0, 10); // the limits count days like this
 
 /** The email address written for a guest, if it's the way to reach them. */
 const addressOf = (d: Draft | undefined, gid: string) => {
@@ -46,6 +47,8 @@ export function useEmail(draft: Draft, pub: ReturnType<typeof usePublish>) {
   const own = !!editKey || !!draft.saved; // the key, or the account it is saved in
   const [on, setOn] = useState<boolean | null>(null);
   const [left, setLeft] = useState<number | null>(null);
+  const [spent, setSpent] = useState(""); // the day no more codes could go out, so no email either
+  const [held, setHeld] = useState<string[]>([]); // the ones the server left for another day
   const [host, setHostState] = useState(recallHost);
   const [step, setStep] = useState<"who" | "code" | null>(null);
   const [checking, setChecking] = useState(false);
@@ -67,6 +70,7 @@ export function useEmail(draft: Draft, pub: ReturnType<typeof usePublish>) {
     if (!s) { setOn((was) => was ?? false); return; }
     setOn(s.available);
     setLeft(s.left ?? null);
+    if (s.left) setHeld([]);
     const d = getDraft(id);
     if (!d || !s.guests?.length) return;
     const mail = { ...d.mail }, sent = { ...d.sent }, how = { ...d.how }, reminded = { ...d.reminded };
@@ -137,7 +141,7 @@ export function useEmail(draft: Draft, pub: ReturnType<typeof usePublish>) {
           const what = body.results[gid] ?? "failed";
           note(gid, email, what, kind);
           if (what === "sent") out.sent++;
-          else if (what === "later") out.later++;
+          else if (what === "later") { out.later++; setHeld((h) => [...h, gid]); }
           else if (what === "failed") out.failed.push(gid);
           else if (what !== "already" && what !== "unreachable") setTimeout(load, what === "busy" ? 5000 : 0); // it knows something this tab doesn't
         }
@@ -160,6 +164,8 @@ export function useEmail(draft: Draft, pub: ReturnType<typeof usePublish>) {
     const r = await fetch(`/api/email/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, purpose: "send" }) }).catch(() => null);
     const data = r && r.status !== 204 ? ((await r.json().catch(() => ({}))) as { error?: CodeError; pass?: string }) : {};
     setChecking(false);
+    // nothing to wait for: what there was to send goes another way
+    if (data.error === "full") { setSpent(today()); waiting.current = null; setStep(null); haptic("warn"); return null; }
     if (!r?.ok) { setError(data.error ?? "failed"); haptic("warn"); return null; }
     return data;
   };
@@ -184,6 +190,8 @@ export function useEmail(draft: Draft, pub: ReturnType<typeof usePublish>) {
   };
 
   return {
+    /** Can we write to this guest today? null: we don't know yet. If not, it's their own mail. */
+    sends: (gid: string) => (on === null ? null : on && spent !== today() && left !== 0 && !held.includes(gid)),
     on, left, host, step, checking, error, progress, report,
     send: (ids: string[], kind: MailKind, then?: () => void) => void send(ids, kind, host, then),
     askCode, giveCode,

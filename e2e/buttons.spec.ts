@@ -108,3 +108,13 @@ test("inviting: what is sent and what is asked stand as wide as each other", asy
   const [box, button] = await Promise.all([add.locator("textarea").boundingBox(), add.locator("button").boundingBox()]);
   expect(Math.abs(box!.height - button!.height)).toBeLessThanOrEqual(2);
 });
+
+for (const lang of LANGS) test(`getting in, in ${lang}: with Google and with a code, as wide and as tall`, async ({ page }) => {
+  await page.goto(lang === "en" ? "/" : `/${lang}`);
+  await page.locator("button:has(svg.lucide-circle-user-round)").click();
+  const ways = page.locator("dialog .google-button, dialog [type=submit]");
+  await expect(ways).toHaveCount(2);
+  expect(await even(ways)).toBe("column");
+  const [a, b] = await ways.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+  expect(Math.abs(a - b)).toBeLessThanOrEqual(1);
+});

@@ -206,7 +206,7 @@ test("codes have limits", async ({ page }) => {
   expect((await page.request.post("/api/email/confirm", { data: { email, code: "12" } })).status()).toBe(400);
 });
 
-test("more than fit in a day: some today, and it says what happens to the rest", async ({ page }) => {
+test("more than fit in a day: some today, and the rest from the host's own mail", async ({ page }) => {
   once();
   test.slow();
   const host = await confirmedHost(page), tag = Math.random().toString(36).slice(2, 8);
@@ -217,10 +217,12 @@ test("more than fit in a day: some today, and it says what happens to the rest",
   await page.getByRole("button", { name: "Enviar 305 emails" }).click();
   await expect(page.getByText(/Enviando \d+ de 305…/)).toBeVisible();
   await expect(page.getByText("300 emails enviados.")).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText("5 no caben hoy. Vuelve mañana y envíalos desde aquí.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Enviar 5 emails" })).toBeDisabled();
+  // the rest don't have to wait: the host can write to them
+  const own = page.getByRole("button", { name: "Escribir 5 emails" });
+  await expect(own).toBeEnabled();
   await page.reload();
-  await expect(page.getByText("Hoy no pueden salir más emails. Mañana sí.")).toBeVisible();
+  await expect(page.getByText("Hoy no pueden salir más emails. Estos puedes escribirlos desde tu correo.")).toBeVisible();
+  await expect(own).toBeEnabled();
 });
 
 test("some don't go out: it names them, and tries only those again", async ({ page }) => {

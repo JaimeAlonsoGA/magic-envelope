@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { useAccount } from "@/lib/account/client";
+import { endReturn, useAccount } from "@/lib/account/client";
 import { getDraft, patchDraft } from "@/lib/drafts";
 import { useLang } from "@/lib/locale";
 import type { Draft } from "@/lib/model";
@@ -30,15 +30,16 @@ export function TwinNote({ draft }: { draft: Draft }) {
 /** This letter came from an account and nobody is signed in: without its key, only they can reach its replies. */
 export function NeedsSignIn({ draft }: { draft: Draft }) {
   const a = ACCOUNT_TEXT[useLang()];
-  const { on, me } = useAccount();
-  const [open, setOpen] = useState(false);
+  const { on, me, back } = useAccount();
+  const [asked, setOpen] = useState(false);
+  const open = asked || back?.place === "dialog";
   const needed = on && !!draft.saved && !!draft.publishedId && !draft.editKey && (!me || !!me.out || me.tag !== draft.saved.as);
   if (!needed && !open) return null;
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-highlight/70 px-4 py-2">
       <p className="mr-auto leading-snug">{a.needed}</p>
       <SketchButton size="sm" className="min-h-11" seed="needs" onClick={() => setOpen(true)}>{a.signin}</SketchButton>
-      {open && <AccountDialog onClose={() => setOpen(false)} />}
+      {open && <AccountDialog onClose={() => { setOpen(false); endReturn(); }} />}
     </div>
   );
 }

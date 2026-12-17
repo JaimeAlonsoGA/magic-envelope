@@ -23,7 +23,7 @@ const en = {
   report: "Report", reported: "Thank you. We'll look at it.", failed: "It didn't work. Try again.", nothing: "This letter is no longer here.", toInvite: "Guests",
   opened: "Opened", wroteBack: "Wrote back", openedShared: (n: number) => (n === 1 ? "Opened once with the link for everyone" : `Opened ${n} times with the link for everyone`),
   block: "Whoever reads it can answer with a letter. Only you see it.",
-  signIn: "Sign in with your email to open it.",
+  signIn: "Sign in to open it.",
   // beside an RSVP
   addNote: "Add a note", note: "Your note", changeNote: "Change the note", saveNote: "Send the note",
 };
@@ -45,7 +45,7 @@ const es: ReplyText = {
   report: "Denunciar", reported: "Gracias. Lo miraremos.", failed: "No ha funcionado. Inténtalo otra vez.", nothing: "Esta carta ya no está.", toInvite: "Invitados",
   opened: "Abierta", wroteBack: "Te ha escrito", openedShared: (n) => (n === 1 ? "Abierta una vez con el enlace para todos" : `Abierta ${n} veces con el enlace para todos`),
   block: "Quien la lea puede responder con una carta. Solo la ves tú.",
-  signIn: "Entra con tu email para abrirla.",
+  signIn: "Entra para abrirla.",
   addNote: "Añadir una nota", note: "Tu nota", changeNote: "Cambiar la nota", saveNote: "Enviar la nota",
 };
 
@@ -65,7 +65,7 @@ const fr: ReplyText = {
   report: "Signaler", reported: "Merci. Nous allons regarder.", failed: "Cela n'a pas fonctionné. Réessayez.", nothing: "Cette lettre n'est plus là.", toInvite: "Invités",
   opened: "Ouverte", wroteBack: "Vous a écrit", openedShared: (n) => (n === 1 ? "Ouverte une fois avec le lien pour tous" : `Ouverte ${n} fois avec le lien pour tous`),
   block: "Qui la lit peut répondre par une lettre. Elle n'est visible que par vous.",
-  signIn: "Entrez avec votre e-mail pour l'ouvrir.",
+  signIn: "Connectez-vous pour l'ouvrir.",
   addNote: "Ajouter un mot", note: "Votre mot", changeNote: "Modifier le mot", saveNote: "Envoyer le mot",
 };
 
@@ -85,7 +85,7 @@ const pt: ReplyText = {
   report: "Denunciar", reported: "Obrigado. Vamos olhar.", failed: "Não funcionou. Tente de novo.", nothing: "Esta carta não está mais aqui.", toInvite: "Convidados",
   opened: "Aberta", wroteBack: "Escreveu para você", openedShared: (n) => (n === 1 ? "Aberta uma vez pelo link para todos" : `Aberta ${n} vezes pelo link para todos`),
   block: "Quem ler pode responder com uma carta. Só você vê.",
-  signIn: "Entre com seu e-mail para abrir.",
+  signIn: "Entre para abrir.",
   addNote: "Adicionar um recado", note: "Seu recado", changeNote: "Mudar o recado", saveNote: "Enviar o recado",
 };
 
@@ -105,7 +105,7 @@ const it: ReplyText = {
   report: "Segnala", reported: "Grazie. Daremo un'occhiata.", failed: "Non ha funzionato. Riprova.", nothing: "Questa lettera non c'è più.", toInvite: "Invitati",
   opened: "Aperta", wroteBack: "Ti ha scritto", openedShared: (n) => (n === 1 ? "Aperta una volta con il link per tutti" : `Aperta ${n} volte con il link per tutti`),
   block: "Chi la legge può rispondere con una lettera. La vedi solo tu.",
-  signIn: "Entra con la tua email per aprirla.",
+  signIn: "Accedi per aprirla.",
   addNote: "Aggiungi un biglietto", note: "Il tuo biglietto", changeNote: "Cambia il biglietto", saveNote: "Invia il biglietto",
 };
 
@@ -125,7 +125,7 @@ const de: ReplyText = {
   report: "Melden", reported: "Danke. Wir sehen es uns an.", failed: "Das hat nicht geklappt. Versuch es noch einmal.", nothing: "Diesen Brief gibt es nicht mehr.", toInvite: "Gäste",
   opened: "Geöffnet", wroteBack: "Hat dir geschrieben", openedShared: (n) => (n === 1 ? "Einmal über den Link für alle geöffnet" : `${n}-mal über den Link für alle geöffnet`),
   block: "Wer ihn liest, kann mit einem Brief antworten. Nur du siehst ihn.",
-  signIn: "Melde dich mit deiner E-Mail an, um ihn zu öffnen.",
+  signIn: "Melde dich an, um ihn zu öffnen.",
   addNote: "Notiz hinzufügen", note: "Deine Notiz", changeNote: "Notiz ändern", saveNote: "Notiz senden",
 };
 

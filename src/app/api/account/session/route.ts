@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { linkWaiting } from "@/lib/account/google.server";
 import { removeAccount } from "@/lib/account/letters.server";
 import { dropCookie, getCookie } from "@/lib/account/http.server";
 import { answer, done, fail, json, open } from "@/lib/account/route.server";
@@ -6,8 +7,8 @@ import { closeSession, createAccount, findAccount, justConfirmed, openSession, r
 import { address } from "@/lib/email/safe";
 import { checkCode } from "@/lib/verify.server";
 
-/** `code`: the one we emailed to get in. Without it: they confirmed this address a moment ago, to send. */
-const Body = z.object({ email: z.string().max(254), code: z.string().regex(/^\d{6}$/).optional() });
+/** `code`: the one we emailed to get in. Without it: they confirmed this address a moment ago, to send. `google`: they chose a Google account first, and it opens this one from now on. */
+const Body = z.object({ email: z.string().max(254), code: z.string().regex(/^\d{6}$/).optional(), google: z.string().max(60).optional() });
 
 /** Signs in. The first time, that makes the account: there is no other way to sign up. */
 export const POST = open("enter", 40, async (req) => {
@@ -31,6 +32,7 @@ export const POST = open("enter", 40, async (req) => {
   const made = was && !was.deleting ? null : await createAccount(email);
   const id = made ?? (await findAccount(email))?.id;
   if (!id) return fail("failed", 500);
+  await linkWaiting(body.data.google, id);
   await openSession(id);
   return answer({ fresh: !!made });
 });

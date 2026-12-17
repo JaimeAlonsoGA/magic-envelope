@@ -12,7 +12,7 @@ export type Mail = {
 };
 /**
  * sent: the provider has it. busy: the same email is being handed over right now. bad: it won't take this
- * address. full: no more today. failed: didn't leave, or we can't know; asking again with the same key is safe.
+ * address. full: the provider takes no more from us today. failed: didn't leave, or we can't know; asking again with the same key is safe.
  */
 export type Sent = "sent" | "busy" | "bad" | "full" | "failed";
 /** This address must not be written to again. */
@@ -66,13 +66,22 @@ function resend(apiKey: string, hookSecret: string): EmailProvider {
         return s.startsWith("v1,") && got.length === want.length && timingSafeEqual(got, want);
       });
       if (!signed) return null;
-      const e = JSON.parse(body) as { type?: string; data?: { to?: string[]; tags?: Record<string, string>; bounce?: { type?: string } } };
+      const e = JSON.parse(body) as { type?: string; data?: { from?: string; to?: string[]; tags?: Record<string, string>; bounce?: { type?: string } } };
+      // the webhook is for the whole Resend account, and other sites send with it too: what happens to their emails
+      // isn't about us, so it blocks nobody here
+      if (!ours(e.data?.from)) return [];
       const why = e.type === "email.complained" ? "complained"
         : e.type === "email.suppressed" || (e.type === "email.bounced" && !/^(temporary|transient)$/i.test(e.data?.bounce?.type ?? "")) ? "bounced" : null;
       return why && e.data?.to ? [{ to: e.data.to, why, tags: e.data.tags ?? {} }] : [];
     },
   };
 }
+
+/** Was it sent from our own domain? `from` is a bare address, or one between < and > after a name. */
+const ours = (from: unknown) => {
+  const at = typeof from === "string" ? /@([^@\s<>]+?)>?\s*$/.exec(from)?.[1].toLowerCase() : undefined;
+  return !!at && at === fromAddress().split("@").at(-1)!.toLowerCase();
+};
 
 /** Development: each email is a file in .data/outbox, to be read (and opened) there. Nothing leaves. */
 const outbox: EmailProvider = {

@@ -191,7 +191,7 @@ test("if the browser needs a new tap, the link is ready for it", async ({ page }
   await expect(page.getByText("Enlace listo.")).toBeVisible();
   await page.getByRole("status").getByRole("button", { name: "Compartir enlace" }).click();
   await expect(page.getByText("Enlace listo.")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Guárdalo en tu email" })).toBeVisible(); // it went out
+  await expect(page.getByRole("heading", { name: "Guarda tus invitaciones" })).toBeVisible(); // it went out
 });
 
 test("later edits: it says guests don't see them yet, and one tap updates", async ({ page }) => {
