@@ -181,10 +181,10 @@ export function ClosureEditor({ card, set }: { card: Card; set: Set }) {
       {sticker?.art.type === "emoji" && <Emojis list={own.pick} value={sticker.art.emoji} pick={(emoji) => art({ type: "emoji", emoji })} />}
       {sticker?.art.type === "text" && <Letters value={sticker.art.text} set={(text) => art({ type: "text", text }, "closure:text")} />}
       {sticker?.art.type === "drawing" && <Pad strokes={sticker.art.strokes} color={mine} set={(strokes) => art({ type: "drawing", strokes })} />}
-      {way === "photo" && <SketchButton disabled={busy} onClick={upload}>{busy ? <Loader2 size={18} className="animate-spin" /> : <ImageIcon size={18} />} {t.changePhoto}</SketchButton>}
+      {way === "photo" && <SketchButton disabled={busy} onClick={upload} className="w-full">{busy ? <Loader2 size={18} className="animate-spin" /> : <ImageIcon size={18} />} {t.changePhoto}</SketchButton>}
       {err && <p role="alert" className="text-base text-wax">{err}</p>}
 
-      <Expand bodyClass="space-y-5 pt-2">
+      <Expand bodyClass="space-y-5 pt-2" buttonClass="w-full">
         {sticker && (
           <div role="group" aria-label={t.material} className="grid grid-cols-4 gap-1.5">
             {FINISHES.map((f: Finish) => (
@@ -204,7 +204,7 @@ export function ClosureEditor({ card, set }: { card: Card; set: Set }) {
           </div>
         )}
         {sticker?.art.type === "emoji" && <Emojis list={EMOJIS.filter((e) => !own.pick.includes(e))} value={sticker.art.emoji} pick={(emoji) => art({ type: "emoji", emoji })} />}
-        <button type="button" aria-pressed={now?.type === "none" || (!now && !card.seal)} onClick={() => { haptic(); set({ type: "none" }); }} className={`inline-flex min-h-11 items-center rounded-md px-1 text-base text-muted hover:text-ink aria-pressed:text-violet ${focusRing}`}>{t.none}</button>
+        <button type="button" aria-pressed={now?.type === "none" || (!now && !card.seal)} onClick={() => { haptic(); set({ type: "none" }); }} className={`flex min-h-11 w-full items-center rounded-md px-1 text-base text-muted hover:text-ink aria-pressed:text-violet ${focusRing}`}>{t.none}</button>
       </Expand>
     </div>
   );

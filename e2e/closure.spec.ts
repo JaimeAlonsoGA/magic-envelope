@@ -202,3 +202,50 @@ test("a closure's photo belongs to the letter, and goes with it", async ({ page 
   expect((await page.request.delete(`/api/v1/letters/${id}`, { headers: { authorization: `Bearer ${key}` } })).ok()).toBe(true);
   expect((await page.request.get(src, { headers: { "cache-control": "no-cache" } })).status()).toBe(404);
 });
+
+test("its buttons line up: the same height side by side, the same width one under another", async ({ page }) => {
+  const id = await seed(page);
+  await page.goto(`/edit/${id}`);
+  if (!isWide(page)) await page.getByRole("button", { name: "Sobre", exact: true }).click();
+  const closure = page.getByRole("button", { name: "Cierre", exact: true }).filter({ hasText: "Cierre" });
+  await closure.click();
+  const box = async (l: ReturnType<Page["locator"]>) => (await l.boundingBox())!;
+  if (isWide(page)) expect((await box(page.getByRole("button", { name: "Girar" }))).height).toBeCloseTo((await box(closure)).height, 0);
+  const chooser = page.waitForEvent("filechooser");
+  await choice(page, "Foto").click();
+  await (await chooser).setFiles({ name: "dot.png", mimeType: "image/png", buffer: DOT });
+  const change = panel(page).getByRole("button", { name: "Cambiar foto" });
+  await expect(change).toBeEnabled();
+  await panel(page).getByRole("button", { name: "Más", exact: true }).click();
+  const row = await panel(page).getByRole("group", { name: "Cierre" }).getByRole("button").evaluateAll((all) => all.map((b) => Math.round(b.getBoundingClientRect().height)));
+  expect(new Set(row).size).toBe(1);
+  const [a, b, c] = [await box(change), await box(panel(page).getByRole("button", { name: "Menos", exact: true })), await box(panel(page).getByRole("button", { name: "Sin cierre" }))];
+  expect(b.width).toBeCloseTo(a.width, 0);
+  expect(c.width).toBeCloseTo(a.width, 0);
+});
+
+test("an older page left open saves drafts without their closure, and it comes back", async ({ page }) => {
+  const id = await seed(page);
+  await page.goto(`/edit/${id}`);
+  if (!isWide(page)) await page.getByRole("button", { name: "Sobre", exact: true }).click();
+  await page.getByRole("button", { name: "Cierre", exact: true }).filter({ hasText: "Cierre" }).click();
+  await choice(page, "Letras").click();
+  const made = (await shut(page)).closure;
+  expect(made).toMatchObject({ art: { text: "V" } });
+  const older = (seal?: string) => page.evaluate((mark) => {
+    const all = JSON.parse(localStorage.getItem("me:drafts")!);
+    for (const d of all) { delete d.card.closure; if (mark) d.card.seal = mark; }
+    localStorage.setItem("me:drafts", JSON.stringify(all));
+  }, seal);
+  const after = async () => { // any change here writes what this page holds
+    await page.reload();
+    if (!isWide(page)) await page.getByRole("button", { name: "Sobre", exact: true }).click();
+    await page.getByRole("button", { name: /Remitente/ }).click();
+    await panel(page).getByRole("textbox").fill(`Vera ${Math.random()}`.slice(0, 12));
+    return (await shut(page)).closure;
+  };
+  await older();
+  expect(await after()).toEqual(made);
+  await older("icon:crown"); // a seal chosen there is newer: it stands
+  expect(await after()).toBeUndefined();
+});
