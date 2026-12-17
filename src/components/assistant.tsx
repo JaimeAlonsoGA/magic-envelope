@@ -28,13 +28,15 @@ type State = "idle" | "busy" | "failed" | "limited" | "offline" | "short" | "gap
  * Say what you're celebrating, get an invitation: the server turns the description into a draft (occasion,
  * style, language, blocks, guests) and the editor opens on it. Ideas fill in a sentence to complete.
  * Whatever happens here, starting without AI is one tap away.
+ * The text lives in the box itself, not in state: people write before the page has finished loading, and the
+ * page being drawn again would put back what it knew of, which is nothing.
  */
 export function Assistant() {
   const ui = useUI();
   const lang = useLang();
   const t = ui.landing;
   const router = useRouter();
-  const [text, setText] = useState("");
+  const [asGiven, setAsGiven] = useState(false); // the box holds an idea nobody has filled in yet
   const [state, setState] = useState<State>("idle");
   const [idea, setIdea] = useState<Kind | null>(null);
   const [before, setBefore] = useState(""); // the person's own words an idea replaced
@@ -44,15 +46,16 @@ export function Assistant() {
     let saved = "";
     try { saved = sessionStorage.getItem(TEXT_KEY) ?? ""; } catch {}
     if (!saved) return;
-    const id = setTimeout(() => setText((now) => now || saved), 0);
-    return () => clearTimeout(id);
+    if (area.current && !area.current.value) area.current.value = saved;
   }, []);
 
   /** An idea nobody has filled in yet: nothing to keep, and nothing to send. */
   const ideaOf = (k: Kind) => t.idea[k] ?? t.ideaFor[isLetterKind(k) ? "letter" : k === "webinar" ? "online" : "gather"].replace("{k}", ui.kinds[k]);
   const isIdea = (s: string) => KINDS.some((k) => ideaOf(k) === s.trim());
+  const written = () => area.current?.value ?? "";
   const write = (next: string) => {
-    setText(next);
+    if (area.current && area.current.value !== next) area.current.value = next;
+    setAsGiven(isIdea(next));
     setState((s) => (s === "busy" ? s : "idle"));
     try { sessionStorage.setItem(TEXT_KEY, isIdea(next) ? "" : next); } catch {}
   };
@@ -64,6 +67,7 @@ export function Assistant() {
     if (gap) el.setSelectionRange(gap.index, gap.index + gap[0].length);
   });
   const pickIdea = (k: Kind) => {
+    const text = written();
     setBefore(text.trim() && !isIdea(text) ? text : "");
     setIdea(k);
     write(ideaOf(k));
@@ -73,12 +77,13 @@ export function Assistant() {
   const onTap = () => {
     const el = area.current;
     if (!el || el.selectionStart !== el.selectionEnd) return;
-    const hit = [...text.matchAll(GAP)].find((m) => m.index < el.selectionStart && el.selectionStart < m.index + m[0].length);
+    const hit = [...el.value.matchAll(GAP)].find((m) => m.index < el.selectionStart && el.selectionStart < m.index + m[0].length);
     if (hit) el.setSelectionRange(hit.index, hit.index + hit[0].length);
   };
 
   const go = async () => {
     if (state === "busy") return;
+    const text = written();
     if (text.trim().length < 8) { setState("short"); area.current?.focus(); return; }
     if (isIdea(text)) { setState("gaps"); selectGap(text); return; }
     if (!navigator.onLine) return setState("offline");
@@ -116,7 +121,7 @@ export function Assistant() {
       <form noValidate aria-busy={busy} onSubmit={(e) => { e.preventDefault(); void go(); }}>
         <label htmlFor="describe" className="sr-only">{t.ask}</label>
         <div className={`rounded-2xl border bg-sheet p-3 shadow-[0_2px_14px_-6px_rgb(0_0_0/.2)] focus-within:border-violet focus-within:ring-2 focus-within:ring-violet/25 ${problem ? "border-wax" : "border-ink/30"}`}>
-          <textarea ref={area} id="describe" value={text} onChange={(e) => write(e.target.value)} onClick={onTap} readOnly={busy}
+          <textarea ref={area} id="describe" onChange={(e) => write(e.target.value)} onClick={onTap} readOnly={busy}
             onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void go(); } }}
             rows={3} maxLength={2000} placeholder={t.placeholder} aria-invalid={state === "short" || state === "gaps" || undefined} aria-describedby="describe-status"
             className="block w-full resize-none bg-transparent px-1 text-lg leading-snug outline-none [field-sizing:content] max-h-72 min-h-20 placeholder:text-muted/80 read-only:opacity-60" />
@@ -137,7 +142,7 @@ export function Assistant() {
         <div className="lg:relative lg:left-1/2 lg:w-[46rem] lg:max-w-[calc(100vw-2.5rem)] lg:-translate-x-1/2">
           <OccasionPicker center first={FIRST} list="flex flex-wrap justify-center gap-2"
             item={(k) => (
-              <button type="button" disabled={busy} aria-pressed={idea === k && isIdea(text)} onClick={() => pickIdea(k)}
+              <button type="button" disabled={busy} aria-pressed={idea === k && asGiven} onClick={() => pickIdea(k)}
                 className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-dashed border-ink/30 px-3.5 text-base transition-colors hover:border-solid hover:border-ink/60 hover:bg-ink/[.03] disabled:opacity-40 aria-pressed:border-solid aria-pressed:border-violet aria-pressed:bg-violet-soft/40 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-2 focus-visible:outline-violet">
                 <span aria-hidden>{OCCASION[k].emoji}</span> {ui.kinds[k]}
               </button>
