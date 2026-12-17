@@ -44,6 +44,43 @@ test("an idea fills in a sentence to complete, and one's own words can be brough
   await expect(box).toHaveValue("Mi propia frase");
 });
 
+test("what is written before the page has finished loading stays", async ({ page }) => {
+  let load = () => {};
+  const loading = new Promise<void>((ok) => { load = ok; });
+  await page.route("**/_next/static/**/*.js*", async (r) => { await loading; await r.continue(); });
+  await page.goto("/es", { waitUntil: "commit" });
+  const box = page.getByLabel("¿Qué quieres celebrar?");
+  await box.fill("Mi propia frase");
+  load();
+  // the page answers: it has loaded, and it knows what was written
+  const more = page.getByRole("button", { name: "Más", exact: true }).first();
+  await expect(async () => { await more.click(); await expect(page.getByRole("button", { name: "Menos", exact: true }).first()).toBeVisible({ timeout: 500 }); }).toPass();
+  await expect(box).toHaveValue("Mi propia frase");
+  await page.getByRole("button", { name: "Cumpleaños", exact: true }).click();
+  await expect(box).toHaveValue(/\[nombre\]/);
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await expect(box).toHaveValue("Mi propia frase");
+});
+
+test("what arrives without a key press (dictation, a suggestion) stays, even if the page is drawn again right then", async ({ page }) => {
+  let asked = "";
+  await page.route("**/api/assistant", (r) => { asked = r.request().postDataJSON().text; return r.fulfill({ status: 502, json: { error: "x" } }); });
+  await seed(page);
+  // before the app hears of the text, the invitations listed below change in another tab
+  await page.addInitScript(() => document.addEventListener("input", () => {
+    const [d] = JSON.parse(localStorage.getItem("me:drafts")!);
+    localStorage.setItem("me:drafts", JSON.stringify([{ ...d, updatedAt: d.updatedAt + 1 }]));
+    dispatchEvent(new StorageEvent("storage", { key: "me:drafts" }));
+  }, true));
+  await page.goto("/es");
+  await expect(page.getByRole("heading", { name: "Tus invitaciones" })).toBeVisible(); // loaded
+  const box = page.getByLabel("¿Qué quieres celebrar?");
+  await box.fill("Cena en casa el viernes");
+  await expect(box).toHaveValue("Cena en casa el viernes");
+  await page.getByRole("button", { name: "Crear invitación" }).click();
+  await expect.poll(() => asked).toBe("Cena en casa el viernes");
+});
+
 for (const [what, status, text] of [["fails", 502, /No ha funcionado/], ["is used up", 429, /Prueba dentro de una hora/]] as const) {
   test(`when the assistant ${what}, there is a way on and the text is kept`, async ({ page }) => {
     await page.route("**/api/assistant", (r) => r.fulfill({ status, json: { error: "x" } }));
