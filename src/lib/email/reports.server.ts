@@ -50,19 +50,33 @@ export async function listReports() {
   }
   return [...out, ...[...blocked].map((host) => ({ host, blocked: true, last: "", people: 0, letters: [] as string[] }))];
 }
-type LetterReport = { first: number; at: number; times: number; from: string[] };
+type LetterReport = { first: number; at: number; times: number; from: string[]; /** 1: we were told of it. 2: also that three or more had reported it. */ told?: number };
 const letterPath = (id: string) => `mail/letter-report/${id}.json`;
 const MANY = 200;
 /** A letter was reported from its page. `from`: a mark of the connection. Says how many have, if this one is new. */
-export async function reportLetter(id: string, from: string | null): Promise<number | null> {
+export async function reportLetter(id: string, from: string): Promise<number | null> {
   let many: number | null = null;
   await update<LetterReport>(letterPath(id), (now) => {
-    const had = now?.from ?? [], known = from !== null && had.includes(from);
+    const had = now?.from ?? [], known = had.includes(from);
     many = known ? null : Math.min(MANY, (now?.times ?? 0) + 1);
-    return known || had.length >= MANY ? null : { first: now?.first ?? Date.now(), at: Date.now(), times: many!, from: from ? [...had, from] : had };
+    return known || had.length >= MANY ? null : { ...now, first: now?.first ?? Date.now(), at: Date.now(), times: many!, from: [...had, from] };
   });
   if (many) console.error(`letter: reported, ${id} (${many})`);
   return many;
+}
+/**
+ * Takes the turn to write about a letter: nobody was told of it yet, or three have reported it since. How many have,
+ * or null if there's nothing to say. `untell`: it wasn't sent after all, so the next report tries again.
+ */
+export async function tell(id: string): Promise<{ many: number; untell: () => Promise<unknown> } | null> {
+  let many = 0, was = 0;
+  const mine = await update<LetterReport>(letterPath(id), (r) => {
+    if (!r) return null;
+    many = r.times; was = r.told ?? 0;
+    const now = many >= ENOUGH ? 2 : 1;
+    return now > was ? { ...r, told: now } : null;
+  });
+  return mine && { many, untell: () => update<LetterReport>(letterPath(id), (r) => (r ? { ...r, told: was } : null)) };
 }
 export async function listLetterReports() {
   const out = [];

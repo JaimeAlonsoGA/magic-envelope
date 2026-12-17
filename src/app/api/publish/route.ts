@@ -35,12 +35,12 @@ export async function POST(req: Request) {
   const tooBig = refusal(parsed.data.card);
   const error = tooBig && refusal(parsed.data.card, id ? await loadCardForEdit(id, proof) : null);
   if (error) return Response.json({ error }, { status: 400 });
-  const { card } = await copyCardImages(parsed.data.card);
-  if (id && (await saveCard(id, card, proof, guests, { keep, who }))) return Response.json({ id, key, card });
+  const { card, brought } = await copyCardImages(parsed.data.card);
+  if (id && (await saveCard(id, card, proof, guests, { keep, who, brought }))) return Response.json({ id, key, card });
   if (id && proof !== OWNER && (await isLocked(id))) return signIn(); // its links were turned off this very moment
   if (id && key && (await wasKey(id, key))) return old();
   if (tooBig) return Response.json({ error: tooBig }, { status: 400 }); // deleted meanwhile
   // New, or the letter is gone, or the key isn't its own: a brand-new letter, with a new link.
-  const made = await createCard(card, guests, "app", who);
+  const made = await createCard(card, guests, "app", who, brought);
   return Response.json({ id: made.id, key: made.key, card });
 }

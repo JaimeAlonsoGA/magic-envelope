@@ -35,7 +35,7 @@ async function send(draftId: string): Promise<string> {
   if (!r.ok) {
     const why = r.status === 400 || r.status === 403 ? ((await r.json().catch(() => null)) as { error?: string } | null)?.error : "";
     // it was this device that asked for the new one, and never heard back
-    if (why === "old" && d.nextKey && (await renewKey(draftId))) return send(draftId);
+    if (why === "old" && d.nextKey && (await renewKey(draftId)) === true) return send(draftId);
     throw new PublishFailure(r.status === 429 ? "limit" : r.status === 401 ? "signin" : why === "pictures" || why === "long" || why === "old" ? why : "failed");
   }
   const { id, key, card } = (await r.json()) as { id: string; key?: string; card?: Card };

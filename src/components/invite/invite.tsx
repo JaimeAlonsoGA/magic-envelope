@@ -235,6 +235,7 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
           </div>
         )}
         {replies.state === "old" && <p role="alert" className="text-wax">{a.deadLink} {a.askNew}</p>}
+        {replies.data?.full && <p role="alert" className="text-wax">{v.full}</p>}
         {replies.state === "failed" && <p role="alert" className="text-wax">{t.repliesFailed}</p>}
 
         {guests.length > 0 && can && (

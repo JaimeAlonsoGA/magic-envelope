@@ -124,6 +124,38 @@ test("having seen a picture isn't enough to keep it online after its host delete
   assert.equal(await there(a), false);
 });
 
+test("nor by making a letter of one's own with it, opening it and asking to keep the picture", async () => {
+  const [host, eve] = ["host-browser-00000001", "eve-browser-000000001"], src = await picture(host);
+  const del = (p, browser, keep = []) => cardRoute.DELETE(req("DELETE", { keep }, { headers: { "x-edit-key": p.key, "x-browser": browser } }), at(p.id));
+  const put = async (browser, body) => (await publish.POST(req("POST", body, as(browser)))).json();
+  const p = await put(host, { card: card("x", src) }), q = await put(eve, { card: card("mine", src) }), r = await put(eve, { card: card("mine too", src) });
+  await cardRoute.GET(req("GET", undefined, { headers: { "x-edit-key": q.key, "x-browser": eve } }), at(q.id));
+  await pictures.POST(req("POST", { names: [name(src)] }, as(eve)));
+  await put(eve, { card: card("without"), id: r.id, key: r.key, keep: [name(src)] });
+  await del(q, eve, [name(src)]);
+  await later(2 * DAY);
+  assert.ok(await there(src));
+  await del(p, host);
+  assert.equal(await there(src), false);
+});
+
+test("a duplicate on a second device keeps its pictures when the first one deletes the letter", async () => {
+  const [one, two] = ["first-device-00000001", "second-device-0000001"], src = await picture(one);
+  const p = await (await publish.POST(req("POST", { card: card("x", src) }, as(one)))).json();
+  const open = (browser) => cardRoute.GET(req("GET", undefined, { headers: { "x-edit-key": p.key, "x-browser": browser } }), at(p.id));
+  assert.equal((await open(two)).status, 200);
+  // saved from there too: its draft is the letter, and it can still keep the picture for another one
+  await publish.POST(req("POST", { card: card("y", src), id: p.id, key: p.key }, as(two)));
+  await pictures.POST(req("POST", { names: [name(src)] }, as(two)));
+  await cardRoute.DELETE(req("DELETE", {}, { headers: { "x-edit-key": p.key, "x-browser": one } }), at(p.id));
+  assert.ok(await there(src));
+  // and one that only opened it, without a duplicate, doesn't keep anything
+  const other = await picture(one), q = await (await publish.POST(req("POST", { card: card("x", other) }, as(one)))).json();
+  await cardRoute.GET(req("GET", undefined, { headers: { "x-edit-key": q.key, "x-browser": two } }), at(q.id));
+  await cardRoute.DELETE(req("DELETE", {}, { headers: { "x-edit-key": q.key, "x-browser": one } }), at(q.id));
+  assert.equal(await there(other), false);
+});
+
 test("a picture a letter stops showing stays if another draft in that browser has it", async () => {
   const [a, b] = [await picture(), await picture()];
   const p = await pub({ card: card("x", a) });
@@ -216,6 +248,48 @@ test("turning off edit links wins over saves with the key", async () => {
     assert.equal(await store.saveCard(p.id, card("by key"), p.key), null);
     assert.equal(await store.loadCardForEdit(p.id, p.key), null);
   }
+});
+
+const [keyRoute, v1Key, mcp] = await Promise.all(["card/[id]/key", "v1/letters/[id]/key", "mcp"].map(api));
+const renew = (id, key, to) => keyRoute.POST(req("POST", { key: to }, { headers: { "x-edit-key": key } }), at(id));
+const reads = async (id, key) => (await cardRoute.GET(req("GET", undefined, { headers: { "x-edit-key": key } }), at(id))).status;
+test("a new edit link for a letter that is in an account: only that account, and nobody is told it worked", async () => {
+  const p = await pub({ card: card("x") }), nobody = new Map(), to = "n".repeat(32);
+  const thief = await enter(someone("thief"));
+  assert.equal((await save("thief00001", { card: card("x"), publishedId: p.id }, p.key)).v, 1);
+  next.use(nobody);
+  const r = await renew(p.id, p.key, to);
+  assert.deepEqual([r.status, (await r.json()).error], [409, "account"]);
+  assert.equal((await renew(p.id, "w".repeat(32), to)).status, 403, "a stranger isn't told whose it is");
+  const a = await v1Key.POST(req("POST", undefined, { headers: { authorization: `Bearer ${p.key}` } }), at(p.id));
+  assert.deepEqual([a.status, (await a.json()).error.code], [409, "saved_in_account"]);
+  const m = await (await mcp.POST(req("POST", { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "new_edit_key", arguments: { id: p.id, editKey: p.key } } }, { headers: { accept: "application/json, text/event-stream" } }))).text();
+  assert.match(m, /only that account can make a new edit link/);
+  assert.deepEqual([await reads(p.id, p.key), await reads(p.id, to)], [200, 403], "nothing changed");
+  next.use(thief);
+  assert.equal((await renew(p.id, "", to)).status, 204, "the account can");
+  next.use(nobody);
+  assert.deepEqual([await reads(p.id, p.key), await reads(p.id, to)], [403, 200]);
+});
+
+test("the same at the very moment somebody saves it to an account: it never says yes to both", async () => {
+  const thief = await enter(someone("thief"));
+  let yes = 0, taken = 0;
+  for (let i = 0; i < 20; i++) {
+    const p = await pub({ card: card("x") }), to = "n".repeat(31) + (i % 10), id = `race${String(i).padStart(6, "0")}`;
+    next.use(thief);
+    const saving = save(id, { card: card("x"), publishedId: p.id }, p.key);
+    await new Promise((ok) => setTimeout(ok, i * 1.5));
+    const r = await renew(p.id, p.key, to).catch(() => null); // with the session: it only counts if the letter is already theirs
+    const saved = !(await saving).error;
+    next.use(new Map());
+    const mine = (await (await db()).query("select 1 from letter where published_id = $1", [p.id])).length > 0;
+    if (mine) taken++;
+    if (r.status === 204 && !mine) { yes++; assert.deepEqual([await reads(p.id, to), await reads(p.id, p.key)], [200, 403]); }
+    if (r.status === 409) assert.equal(await reads(p.id, p.key), 200, "nothing changed");
+    assert.equal(saved, mine);
+  }
+  assert.equal(yes + taken > 0, true);
 });
 
 test("a saved letter whose page was deleted by someone with the key is published again at a new link, and stays saved", async () => {
@@ -334,10 +408,10 @@ test("nobody signs as us, as a company or as a security team; ordinary names go 
   const no = ["Magic Envelope", "Magic-Envelope Security", "M a g i c Envelope", "Mаgic Envelope", "Мagic Еnvelope", "Magіс Envеlоре", "MAGIC​ENVELOPE", "Magik Envelope", "Mágic Énvelope", "Μagic Εnvelope", "Ⓜagic Envelope",
     "PayPal Security", "PаyPal", "PayPaI", "P4yPal", "Pay Pal", "Equipo de seguridad", "Sécurité", "Sicherheit", "SUPPORT", "S e c u r i t y", "Soporte", "Banco", "DHL", "Amazon Prime", "Admin", "Microsoft 365", "Google",
     "Correos", "Correos España", "Santander", "Banco Santander", "La Caixa", "CaixaBank", "Apple", "Apple ID", "Apple Support", "Visa", "DGT", "Guardia Civil", "Guardia CiviI", "Policía Nacional", "Atención al cliente", "Servicio Técnico",
-    "Agencia Tributaria", "Seguridad Social", "Hacienda", "HSBC", "Openbank", "Chase", "Booking", "Wallapop", "Mercadona", "Tu banco", "La Policía", "Securityteam", "Security‐Team", "Ma\u200dgic Enve\u200dlope", "Magic Env", "Magic Envlope", "Info Vercel", "Bob Official"];
+    "Agencia Tributaria", "Seguridad Social", "Hacienda", "HSBC", "Openbank", "Chase", "Booking", "Wallapop", "Mercadona", "Tu banco", "La Policía", "Securityteam", "Security‐Team", "Ma\u200dgic Enve\u200dlope", "Magic Env", "Magic Envlope", "Info Vercel", "Bob Official", "La Hacienda", "Hacienda Pública", "Hacienda Foral", "Hacienda Española", "Hacienda Informa", "Hacienda.es"];
   for (const x of no) assert.equal(hostName(x), null, x);
   const yes = ["Vera", "Ana y Luis", "Familia Santander", "José María", "Núria Güell", "Jürgen Groß", "Zoë", "Анна Иванова", "Μαρία", "李小龙", "محمد", "Chase Banks", "Peña Los 4 Gatos", "Ximena O'Hara", "Los primos 🎉", "Visa Niemi", "Apple Martin", "Claude & Co", "Iker B.", "CEIP San José 2B", "Magda Lope", "Adminda Pérez",
-    "Ana Mazón", "Paula Mazón", "Carlos Mazón", "Eric Loud", "José Banco", "Marc Banks", "Luis Resendiz", "Max Gmailer", "Ángel Banquero", "Tía Bank", "Kate Police", "Norman Mailer", "Abuela Poli", "J. R. R.", "Elena 90", "Lola5", "Sara & Tom", "Dr. House", "Amélie", "👩‍👩‍👧 Vera", "Magic Johnson", "Iris y Team"];
+    "Ana Mazón", "Paula Mazón", "Carlos Mazón", "Eric Loud", "José Banco", "Marc Banks", "Luis Resendiz", "Max Gmailer", "Ángel Banquero", "Tía Bank", "Kate Police", "Norman Mailer", "Abuela Poli", "J. R. R.", "Elena 90", "Lola5", "Sara & Tom", "Dr. House", "Amélie", "👩‍👩‍👧 Vera", "Magic Johnson", "Iris y Team", "Hacienda López", "Marta Hacienda"];
   for (const x of yes) assert.ok(hostName(x), x);
 });
 

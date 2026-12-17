@@ -1,5 +1,6 @@
 import "server-only";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { read, update } from "../records.server";
 import { mailbox } from "./safe";
 
 /**
@@ -12,11 +13,23 @@ export function keyed(what: string, value: string) {
 }
 
 /**
- * A connection, only to tell one from another within `what`: a short keyed mark, never the address. Null without the
- * key, because then the mark could be worked back to it.
+ * A connection, only to tell one from another within `what`: a short keyed mark, never the address. The limits that
+ * use it can't depend on a setting somebody forgot, so without EMAIL_SECRET the key is a random one in the store.
+ * It's second best: whoever could read the whole store could work a mark back to an address.
  */
-export const connectionMark = (what: string, connection: string) =>
-  process.env.VERCEL && !process.env.EMAIL_SECRET ? null : keyed(`connection:${what}`, connection).slice(0, 12);
+export async function connectionMark(what: string, connection: string): Promise<string> {
+  const said = `connection:${what}:${connection}`;
+  if (process.env.EMAIL_SECRET || !process.env.VERCEL) return keyed(`connection:${what}`, connection).slice(0, 12);
+  spare ??= storedKey().catch((e) => { spare = undefined; throw e; });
+  return createHmac("sha256", await spare).update(said).digest("base64url").slice(0, 12);
+}
+let spare: Promise<string> | undefined;
+const SPARE = "secret/marks.json";
+async function storedKey(): Promise<string> {
+  console.error("EMAIL_SECRET is missing: set it, whether or not emails are used");
+  await update<{ key: string }>(SPARE, (now) => (now ? null : { key: randomBytes(32).toString("base64url") }));
+  return (await read<{ key: string }>(SPARE))!.key;
+}
 
 /** Who a mailbox is, however the address is written. */
 export const personOf = (address: string) => keyed("person", mailbox(address));

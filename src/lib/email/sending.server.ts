@@ -7,7 +7,7 @@ import { sweepVerify } from "../verify.server";
 import { names, read, remove, take, update } from "../records.server";
 import { give, left, take as takePlaces, type Asker, type Tally } from "./limits";
 import { dailyCap, fromAddress, provider, type Mail, type Sent } from "./provider.server";
-import { ENOUGH, report, reportToken, sweepReports } from "./reports.server";
+import { report, reportToken, sweepReports, tell } from "./reports.server";
 import { address, esc } from "./safe";
 import { keyed, personOf, stopToken } from "./secret.server";
 import { codeEmail, guestEmail } from "./template";
@@ -98,22 +98,28 @@ export async function reportFrom(about: { letter: string; guest: string; host: s
   await report(about, e?.to);
 }
 
-const NOTICES = 10;
+const NOTICES = 10, NOTICES_FROM_ONE = 2;
 /**
- * Tells whoever looks after the site (REPORTS_TO) that a letter was reported: the first time, and at the third. Ten a
- * day at most, so nobody can fill that mailbox or use up the emails of the day. Without REPORTS_TO nobody is told.
+ * Tells whoever looks after the site (REPORTS_TO) that a letter was reported: the first time, and once three have.
+ * Ten a day at most, so nobody can fill that mailbox or use up the emails of the day, and two from one connection
+ * (`from`), so nobody can use those up to hide another letter: the next person who reports that one is heard. The last
+ * of the day says so. Without REPORTS_TO nobody is told.
  */
-export async function tellReport(letter: string, many: number) {
+export async function tellReport(letter: string, from: string) {
   const to = address(process.env.REPORTS_TO), p = provider();
-  if (!to || !p || (many !== 1 && many !== ENOUGH)) return;
-  let ok = false;
+  if (!to || !p) return;
+  const turn = await tell(letter);
+  if (!turn) return;
+  const { many } = turn;
+  let ok = false, last = false;
   await update<Tally>(dayPath(), (now) => {
-    const n = now?.notices ?? 0;
-    ok = n < NOTICES && (now?.all ?? 0) < dailyCap();
-    return ok ? { ...now, notices: n + 1, all: (now?.all ?? 0) + 1 } : null;
+    const n = now?.notices ?? 0, theirs = now?.[`nf:${from}`] ?? 0;
+    last = n + 1 === NOTICES;
+    ok = n < NOTICES && theirs < NOTICES_FROM_ONE && (now?.all ?? 0) < dailyCap();
+    return ok ? { ...now, notices: n + 1, [`nf:${from}`]: theirs + 1, all: (now?.all ?? 0) + 1 } : null;
   });
-  if (!ok) return;
-  const text = `${many === 1 ? "Someone reported this letter" : `${many} people have reported this letter`}:\n${SITE_URL}/c/${letter}\n\nTo take it down, or to put it back: scripts/reports.mjs (stop-letter, allow-letter).`;
+  if (!ok) return void (await turn.untell());
+  const text = `${many === 1 ? "Someone reported this letter" : `${many} people have reported this letter`}:\n${SITE_URL}/c/${letter}\n\nTo take it down, or to put it back: scripts/reports.mjs (stop-letter, allow-letter).${last ? "\n\nThis is the last notice today. There may be more: scripts/reports.mjs lists them all." : ""}`;
   await p.send({ key: `letter-report/${letter}/${many}`, to, from: FROM(), subject: `Letter reported: ${letter}`, text, html: `<p>${esc(text).replaceAll("\n", "<br>")}</p>` });
 }
 

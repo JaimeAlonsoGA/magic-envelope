@@ -112,3 +112,78 @@ test("a letter whose envelope says nothing still has a preview", async ({ page }
   const r = await page.request.get(`/c/${id}/preview.png`);
   expect([r.status(), r.headers()["content-type"]]).toEqual([200, "image/png"]);
 });
+
+test("a new edit link when somebody saved it to their account: it says so, and nothing changes", async ({ page }) => {
+  const id = await seed(page, { card: party({ heading: { text: "Cena" } }) });
+  await page.goto(`/edit/${id}/invite`);
+  await panel(page).getByRole("button", { name: "Copiar enlace", exact: true }).click();
+  await expect.poll(async () => (await drafts(page))[0].publishedId).toBeTruthy();
+  const before = (await drafts(page))[0];
+  await page.route("**/api/card/*/key", (r) => r.fulfill({ status: 409, json: { error: "account" } })); // tests/account.test.mjs has the real one
+  await more(page);
+  await panel(page).getByRole("button", { name: "Hacer un enlace de edición nuevo" }).click();
+  await expect(panel(page).getByText(/Lo que la protege es guardarla antes en la tuya/)).toBeVisible();
+  await panel(page).getByRole("button", { name: "Hacerlo" }).click();
+  await expect(panel(page).getByRole("alert")).toHaveText("Esta invitación está guardada en una cuenta y solo esa cuenta puede hacer un enlace nuevo. No ha cambiado nada.");
+  await expect(panel(page).getByText(/nuevo está listo/)).toHaveCount(0);
+  await axe(page);
+  await noSideScroll(page);
+  const after = (await drafts(page))[0];
+  expect([after.editKey, after.nextKey]).toEqual([before.editKey, undefined]);
+});
+
+test("the link for everyone is full: the guest is told what to do, and so is the host", async ({ page }) => {
+  const id = await seed(page, { card: party() });
+  await page.goto(`/edit/${id}/invite`);
+  await panel(page).getByRole("button", { name: "Copiar enlace", exact: true }).click();
+  await expect.poll(async () => (await drafts(page))[0].publishedId).toBeTruthy();
+  const pid = (await drafts(page))[0].publishedId as string;
+  expect((await page.request.post("/api/rsvp", { data: { id: pid, answer: "yes", name: "Batman" }, headers: other() })).status()).toBe(204);
+  await page.route(`**/api/card/${pid}`, async (r) => { const got = await r.fetch(), body = await got.json(); await r.fulfill({ response: got, json: { ...body, rsvps: { ...body.rsvps, full: true } } }); });
+  await page.reload();
+  await expect(panel(page).getByRole("alert")).toContainText("El enlace para todos está lleno");
+  await expect(panel(page).getByRole("button", { name: "Borrar las respuestas del enlace para todos" })).toBeVisible();
+  await axe(page);
+  await noSideScroll(page);
+
+  await page.route("**/api/rsvp", (r) => r.fulfill({ status: 409, json: { error: "full" } }));
+  await page.goto(`/c/${pid}`);
+  await openEnvelope(page);
+  await page.getByLabel("Tu nombre").fill("Ana");
+  await page.getByRole("button", { name: "Allí estaré" }).click();
+  await expect(page.getByText("Este enlace ya no admite más respuestas. Pide el tuyo a quien te invita.")).toBeVisible();
+  await axe(page);
+});
+
+test("a duplicate made on a second device tells the server at once that it has the pictures", async ({ page }) => {
+  const up = await page.request.post("/api/upload", { multipart: { file: { name: "a.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") } }, headers: { ...other(), "x-browser": "another-device-000001" } });
+  const { src } = (await up.json()) as { src: string }, base = party({ heading: { text: "Cena" } });
+  const made = await page.request.post("/api/publish", { data: { card: { ...base, blocks: [...base.blocks, { id: "pic1", type: "image", src, shape: "wide" }] } }, headers: { ...other(), "x-browser": "another-device-000001" } });
+  const { id, key } = (await made.json()) as { id: string; key: string };
+  await page.goto(`/e/${id}#${key}`);
+  await page.waitForURL(/\/edit\//);
+  await page.goto("/es");
+  const told = page.waitForResponse("**/api/pictures");
+  await page.getByRole("button", { name: /Duplicar/ }).first().click();
+  expect((await told).status()).toBe(204);
+  expect((await page.request.delete(`/api/card/${id}`, { data: {}, headers: { "x-edit-key": key, "x-browser": "another-device-000001" } })).status()).toBe(204);
+  expect((await page.request.get(src)).status()).toBe(200);
+});
+
+test("images of a letter: a long one downloads, one that is too long or too tall says why, and a huge envelope still has a preview", async ({ page }) => {
+  test.skip(test.info().project.name !== "1280", "doesn't depend on the width");
+  test.setTimeout(120_000);
+  const words = "La tarde empieza en el jardín con algo frío, y luego bajamos al lago antes de que anochezca. ";
+  const text = (t: string) => ({ ...party(), blocks: [{ id: "t1", type: "text", text: t, align: "left" }] }) as ReturnType<typeof party>;
+  const image = (id: string) => page.request.get(`/api/v1/letters/${id}/image`, { headers: { accept: "text/html", ...other() }, timeout: 60_000 });
+  const long = await image((await publish(page, text(words.repeat(210)))).id); // 19,500 characters
+  expect([long.status(), long.headers()["content-type"]]).toEqual([200, "image/png"]);
+  for (const t of [words.repeat(230), "a\n".repeat(3000)]) {
+    const r = await image((await publish(page, text(t))).id);
+    expect([r.status(), await r.text()]).toEqual([422, "Esta carta es demasiado larga para guardarla como imagen. Abre su enlace para leerla o imprimirla."]);
+  }
+  const { id } = await publish(page, { ...party(), envelope: { blocks: { "front-tl": { id: "e1", type: "text", text: "palabra ".repeat(5600), align: "left", italic: false } } } } as ReturnType<typeof party>);
+  const before = Date.now(), r = await page.request.get(`/c/${id}/preview.png`);
+  expect([r.status(), r.headers()["content-type"]]).toEqual([200, "image/png"]);
+  expect(Date.now() - before).toBeLessThan(5000);
+});

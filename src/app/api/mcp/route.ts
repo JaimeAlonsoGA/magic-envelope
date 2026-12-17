@@ -84,7 +84,7 @@ const transport = createMcpHandler((server) => {
 
   server.registerTool("new_edit_key", {
     title: "Make a new edit key",
-    description: "For an edit link that got into the wrong hands: makes a new editKey and editUrl for the letter, and the current ones stop working at once, also for the person. Give them the new editUrl and use the new editKey from then on. Guests' links don't change. Only when the person asks for it. Optional newKey: choose it yourself (32 to 64 random characters: letters, digits, - and _), so trying again after a lost answer is safe.",
+    description: "For an edit link that got into the wrong hands: makes a new editKey and editUrl for the letter, and the current ones stop working at once, also for the person. Give them the new editUrl and use the new editKey from then on. Guests' links don't change. If somebody saved the letter in an account only that account can do this: it fails and nothing changes. Only when the person asks for it. Optional newKey: choose it yourself (32 to 64 random characters: letters, digits, - and _), so trying again after a lost answer is safe.",
     annotations: { destructiveHint: true },
     inputSchema: z.object({ id: z.string(), editKey: z.string(), newKey: z.string().optional() }),
   }, ({ id, editKey, newKey }) => run("api-update", () => newEditKey(id, editKey, newKey === undefined ? {} : { newKey })));

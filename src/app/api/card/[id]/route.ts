@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { proofOf } from "@/lib/account/access.server";
+import { picturesOf } from "@/lib/pictures";
 import { limited } from "@/lib/ratelimit.server";
 import { rsvpSummary } from "@/lib/api.server";
-import { browserOf, deleteCard, loadCardForEdit, loadGuests, OWNER, wasKey } from "@/lib/store.server";
+import { browserOf, deleteCard, loadCardForEdit, loadGuests, opened, OWNER, wasKey } from "@/lib/store.server";
 
 const Body = z.object({ keep: z.array(z.string().max(100)).max(500).catch([]) }).catch({ keep: [] });
 
@@ -16,6 +17,8 @@ export async function GET(req: Request, ctx: RouteContext<"/api/card/[id]">) {
   // a new edit link was made somewhere else: this device has the one from before
   const old = (!card || proof === OWNER) && (await wasKey(id, key));
   if (!card) return Response.json({ error: old ? "old" : "forbidden" }, { status: 403 });
+  const who = browserOf(req);
+  if (who) await opened(id, picturesOf(card), who).catch((e) => console.error("pictures:", (e as Error)?.name));
   const guests = (await loadGuests(id)) ?? [];
   return Response.json({ card, guests, rsvps: await rsvpSummary(id, guests), ...(old ? { old } : {}) });
 }

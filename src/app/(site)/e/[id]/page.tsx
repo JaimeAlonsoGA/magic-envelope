@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
 import { SketchLink } from "@/components/sketch";
 import { useAccount } from "@/lib/account/client";
+import { browserHeader } from "@/lib/browser-id";
 import { importDraft } from "@/lib/drafts";
 import { useLang, useUI } from "@/lib/locale";
 import { homePath } from "@/lib/paths";
@@ -18,7 +19,7 @@ export default function ImportPage({ params }: PageProps<"/e/[id]">) {
   useEffect(() => {
     const key = location.hash.slice(1);
     const ac = new AbortController();
-    fetch(`/api/card/${id}`, { headers: { "x-edit-key": key }, signal: ac.signal })
+    fetch(`/api/card/${id}`, { headers: { "x-edit-key": key, ...browserHeader() }, signal: ac.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then(({ card, guests }) => router.replace(`/edit/${importDraft(id, key, card, guests)}`))
       .catch(() => !ac.signal.aborted && setFailed(true));

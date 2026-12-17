@@ -3,7 +3,7 @@ import { z } from "zod";
 import { reportLetter } from "@/lib/email/reports.server";
 import { connectionMark } from "@/lib/email/secret.server";
 import { tellReport } from "@/lib/email/sending.server";
-import { connectionOf, limited } from "@/lib/ratelimit.server";
+import { connectionOf, limited, networkOf } from "@/lib/ratelimit.server";
 import { exists } from "@/lib/store.server";
 
 const Body = z.object({ id: z.string().regex(/^[\w-]{6,32}$/) });
@@ -15,8 +15,9 @@ export async function POST(req: Request) {
   if (!body.success) return new Response(null, { status: 400 });
   const { id } = body.data;
   if (await exists(id)) {
-    const many = await reportLetter(id, connectionMark(`report:${id}`, connectionOf(req)));
-    if (many) after(() => tellReport(id, many).catch((e) => console.error("report: not told", (e as Error)?.name)));
+    const many = await reportLetter(id, await connectionMark(`report:${id}`, connectionOf(req)));
+    const net = many && (await connectionMark("notices", networkOf(req)));
+    if (many && net) after(() => tellReport(id, net).catch((e) => console.error("report: not told", (e as Error)?.name)));
   }
   return new Response(null, { status: 204 }); // the same whether the letter exists or not
 }

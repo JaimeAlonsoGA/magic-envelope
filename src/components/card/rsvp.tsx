@@ -41,7 +41,7 @@ export function RsvpForm({ b, g, card, title, guestName, rsvpKey, action, inputC
   const hydrated = useHydrated();
   const key = rsvpKey && storeKey(rsvpKey);
   const before = useMemo(() => (hydrated && key ? recall(key) : null), [hydrated, key]);
-  const [now, setNow] = useState<{ state: "idle" | "saving" | "saved" | "failed"; answer?: RsvpAnswer } | null>(null);
+  const [now, setNow] = useState<{ state: "idle" | "saving" | "saved" | "failed" | "full"; answer?: RsvpAnswer } | null>(null);
   const [typed, setTyped] = useState<string | null>(null);
   const [needName, setNeedName] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -85,6 +85,11 @@ export function RsvpForm({ b, g, card, title, guestName, rsvpKey, action, inputC
     if (saving) {
       try {
         const r = await saving;
+        if (r.status === 409 && ((await r.json().catch(() => null)) as { error?: string } | null)?.error === "full") {
+          setNow({ state: "full", answer: a });
+          haptic("warn");
+          return;
+        }
         if (!r.ok) throw new Error(String(r.status));
         keep(storeKey(rsvpKey), { device: before.device, answer: a, ...(who?.success ? { name: who.data } : {}) });
       } catch {
@@ -144,6 +149,7 @@ export function RsvpForm({ b, g, card, title, guestName, rsvpKey, action, inputC
       </div>
       <div role="status" className="empty:hidden">
         {state === "saving" && t.saving}
+        {state === "full" && <><p>{t.full}</p>{write}</>}
         {state === "failed" && answer && (
           <div className="space-y-1">
             <p>{t.failed}</p>

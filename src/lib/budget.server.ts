@@ -5,7 +5,8 @@ import { names, read, remove, update } from "./records.server";
 /**
  * What a day may cost, at most. The limits in ratelimit.server.ts are per connection and live in each server's
  * memory; these totals are in the shared store, so more connections or more servers don't buy more. Each kind has
- * its own, so using one up doesn't stop the others, and one connection takes a fifth of a total at most.
+ * its own, so using one up doesn't stop the others. One connection takes a twentieth of a total at most; previews are
+ * asked for by the chats' own servers, so those are shared out by letter instead.
  * UTC days: usage/<day>.json, kept for two.
  */
 export const DAILY = {
@@ -26,29 +27,28 @@ export function dailyTotal(what: Expense): number {
   const raw = process.env[DAILY[what].env]?.trim();
   return raw && /^\d{1,9}$/.test(raw) ? Number(raw) : DAILY[what].cap;
 }
-const share = (total: number) => Math.max(Math.min(10, total), Math.floor(total / 5));
+const share = (what: Expense, total: number) => (what === "preview" ? Math.min(200, Math.ceil(total / 25)) : Math.ceil(total / 20));
 
 const dayPath = (at = Date.now()) => `usage/${new Date(at).toISOString().slice(0, 10)}.json`;
-/** Connections are told apart only within the day: the salt goes with the count. */
-const mark = (what: Expense, salt: string, ip: string) => `${what}:${createHash("sha256").update(`${salt}${ip}`).digest("hex").slice(0, 16)}`;
+/** `who` is a connection, or a letter for previews. Connections are told apart only within the day: the salt goes with the count. */
+const mark = (what: Expense, salt: string, who: string) => `${what}:${createHash("sha256").update(`${salt}${who}`).digest("base64url").slice(0, 10)}`;
 
-export type Spent = { back: () => Promise<void> };
+export type Spent = { back: (n?: number) => Promise<void> };
 /**
- * Takes `n` from today's total before spending it. Null: there isn't that much left. `back`: it wasn't spent after all.
+ * Takes `n` from today's total before spending it. Null: there isn't that much left. `back`: it wasn't spent after all, or not so much.
  * If the count can't be kept, nothing is spent: only a preview goes on anyway, because it costs next to nothing.
  */
-export async function spend(what: Expense, ip: string, n = 1): Promise<Spent | null> {
+export async function spend(what: Expense, from: string, n = 1): Promise<Spent | null> {
   const path = dayPath(), total = dailyTotal(what);
   let ok = false, who = "";
   try {
     await update<Usage>(path, (now) => {
       const u = now ?? { salt: randomBytes(12).toString("base64url"), used: {}, by: {} };
-      who = mark(what, u.salt, ip);
+      who = mark(what, u.salt, from);
       const all = (u.used[what] ?? 0) + n, theirs = (u.by[who] ?? 0) + n;
-      ok = all <= total && (what === "preview" || theirs <= share(total));
+      ok = all <= total && theirs <= share(what, total);
       if (!ok) return null;
-      // previews are asked for by the chats' own servers: those aren't counted apart
-      return { ...u, used: { ...u.used, [what]: all }, by: what === "preview" ? u.by : { ...u.by, [who]: theirs } };
+      return { ...u, used: { ...u.used, [what]: all }, by: { ...u.by, [who]: theirs } };
     });
   } catch (e) {
     console.error("budget:", what, (e as Error)?.message);
@@ -56,8 +56,9 @@ export async function spend(what: Expense, ip: string, n = 1): Promise<Spent | n
   }
   if (!ok) return null;
   return {
-    back: async () => {
-      await update<Usage>(path, (u) => (u ? { ...u, used: { ...u.used, [what]: Math.max(0, (u.used[what] ?? 0) - n) }, by: { ...u.by, [who]: Math.max(0, (u.by[who] ?? 0) - n) } } : null))
+    back: async (some = n) => {
+      if (some <= 0) return;
+      await update<Usage>(path, (u) => (u ? { ...u, used: { ...u.used, [what]: Math.max(0, (u.used[what] ?? 0) - some) }, by: { ...u.by, [who]: Math.max(0, (u.by[who] ?? 0) - some) } } : null))
         .catch((e) => console.error("budget:", what, (e as Error)?.message));
     },
   };

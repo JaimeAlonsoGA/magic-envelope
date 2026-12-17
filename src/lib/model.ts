@@ -296,4 +296,4 @@ export const RsvpName = z.string().max(200)
 
 /** One answer as the host reads it. `guestId` null: someone on the shared link, with the name they gave. */
 export type RsvpEntry = { guestId: string | null; name: string | null; answer: RsvpAnswer; at: string };
-export type RsvpSummary = { counts: Record<RsvpAnswer | "pending", number>; answers: RsvpEntry[] };
+export type RsvpSummary = { counts: Record<RsvpAnswer | "pending", number>; answers: RsvpEntry[]; /** The shared link takes no more answers. */ full?: true };
