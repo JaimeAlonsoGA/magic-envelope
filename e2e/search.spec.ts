@@ -91,8 +91,8 @@ test("the sitemap lists every page that answers, and makes up no dates", async (
   const xml = await (await request.get("/sitemap.xml")).text();
   expect(xml).not.toContain("<lastmod>");
   const urls = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
-  // home, questions, occasions and styles in six languages; 26 occasions in six and quinceañera in three; the developers page, llms.txt and the schema
-  expect(urls).toHaveLength(6 * 4 + 26 * 6 + 3 + 3);
+  // home, questions, occasions, styles and privacy in six languages; 26 occasions in six and quinceañera in three; the developers page, llms.txt and the schema
+  expect(urls).toHaveLength(6 * 5 + 26 * 6 + 3 + 3);
   for (const url of urls) expect((await request.get(url, { headers: { "user-agent": "Googlebot" } })).status(), url).toBe(200);
 });
 
@@ -122,7 +122,7 @@ test("every occasion's page says something of its own", async ({ request }) => {
   const seen = { title: new Map<string, string>(), intro: new Map<string, string>(), words: new Map<string, string>(), question: new Map<string, string>(), example: new Map<string, string>() };
   const once = (of: Map<string, string>, text: string, url: string) => { expect(of.get(text), `${url} repeats “${text}”`).toBeUndefined(); of.set(text, url); };
   const lists = new Set(Object.values(LISTS).flat());
-  const others = urls.filter((u) => /^\/(es|fr|pt|it|de)\/(?!faq$)/.test(u) && !lists.has(u));
+  const others = urls.filter((u) => /^\/(es|fr|pt|it|de)\/(?!faq$|privac|confidentialite$|datenschutz$)/.test(u) && !lists.has(u));
   expect(others).toHaveLength(26 * 5 + 2);
   for (const url of [...english, ...others]) {
     const html = await get(request, url), text = body(html);

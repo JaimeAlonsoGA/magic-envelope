@@ -273,7 +273,7 @@ test("in the six languages the button fits on one line", async ({ page }) => {
     if (at === "/") await page.context().addCookies([{ name: "lang", value: "en", url: test.info().project.use.baseURL! }]);
     await page.goto(at === "/" ? "/?x" : at);
     if (at === "/" && !page.url().includes("/?")) continue; // it went to the language of the browser
-    await page.getByRole("button", { name: /mail|Mail/ }).first().click();
+    await page.locator("button:has(svg.lucide-circle-user-round)").click();
     const b = page.getByRole("dialog").getByRole("button", { name: text });
     await expect(b).toBeVisible();
     expect((await b.boundingBox())!.height).toBeLessThan(46);
