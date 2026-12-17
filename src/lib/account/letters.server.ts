@@ -1,6 +1,6 @@
 import "server-only";
 import { picturesOf } from "../pictures";
-import { copiesOf, copyHolder, deleteCard, dropCopies, dropLater, handImages, holdImages, letterVersion, loadCardForEdit, lockCard, OWNER, readCopy, releaseImage, saveCopy } from "../store.server";
+import { copiesOf, copyHolder, deleteCard, dropCopies, dropLater, holdImages, keepFrom, letterVersion, loadCardForEdit, lockCard, OWNER, readCopy, releaseImage, saveCopy } from "../store.server";
 import { seal, unseal } from "./crypto.server";
 import { db } from "./db.server";
 import { complain } from "./http.server";
@@ -61,6 +61,7 @@ export async function changesSince(account: string, known: Record<string, number
  */
 export async function save(account: string, id: string, base: number, c: Content, key: string, who?: string): Promise<{ v: number; locked: boolean } | { error: SaveError; letter?: Saved }> {
   const { query } = await db();
+  let joins = false;
   if (c.publishedId) {
     const [owner] = await query<{ account_id: string; id: string }>("select account_id, id from letter where published_id = $1", [c.publishedId]);
     if (owner && (owner.account_id !== account || owner.id !== id)) {
@@ -69,6 +70,7 @@ export async function save(account: string, id: string, base: number, c: Content
       return mine ? { error: "changed", letter: mine } : { error: "other" };
     }
     if (!owner && !(await loadCardForEdit(c.publishedId, key))) return { error: (await letterVersion(c.publishedId)) === null ? "dead" : "other" };
+    joins = !owner;
   }
   const images = picturesOf(c.card), people = seal(JSON.stringify(People.parse(c)), seat(account, id));
   const holder = copyHolder(account, id);
@@ -96,6 +98,12 @@ export async function save(account: string, id: string, base: number, c: Content
     if ((e as { code?: string }).code === "23505") return { error: "other" }; // somebody saved that link a moment ago
     throw e;
   }
+  // a new edit link made at this very moment: the key this came with no longer opens it, so it doesn't join
+  if (done && joins && !(await loadCardForEdit(c.publishedId!, key).catch(() => null))) {
+    await query(base === 0 ? "delete from letter where account_id = $1 and id = $2 and published_id = $3" : "update letter set published_id = null where account_id = $1 and id = $2 and published_id = $3", [account, id, c.publishedId]);
+    if (base === 0) await letGo().catch(() => {});
+    return { error: "other" };
+  }
   if (done) {
     if (old) await Promise.all([dropCopies([old.doc]), dropLater(holder, old.images.filter((n) => !images.includes(n)), { account, id })]).catch((e) => complain("old copy", e));
     return { v: done.version, locked: done.locked };
@@ -112,7 +120,7 @@ export const copyShows = async ({ account, id }: { account: string; id: string }
 /** Its link, its guests, its replies, its copy and the pictures no other letter uses. Each step can be done twice. */
 async function erase(account: string, row: Pick<Row, "id" | "published_id" | "pics" | "doc">, keep: string[] = [], who?: string) {
   if (row.published_id) await deleteCard(row.published_id, OWNER, keep, who);
-  if (keep.length) await handImages(keep.filter((n) => row.pics.includes(n)), who);
+  if (keep.length) await keepFrom([copyHolder(account, row.id), ...(row.published_id ? [row.published_id] : [])], keep.filter((n) => row.pics.includes(n)), who);
   for (const n of row.pics) await releaseImage(copyHolder(account, row.id), n);
   await dropCopies([row.doc]);
 }

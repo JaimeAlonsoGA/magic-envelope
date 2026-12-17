@@ -1,10 +1,11 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { hasSecret, seal, unseal } from "./account/crypto.server";
-import type { Card, Opened, ReplyEntry, ReplyInput, ReplyLetter, Side } from "./model";
+import type { Marks } from "./email/secret.server";
+import { SHARED_LINK, type Card, type Opened, type ReplyEntry, type ReplyInput, type ReplyLetter, type Side } from "./model";
 import { names, read, take, update } from "./records.server";
 import { paperOf, replyCard, type Paper } from "./reply";
-import { exists } from "./store.server";
+import { closedLinks, exists } from "./store.server";
 
 /**
  * Letters that answer a letter, notes beside an RSVP, and who opened it. One record per letter, changed with
@@ -19,9 +20,10 @@ import { exists } from "./store.server";
  * Every word and name is encrypted, each for its own place. Without ACCOUNT_SECRET nothing is taken.
  */
 type Sealed = { from: Side; at: number; s: string };
-type Thread = { g: string | null; key: string; letters: Sealed[] };
-type Note = { at: number; s: string };
-type Book = { threads: Record<string, Thread>; notes: Record<string, Note>; day?: { d: string; n: number; /** Of those, through the link for everybody. */ s: number; /** By connection, as a keyed mark: which is which, not who. */ by?: Record<string, number> }; /** When the owner was last emailed. */ told?: number };
+/** `by`, on the link for everybody: marks of the connection it came from and its network, never the address. */
+type Thread = { g: string | null; key: string; letters: Sealed[]; by?: string[] };
+type Note = { at: number; s: string; by?: string[] };
+type Book = { threads: Record<string, Thread>; notes: Record<string, Note>; day?: { d: string; n: number; /** Of those, through the link for everybody. */ s: number; /** By connection and by network, as keyed marks: which is which, not who. */ by?: Record<string, number> }; /** When the owner was last emailed. */ told?: number };
 
 export const repliesOn = hasSecret;
 const bookPath = (id: string) => `replies/${id}.json`;
@@ -32,10 +34,19 @@ export const replyPaths = async (id: string) => [bookPath(id), openedPath(id), .
 
 /**
  * Plenty for real people, and an end for anyone else. The link for everybody can only use up its own part, so
- * whoever fills it doesn't keep out those who have a link of their own; and one connection can't use up a day.
+ * whoever fills it doesn't keep out those who have a link of their own. One connection can't use up a day, nor the
+ * link for everybody (`fromOne`), and an IPv6 network has twice that. What is full takes no more: nothing already there
+ * is ever deleted to make room, because it may be a real guest's.
  */
-export const LIMITS = { exchanges: 200, sharedExchanges: 150, perGuest: 5, letters: 400, perExchange: 20, perDay: 60, sharedPerDay: 40, fromOnePerDay: 15, notes: 600, sharedNotes: 450, notesPerGuest: 5, shared: 100_000 };
+export const LIMITS = { exchanges: 200, sharedExchanges: 150, perGuest: 5, letters: 400, perExchange: 20, perDay: 60, sharedPerDay: 40, fromOnePerDay: 15, fromNetPerDay: 30, fromOne: 60, fromNet: 120, notes: 600, sharedNotes: 450, notesPerGuest: 5, shared: 100_000 };
 const HOUR = 3600_000;
+
+const marks = (who: Marks) => [who.from, ...(who.net ? [who.net] : [])];
+/** Whether this connection, or its network, already has its part of what came through the link for everybody. */
+const hadEnough = (all: { by?: string[] }[], who: Marks) => {
+  const of = (mark?: string) => (mark ? all.filter((x) => x.by?.includes(mark)).length : 0);
+  return of(who.from) >= LIMITS.fromOne || of(who.net) >= LIMITS.fromNet;
+};
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 export const TOKEN = /^[A-Za-z0-9_-]{32,64}$/;
@@ -57,7 +68,14 @@ async function settled(id: string, path: string) {
   return false;
 }
 
-export type Wrote = "ok" | "turn" | "full" | "gone";
+/**
+ * Its owner stopped one of the links this browser has used (`also`, as the browser says) and it comes now through the
+ * one for everybody. Only the browser knows it: whoever clears it, or uses another, is a stranger there like any other.
+ */
+export const stoppedFor = async (id: string, guest?: string, also: string[] = []) =>
+  !guest && also.length > 0 && (await closedLinks(id)).some((l) => also.includes(l));
+
+export type Wrote = "ok" | "turn" | "full" | "gone" | "closed";
 /**
  * `n`: how many letters the exchange had for whoever is writing. Sending the same one twice (a retry, a double tap)
  * keeps one. They write in turns, so nobody can pile them up.
@@ -70,25 +88,28 @@ function add(id: string, thread: string, t: Thread, from: Side, n: number, lette
   return { ...t, letters: [...t.letters, { from, at: Date.now(), s: seal(JSON.stringify(letter), where(id, thread, n)) }] };
 }
 
-/** A guest's letter. `guest`: whose personal link it came through, as the link says. `from`: a mark of their connection. `tell`: it's time for an email to the owner. */
-export async function saveReply(id: string, card: Card, guest: string | null, token: string, n: number, input: ReplyInput, from: string | null): Promise<{ result: Wrote; tell?: boolean }> {
+/** A guest's letter. `guest`: whose personal link it came through, as the link says. `from`: marks of their connection. `tell`: it's time for an email to the owner. */
+export async function saveReply(id: string, card: Card, guest: string | null, token: string, n: number, input: ReplyInput, from: Marks): Promise<{ result: Wrote; tell?: boolean }> {
   const thread = threadId(token), key = sha(token);
   const letter: Inside = { text: input.text, name: input.name, paper: paperOf(card, input.style) };
+  const stopped = await closedLinks(id);
   let result: Wrote = "ok", tell = false;
   await update<Book>(bookPath(id), (was) => {
     const b = was ?? empty(), mine = b.threads[thread];
     result = "ok"; tell = false;
     if (mine && mine.key !== key) { result = "gone"; return null; }
-    const next = add(id, thread, mine ?? { g: guest, key, letters: [] }, "guest", n, letter);
+    const next = add(id, thread, mine ?? { g: guest, key, letters: [], ...(guest ? {} : { by: marks(from) }) }, "guest", n, letter);
     if (next === "again") return null;
     if (typeof next === "string") { result = next; return null; }
+    // the link it began with counts, not only the one it comes through now
+    if (mine && stopped.includes(mine.g ?? SHARED_LINK)) { result = "closed"; return null; }
     const all = Object.values(b.threads), g = mine ? mine.g : guest, day = b.day?.d === today() ? b.day : { d: today(), n: 0, s: 0 };
     const sameLink = all.filter((t) => t.g === g).length;
-    const theirs = from ? day.by?.[from] ?? 0 : 0;
-    if (theirs >= LIMITS.fromOnePerDay || day.n >= LIMITS.perDay || (!g && day.s >= LIMITS.sharedPerDay) || lettersIn(b) >= LIMITS.letters
-      || (!mine && (all.length >= LIMITS.exchanges || sameLink >= (g ? LIMITS.perGuest : LIMITS.sharedExchanges)))) { result = "full"; return null; }
+    const sent = (mark?: string) => (mark && day.by?.[mark]) || 0;
+    if (sent(from.from) >= LIMITS.fromOnePerDay || sent(from.net) >= LIMITS.fromNetPerDay || day.n >= LIMITS.perDay || (!g && day.s >= LIMITS.sharedPerDay) || lettersIn(b) >= LIMITS.letters
+      || (!mine && (all.length >= LIMITS.exchanges || sameLink >= (g ? LIMITS.perGuest : LIMITS.sharedExchanges) || (!g && hadEnough(all, from))))) { result = "full"; return null; }
     tell = Date.now() - (b.told ?? 0) >= HOUR;
-    return { ...b, threads: { ...b.threads, [thread]: next }, day: { ...day, n: day.n + 1, s: day.s + (g ? 0 : 1), ...(from ? { by: { ...day.by, [from]: theirs + 1 } } : {}) }, ...(tell ? { told: Date.now() } : {}) };
+    return { ...b, threads: { ...b.threads, [thread]: next }, day: { ...day, n: day.n + 1, s: day.s + (g ? 0 : 1), by: { ...day.by, ...Object.fromEntries(marks(from).map((m) => [m, sent(m) + 1])) } }, ...(tell ? { told: Date.now() } : {}) };
   });
   if (result === "ok" && !(await settled(id, bookPath(id)))) return { result: "gone" };
   return { result, tell };
@@ -159,15 +180,21 @@ export async function dropReply(id: string, thread: string): Promise<boolean> {
 
 /* ───────────── Reports ───────────── */
 
+type Reported = { at: number; by: Side[]; /** We were told. */ told?: true };
 /** Either side says that a letter in this exchange is abuse. scripts/reports.mjs lists them and can read and delete it. */
 export async function reportReply(id: string, thread: string, by: Side) {
   if (!(await read<Book>(bookPath(id)))?.threads[thread]) return false;
-  await update<{ at: number; by: Side[] }>(reportedPath(id, thread), (now) => ({ at: Date.now(), by: [...new Set([...(now?.by ?? []), by])] }));
+  await update<Reported>(reportedPath(id, thread), (now) => ({ ...now, at: Date.now(), by: [...new Set([...(now?.by ?? []), by])] }));
   console.error(`reply: reported, letter ${id} ${thread}`);
   return settled(id, reportedPath(id, thread));
 }
+/** Takes the turn to write about it, once for each exchange. `untell`: it wasn't sent after all, so the next report tries again. */
+export async function tellOf(id: string, thread: string): Promise<{ by: Side[]; untell: () => Promise<unknown> } | null> {
+  const path = reportedPath(id, thread), mine = await update<Reported>(path, (r) => (!r || r.told ? null : { ...r, told: true }));
+  return mine && { by: mine.by, untell: () => update<Reported>(path, (r) => (r ? { ...r, told: undefined } : null)) };
+}
 export const reportedReplies = async () => Promise.all((await names("reported/")).map(async ({ name }) => {
-  const [letter, reply] = name.slice("reported/".length, -5).split("~"), r = await read<{ at: number; by: Side[] }>(name);
+  const [letter, reply] = name.slice("reported/".length, -5).split("~"), r = await read<Reported>(name);
   return { letter, reply, by: r?.by ?? [], last: new Date(r?.at ?? 0).toISOString() };
 }));
 export async function sweepReported() {
@@ -180,7 +207,7 @@ export async function sweepReported() {
  */
 const noteKey = (who: string, device: string) => `${who}~${sha(`note:${device}`).slice(0, 16)}`;
 /** Empty takes it away. False: there is no room for more. */
-export async function saveNote(id: string, who: string, device: string, text: string): Promise<boolean> {
+export async function saveNote(id: string, who: string, device: string, text: string, from: Marks): Promise<boolean> {
   const key = noteKey(who, device);
   let ok = true;
   await update<Book>(bookPath(id), (was) => {
@@ -192,9 +219,9 @@ export async function saveNote(id: string, who: string, device: string, text: st
       return { ...b, notes };
     }
     const all = Object.keys(notes);
-    const shared = who.startsWith("anon-");
-    if (!notes[key] && (all.length >= LIMITS.notes || (shared && all.filter((k) => k.startsWith("anon-")).length >= LIMITS.sharedNotes) || all.filter((k) => k.startsWith(`${who}~`)).length >= LIMITS.notesPerGuest)) { ok = false; return null; }
-    return { ...b, notes: { ...notes, [key]: { at: Date.now(), s: seal(text, `note/${id}/${key}`) } } };
+    const shared = who.startsWith("anon-"), by = shared ? notes[key]?.by ?? marks(from) : undefined;
+    if (!notes[key] && (all.length >= LIMITS.notes || (shared && all.filter((k) => k.startsWith("anon-")).length >= LIMITS.sharedNotes) || (shared && hadEnough(Object.values(notes), from)) || all.filter((k) => k.startsWith(`${who}~`)).length >= LIMITS.notesPerGuest)) { ok = false; return null; }
+    return { ...b, notes: { ...notes, [key]: { at: Date.now(), s: seal(text, `note/${id}/${key}`), ...(by ? { by } : {}) } } };
   });
   await settled(id, bookPath(id));
   return ok;

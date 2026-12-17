@@ -204,6 +204,18 @@ test("the host stops a link, lets it again, reports and deletes", async ({ page 
   await g.goto(`/c/${id}?g=ana001`);
   await openEnvelope(g);
   await expect(g.getByRole("button", { name: "Responder" })).toHaveCount(0);
+  // the same browser, without the part of the address that says whose link it is
+  await g.goto(`/c/${id}?g=leo001`);
+  await openEnvelope(g);
+  await g.goto(`/c/${id}`);
+  await openEnvelope(g);
+  await g.getByRole("button", { name: "Responder" }).click();
+  await paper(g).fill("Otra vez yo");
+  await dialog(g).getByRole("textbox", { name: "Tu nombre" }).fill("Ana");
+  await dialog(g).getByRole("button", { name: "Cerrar el sobre" }).click();
+  await dialog(g).getByRole("button", { name: "Enviar" }).click();
+  await expect(dialog(g).getByText("Ahora no recibe cartas por aquí. La tuya sigue aquí.")).toBeVisible();
+  await g.goto(`/c/${id}?g=ana001`);
   await page.getByRole("button", { name: "Borrar" }).click();
   await page.getByRole("button", { name: /Toca otra vez/ }).click();
   await page.waitForURL(/\/invite$/);

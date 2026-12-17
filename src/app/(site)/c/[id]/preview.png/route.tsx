@@ -4,12 +4,13 @@ import { cardStyle, envelopeOf } from "@/lib/envelope";
 import { STAMPS } from "@/lib/mail";
 import { ogFont } from "@/lib/og-fonts.server";
 import { SHORT } from "@/lib/cache";
-import { connectionOf } from "@/lib/ratelimit.server";
 import { ogImage } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 import { loadPublished } from "@/lib/store.server";
 
 const W = 1200, H = 630;
+/** An envelope's words, as many as fit in it: drawing thousands would hold up everybody else. */
+const cut = (s: string) => { const c = [...s.slice(0, 400)]; return c.length > 100 ? `${c.slice(0, 99).join("").trimEnd()}…` : c.join(""); };
 const EW = 840, EH = 560; // the app's 3:2 envelope, as large as the frame allows
 
 /**
@@ -23,14 +24,14 @@ export async function GET(req: Request, ctx: RouteContext<"/c/[id]/preview.png">
   const g = q.get("g") ?? undefined;
   const data = await loadPublished(id, g);
   if (!data) return new Response("Not found", { status: 404 });
-  // after the day's total, the site's own picture: a chat always has something to show
-  if (!(await spend("preview", connectionOf(req)))) return new Response(null, { status: 302, headers: { location: `${SITE_URL}${ogImage(data.card.lang).url}`, "cache-control": "no-store" } });
+  // after the day's total, or this letter's part of it, the site's own picture: a chat always has something to show
+  if (!(await spend("preview", id))) return new Response(null, { status: 302, headers: { location: `${SITE_URL}${ogImage(data.card.lang).url}`, "cache-control": "no-store" } });
   const env = envelopeOf(data.card, data.guestName);
   const hand = cardStyle(data.card).sign;
   const slots = env.slots;
-  const name = slots["front-center"]?.kind === "heading" ? slots["front-center"].text : "";
-  const sender = slots["front-tl"]?.kind === "text" ? slots["front-tl"].text : "";
-  const note = slots["front-bl"]?.kind === "text" ? slots["front-bl"].text : "";
+  const name = slots["front-center"]?.kind === "heading" ? cut(slots["front-center"].text) : "";
+  const sender = slots["front-tl"]?.kind === "text" ? cut(slots["front-tl"].text) : "";
+  const note = slots["front-bl"]?.kind === "text" ? cut(slots["front-bl"].text) : "";
   const stamp = slots["front-tr"]?.kind === "stamp" ? STAMPS[slots["front-tr"].id] : null;
   const font = await ogFont(hand, `${name}${sender}${note}${stamp?.value ?? ""}`);
   const size = Math.max(56, Math.min(120, Math.floor(1500 / Math.max(6, name.length + 2))));

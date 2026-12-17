@@ -1,4 +1,5 @@
 import "server-only";
+import { picturesOf } from "./pictures";
 import { createHash } from "crypto";
 import { lookup } from "dns";
 import { isIP, type LookupFunction } from "net";
@@ -196,9 +197,9 @@ export async function ingestRemoteImage(raw: string): Promise<{ src: string; wid
 /**
  * Replace every remote picture on a letter with a copy we host, so guests and exports never depend
  * on another site's CORS or thumbnail size. A picture we can't copy is left as-is (the page still
- * tries it through /api/media) and reported.
+ * tries it through /api/media) and reported. `brought`: the names of the copies.
  */
-export async function copyCardImages(card: Card): Promise<{ card: Card; warnings: string[] }> {
+export async function copyCardImages(card: Card): Promise<{ card: Card; warnings: string[]; brought: string[] }> {
   const warnings: string[] = [];
   const copy = async (src: string, label: string) => {
     if (!/^https?:\/\//i.test(src) || isOwnImage(src)) return src;
@@ -221,5 +222,6 @@ export async function copyCardImages(card: Card): Promise<{ card: Card; warnings
       blocks.push({ ...b, board });
     } else blocks.push(b);
   }
-  return { card: { ...card, blocks }, warnings };
+  const had = new Set(picturesOf(card)), done = { ...card, blocks };
+  return { card: done, warnings, brought: picturesOf(done).filter((n) => !had.has(n)) };
 }

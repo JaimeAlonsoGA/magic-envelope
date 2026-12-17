@@ -8,6 +8,7 @@ import { useHydrated } from "@/lib/hooks";
 import type { Dict } from "@/lib/i18n";
 import { NOTE_MAX, NoteText, RSVP_NAME_MAX, RsvpName, type BlockOf, type Card, type RsvpAnswer } from "@/lib/model";
 import { copy, haptic, openOutbound, prefersApp } from "@/lib/native";
+import { linksHere } from "@/lib/replying";
 import { REPLY_TEXT } from "@/lib/ui-reply";
 
 /** The letter, and whose personal link this is. `messagesHost`: a letter from before answers were kept for the host, who waits for them as messages. `replies`: letters and notes are taken through it. */
@@ -42,7 +43,7 @@ export function RsvpForm({ b, g, card, title, guestName, rsvpKey, action, inputC
   const hydrated = useHydrated();
   const key = rsvpKey && storeKey(rsvpKey);
   const before = useMemo(() => (hydrated && key ? recall(key) : null), [hydrated, key]);
-  const [now, setNow] = useState<{ state: "idle" | "saving" | "saved" | "failed"; answer?: RsvpAnswer } | null>(null);
+  const [now, setNow] = useState<{ state: "idle" | "saving" | "saved" | "failed" | "full"; answer?: RsvpAnswer } | null>(null);
   const [typed, setTyped] = useState<string | null>(null);
   const [needName, setNeedName] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -84,12 +85,17 @@ export function RsvpForm({ b, g, card, title, guestName, rsvpKey, action, inputC
     // It leaves before the message opens, and arrives even if the guest goes to another app
     const saving = rsvpKey && before && (async () => fetch("/api/rsvp", {
       method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(20_000), keepalive: true,
-      body: JSON.stringify({ id: rsvpKey.id, g: rsvpKey.g, answer: a, device: before.device, ...(who?.success ? { name: who.data } : {}), ...(words !== undefined ? { note: words } : {}) }),
+      body: JSON.stringify({ id: rsvpKey.id, g: rsvpKey.g, answer: a, device: before.device, ...(who?.success ? { name: who.data } : {}), ...(words !== undefined ? { note: words, ...linksHere(rsvpKey) } : {}) }),
     }))();
     if (rsvpKey?.messagesHost && !again) writeToHost(a); // inside the tap: later, the browser would block it
     if (saving) {
       try {
         const r = await saving;
+        if (r.status === 409 && ((await r.json().catch(() => null)) as { error?: string } | null)?.error === "full") {
+          setNow({ state: "full", answer: a });
+          haptic("warn");
+          return;
+        }
         if (!r.ok) throw new Error(String(r.status));
         keep(storeKey(rsvpKey), { device: before.device, answer: a, ...(who?.success ? { name: who.data } : {}), note: words ?? note });
       } catch {
@@ -159,6 +165,7 @@ export function RsvpForm({ b, g, card, title, guestName, rsvpKey, action, inputC
       </div>
       <div role="status" className="empty:hidden">
         {state === "saving" && t.saving}
+        {state === "full" && <><p>{t.full}</p>{write}</>}
         {state === "failed" && answer && (
           <div className="space-y-1">
             <p>{t.failed}</p>

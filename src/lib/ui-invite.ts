@@ -3,6 +3,8 @@ import type { Lang } from "./model";
 
 const en = {
   newLink: "Make a new edit link", newLinkSure: "The one you have now will stop working, also for anyone it was sent to and on your other devices. Keep the new one: it opens this invitation anywhere.", newLinkYes: "Make it", newLinkReady: "Your new edit link is ready. Copy it above.",
+  newLinkSave: "It takes nothing away from someone who already saved this invitation to their account. Saving it to yours first is what protects it.", newLinkTaken: "This invitation is saved in an account, and only that account can make a new link. Nothing has changed.",
+  full: "The link for everyone is full and takes no more answers. Delete its answers, or send each guest their own link.",
   clear: "Delete the answers from the link for everyone", clearSure: (n: number) => (n === 1 ? "Delete the answer from the link for everyone?" : `Delete the ${n} answers from the link for everyone?`), clearStay: "Those from each guest's own link stay.", clearYes: "Delete",
   wa: "Send on WhatsApp",
   phone: "From my phone",
@@ -46,6 +48,8 @@ export type InviteText = typeof en;
 
 const es: InviteText = {
   newLink: "Hacer un enlace de edición nuevo", newLinkSure: "El de ahora dejará de funcionar para quien lo tenga, también en tus otros dispositivos. Guarda el nuevo: abre esta invitación en cualquier sitio.", newLinkYes: "Hacerlo", newLinkReady: "Tu enlace de edición nuevo está listo. Cópialo arriba.",
+  newLinkSave: "No le quita nada a quien ya guardó esta invitación en su cuenta. Lo que la protege es guardarla antes en la tuya.", newLinkTaken: "Esta invitación está guardada en una cuenta y solo esa cuenta puede hacer un enlace nuevo. No ha cambiado nada.",
+  full: "El enlace para todos está lleno y no admite más respuestas. Borra las que tiene o envía a cada invitado su propio enlace.",
   clear: "Borrar las respuestas del enlace para todos", clearSure: (n) => (n === 1 ? "¿Borrar la respuesta del enlace para todos?" : `¿Borrar las ${n} respuestas del enlace para todos?`), clearStay: "Las del enlace propio de cada invitado se quedan.", clearYes: "Borrar",
   wa: "Enviar por WhatsApp",
   phone: "Desde el móvil",
@@ -88,6 +92,8 @@ const es: InviteText = {
 
 const fr: InviteText = {
   newLink: "Créer un nouveau lien de modification", newLinkSure: "L'actuel ne fonctionnera plus pour les personnes qui l'ont, ni sur vos autres appareils. Gardez le nouveau : il ouvre cette invitation partout.", newLinkYes: "Le créer", newLinkReady: "Votre nouveau lien de modification est prêt. Copiez-le ci-dessus.",
+  newLinkSave: "Il n'enlève rien à quelqu'un qui a déjà enregistré cette invitation dans son compte. Ce qui la protège, c'est de l'enregistrer d'abord dans le vôtre.", newLinkTaken: "Cette invitation est enregistrée dans un compte, et seul ce compte peut créer un nouveau lien. Rien n'a changé.",
+  full: "Le lien pour tous est plein et n'accepte plus de réponses. Effacez les siennes ou envoyez à chaque invité son propre lien.",
   clear: "Effacer les réponses du lien pour tous", clearSure: (n) => (n === 1 ? "Effacer la réponse du lien pour tous ?" : `Effacer les ${n} réponses du lien pour tous ?`), clearStay: "Celles du lien personnel de chaque invité restent.", clearYes: "Effacer",
   wa: "Envoyer par WhatsApp",
   phone: "Depuis mon téléphone",
@@ -130,6 +136,8 @@ const fr: InviteText = {
 
 const pt: InviteText = {
   newLink: "Criar um novo link de edição", newLinkSure: "O atual vai parar de funcionar para quem o tem, e também nos seus outros aparelhos. Guarde o novo: ele abre este convite em qualquer lugar.", newLinkYes: "Criar", newLinkReady: "Seu novo link de edição está pronto. Copie acima.",
+  newLinkSave: "Ele não tira nada de quem já salvou este convite na própria conta. O que o protege é salvá-lo antes na sua.", newLinkTaken: "Este convite está salvo em uma conta, e só essa conta pode criar um novo link. Nada mudou.",
+  full: "O link para todos está cheio e não aceita mais respostas. Apague as que ele tem ou envie a cada convidado o próprio link.",
   clear: "Apagar as respostas do link para todos", clearSure: (n) => (n === 1 ? "Apagar a resposta do link para todos?" : `Apagar as ${n} respostas do link para todos?`), clearStay: "As do link próprio de cada convidado ficam.", clearYes: "Apagar",
   wa: "Enviar pelo WhatsApp",
   phone: "Pelo celular",
@@ -172,6 +180,8 @@ const pt: InviteText = {
 
 const it: InviteText = {
   newLink: "Crea un nuovo link di modifica", newLinkSure: "Quello attuale smetterà di funzionare per chi ce l'ha, anche sui tuoi altri dispositivi. Conserva quello nuovo: apre questo invito ovunque.", newLinkYes: "Crealo", newLinkReady: "Il tuo nuovo link di modifica è pronto. Copialo qui sopra.",
+  newLinkSave: "Non toglie nulla a chi ha già salvato questo invito nel proprio account. A proteggerlo è salvarlo prima nel tuo.", newLinkTaken: "Questo invito è salvato in un account e solo quell'account può creare un nuovo link. Non è cambiato nulla.",
+  full: "Il link per tutti è pieno e non accetta altre risposte. Cancella quelle che ha o manda a ogni ospite il suo link.",
   clear: "Cancella le risposte del link per tutti", clearSure: (n) => (n === 1 ? "Cancellare la risposta del link per tutti?" : `Cancellare le ${n} risposte del link per tutti?`), clearStay: "Quelle del link personale di ogni ospite restano.", clearYes: "Cancella",
   wa: "Invia su WhatsApp",
   phone: "Dal telefono",
@@ -214,6 +224,8 @@ const it: InviteText = {
 
 const de: InviteText = {
   newLink: "Neuen Bearbeitungslink erstellen", newLinkSure: "Der jetzige funktioniert dann bei niemandem mehr, auch nicht auf deinen anderen Geräten. Bewahre den neuen auf: Er öffnet diese Einladung überall.", newLinkYes: "Erstellen", newLinkReady: "Dein neuer Bearbeitungslink ist fertig. Kopiere ihn oben.",
+  newLinkSave: "Wer diese Einladung schon in seinem Konto gespeichert hat, behält sie. Schutz gibt es nur, wenn du sie vorher in deinem speicherst.", newLinkTaken: "Diese Einladung ist in einem Konto gespeichert, und nur dieses Konto kann einen neuen Link erstellen. Es hat sich nichts geändert.",
+  full: "Der Link für alle ist voll und nimmt keine Antworten mehr an. Lösche seine Antworten oder schick jedem Gast seinen eigenen Link.",
   clear: "Antworten über den Link für alle löschen", clearSure: (n) => (n === 1 ? "Die Antwort über den Link für alle löschen?" : `Die ${n} Antworten über den Link für alle löschen?`), clearStay: "Die Antworten über die eigenen Links der Gäste bleiben.", clearYes: "Löschen",
   wa: "Per WhatsApp senden",
   phone: "Mit dem Handy",

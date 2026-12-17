@@ -1,9 +1,9 @@
 import { SHORT } from "@/lib/cache";
 import { fileSlug, listTitle } from "@/lib/blocks";
 import { spend } from "@/lib/budget.server";
-import { noMoreImages } from "@/lib/render-limit.server";
+import { noMoreImages, notDrawn, tooLong } from "@/lib/render-limit.server";
 import { connectionOf, limited } from "@/lib/ratelimit.server";
-import { renderLetters, type ImageFormat } from "@/lib/render.server";
+import { renderLetters, tooLongToDraw, type ImageFormat } from "@/lib/render.server";
 import { loadPublished } from "@/lib/store.server";
 
 // Not 60: the assistant uses 60, and Vercel packs routes that share a timeout into one function.
@@ -22,8 +22,11 @@ export async function GET(req: Request, ctx: RouteContext<"/api/v1/letters/[id]/
   const format: ImageFormat = q.get("format") === "jpeg" ? "jpeg" : "png";
   const data = await loadPublished(id, g);
   if (!data || (g && !data.guestId)) return Response.json({ error: { code: "not_found", message: "Unknown letter or guest." } }, { status: 404 });
-  if (!(await spend("render", connectionOf(req)))) return noMoreImages(req, data.card.lang);
-  const [img] = await renderLetters(id, [g ?? null], format);
+  if (tooLongToDraw(data.card)) return tooLong(req, data.card.lang);
+  const spent = await spend("render", connectionOf(req));
+  if (!spent) return noMoreImages(req, data.card.lang);
+  let img: Uint8Array;
+  try { [img] = await renderLetters(id, [g ?? null], format, req.signal); } catch (e) { return notDrawn(req, data.card.lang, e, spent, 1); }
   const ext = format === "jpeg" ? "jpg" : "png";
   const filename = fileSlug(data.guestName ? `${listTitle(data.card)}-${data.guestName}` : listTitle(data.card));
   return new Response(new Uint8Array(img), {

@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { proofOf } from "@/lib/account/access.server";
+import { picturesOf } from "@/lib/pictures";
 import { limited } from "@/lib/ratelimit.server";
 import { listNotes, listOpened, listReplies, repliesOn } from "@/lib/replies.server";
 import { rsvpSummary } from "@/lib/api.server";
-import { browserOf, closedLinks, deleteCard, loadCardForEdit, loadGuests, OWNER, wasKey } from "@/lib/store.server";
+import { browserOf, closedLinks, deleteCard, loadCardForEdit, loadGuests, opened as openedBy, OWNER, wasKey } from "@/lib/store.server";
 
 const Body = z.object({ keep: z.array(z.string().max(100)).max(500).catch([]) }).catch({ keep: [] });
 
@@ -17,6 +18,8 @@ export async function GET(req: Request, ctx: RouteContext<"/api/card/[id]">) {
   // a new edit link was made somewhere else: this device has the one from before
   const old = (!card || proof === OWNER) && (await wasKey(id, key));
   if (!card) return Response.json({ error: old ? "old" : "forbidden" }, { status: 403 });
+  const who = browserOf(req);
+  if (who) await openedBy(id, picturesOf(card), who).catch((e) => console.error("pictures:", (e as Error)?.name));
   const guests = (await loadGuests(id)) ?? [];
   // what can't be read (another secret, a broken record) doesn't take the answers with it
   const soft = <T,>(work: Promise<T>, none: T) => work.catch((e) => { console.error("replies:", (e as Error)?.name); return none; });

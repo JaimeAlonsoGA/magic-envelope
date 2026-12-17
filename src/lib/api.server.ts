@@ -2,6 +2,7 @@ import "server-only";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { blankCard, newBlock } from "./blocks";
+import { newKey as newKeyFor } from "./account/access.server";
 import { copyCardImages } from "./media.server";
 import { SEAL_ICONS, SEAL_SHAPES } from "./craft";
 import { t } from "./i18n";
@@ -14,7 +15,7 @@ import { fromPreset } from "./presets";
 import { listNotes, listOpened, repliesOn, replyWords } from "./replies.server";
 import { MAX_PICTURES, countPictures } from "./pictures";
 import { SITE_URL } from "./site";
-import { clearShared, createCard, deleteCard, isNewKey, letterVersion, listRsvps, loadCardForEdit, loadGuests, renewKey, saveCard, saveLetterRating } from "./store.server";
+import { clearShared, createCard, deleteCard, isFull, isNewKey, letterVersion, listRsvps, loadCardForEdit, loadGuests, saveCard, saveLetterRating } from "./store.server";
 import { FONTS, STYLES, STYLE_IDS, type StyleId } from "./styles";
 import { BLOCK_LABEL, KIND_LABEL } from "./ui";
 
@@ -182,9 +183,9 @@ function fits(card: Card, stored?: Card) {
 
 export async function createLetter(raw: unknown): Promise<LetterLinks> {
   const input = LetterInput.parse(raw);
-  const { card, warnings: imageWarnings } = await copyCardImages(fits(build(input)));
+  const { card, warnings: imageWarnings, brought } = await copyCardImages(fits(build(input)));
   const guests = input.guests.map((g) => ({ id: nanoid(6), name: g.name }));
-  const { id, key, updatedAt } = await createCard(card, guests, "api");
+  const { id, key, updatedAt } = await createCard(card, guests, "api", undefined, brought);
   return {
     ...links(id, key, guests, updatedAt, card),
     ...mergeWarnings(guests, imageWarnings),
@@ -203,10 +204,10 @@ export async function getLetter(id: string, key: string) {
   const card = await loadCardForEdit(id, key);
   if (!card) return null;
   const guests = (await loadGuests(id)) ?? [];
-  const { counts, answers } = await rsvpSummary(id, guests);
+  const { counts, answers, full } = await rsvpSummary(id, guests);
   return {
     card, ...links(id, key, guests, (await letterVersion(id)) ?? 0, card),
-    rsvps: { counts, answers: answers.map((a) => (a.guestId ? a : fromGuest(a))), ...(answers.some((a) => !a.guestId) ? { notice: GUEST_TEXT } : {}) },
+    rsvps: { counts, answers: answers.map((a) => (a.guestId ? a : fromGuest(a))), ...(answers.some((a) => !a.guestId) ? { notice: GUEST_TEXT } : {}), ...(full ? { full } : {}) },
     opened: await listOpened(id, guests),
   };
 }
@@ -220,7 +221,8 @@ export async function clearSharedAnswers(id: string, key: string) {
 /** A new edit key. The one used to ask for it stops working at once. */
 export async function newEditKey(id: string, key: string, raw?: unknown) {
   const { newKey } = z.object({ newKey: z.string().refine(isNewKey, { message: "32 to 64 characters: letters, digits, - and _, at random." }).optional() }).parse(raw ?? {});
-  const made = await renewKey(id, key, newKey);
+  const made = await newKeyFor(id, key, newKey);
+  if (made === "account") throw new ApiError(409, "saved_in_account", "This letter is saved in an account, and only that account can make a new edit link, so nothing was changed. If the person isn't the one who saved it, tell them: someone with the edit link did, and can still change or delete the letter.");
   return made && { id, editKey: made.key, editUrl: `${SITE_URL}/e/${id}#${made.key}` };
 }
 
@@ -276,9 +278,9 @@ export async function updateLetter(id: string, key: string, raw: unknown) {
     const card = await loadCardForEdit(id, key);
     if (!card) return null;
     const { guests: list, addGuests, ...fields } = (patch ??= LetterPatch.parse(unwrapPatch(raw)));
-    const { card: next, warnings: imageWarnings } = await copyCardImages(fits(build(fields, card), card));
+    const { card: next, warnings: imageWarnings, brought } = await copyCardImages(fits(build(fields, card), card));
     const guests = mergeGuests((await loadGuests(id)) ?? [], list, addGuests);
-    const saved = await saveCard(id, next, key, guests, { from: version });
+    const saved = await saveCard(id, next, key, guests, { from: version, brought });
     if (!saved) return null;
     if (saved !== "changed") return { card: next, ...links(id, key, guests, saved.updatedAt, next), ...mergeWarnings(guests, imageWarnings) };
     await new Promise((ok) => setTimeout(ok, Math.random() * 100 * (i + 1)));
@@ -309,6 +311,7 @@ export async function rsvpSummary(id: string, guests: G[], notes?: Map<string, s
   return {
     counts: { yes: count("yes"), maybe: count("maybe"), no: count("no"), pending: guests.filter((g) => !records.some((r) => r.guestId === g.id)).length },
     answers: records.map((r) => ({ guestId: r.guestId, name: r.guestId ? name.get(r.guestId) || null : r.name, answer: r.answer, at: r.at, ...(notes?.has(r.who) ? { notes: notes.get(r.who) } : {}) })),
+    ...(isFull(records.filter((r) => !r.guestId).length) ? { full: true as const } : {}),
   };
 }
 

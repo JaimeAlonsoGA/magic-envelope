@@ -54,9 +54,11 @@ const ROLES = list(`security seguridad securite seguranca sicurezza sicherheit s
   billing facturacion facturation faturamento fatturazione verification verificacion verificacao verifica verifizierung
   official oficial officiel ufficiale offiziell`);
 /** What an institution is called and a person can be too (José Banco, Marc Banks, Apple Martin): only as the first word, or on its own. */
-const FIRST = list(`bank banco banque banca sparkasse police policia polizia polizei ministerio ministero ministere ayuntamiento hacienda correos mailer`);
+const FIRST = list(`bank banco banque banca sparkasse police policia polizia polizei ministerio ministero ministere ayuntamiento correos mailer`);
 /** Surnames and ordinary words that are also companies: only as the whole name. */
 const ALONE = list(`apple visa santander chase booking orange vodafone movistar ups post poste laposte amex ing iberia renfe sabadell zara ikea lidl uber bolt signal discord steam twitter zoom`);
+/** The tax office. Hacienda is a surname too. */
+const HACIENDA = new RegExp("^hacienda(?:$|publica|tributaria|foral|estatal|espan|autonomica|municipal|local|aviso|alerta|info|notific|renta|devoluc|reembols|online|digital|sede|gob$|gobes$|es$)".replaceAll("l", "i"));
 const ARTICLES = list("el la los las le les il lo i der die das the o a os as tu su mi your my our deine ihre votre ton il tuo suo seu sua il");
 /** "Security team": the word after doesn't make it a person. */
 const AROUND = "(?:team|center|centre|centro|desk|service|servicio|servizio|department|dept|equipo|staff|alert|alerts|info|online|help)";
@@ -75,7 +77,7 @@ function pretends(name: string): boolean {
     }
   }
   const said = words.length > 1 && ARTICLES.has(words[0]) ? words.slice(1) : words, all = said.join("");
-  return FIRST.has(said[0] ?? "") || FIRST.has(all) || ALONE.has(all);
+  return FIRST.has(said[0] ?? "") || FIRST.has(all) || ALONE.has(all) || HACIENDA.test(all);
 }
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

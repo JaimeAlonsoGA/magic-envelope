@@ -19,7 +19,7 @@ export function caps(daily: number) {
   const known = Math.max(1, Math.floor(daily * 0.1)), enter = Math.max(1, Math.floor(daily * 0.2));
   const guests = Math.max(1, daily - known - enter);
   const share = Math.max(1, Math.min(300, guests, Math.floor(daily * 0.6)));
-  return { all: daily, known, enter, guests, host: share, card: share, ip: Math.max(1, Math.min(400, guests)), codes: Math.max(1, Math.floor(daily * 0.15)), notices: Math.max(1, Math.floor(daily * 0.1)), codeIp: Math.max(3, Math.min(30, Math.floor(enter * 0.3))), knownIp: Math.max(3, Math.min(30, Math.floor(known * 0.3))) };
+  return { all: daily, known, enter, guests, host: share, card: share, ip: Math.max(1, Math.min(400, guests)), codes: Math.max(1, Math.floor(daily * 0.15)), notices: Math.max(1, Math.floor(daily * 0.1)), noticeIp: Math.max(2, Math.floor(daily * 0.02)), codeIp: Math.max(3, Math.min(30, Math.floor(enter * 0.3))), knownIp: Math.max(3, Math.min(30, Math.floor(known * 0.3))) };
 }
 
 /**
@@ -31,8 +31,8 @@ function keysOf(who: Asker, daily: number): [string, number][] {
   const c = caps(daily);
   if (who.kind === "known") return [["all", c.all], ["known", c.known], [`k:${who.ip}`, c.knownIp]];
   if (who.kind === "enter") return [["all", c.all], ["enter", c.enter], [`e:${who.ip}`, c.codeIp]];
-  // strangers set these off: a small part of the invitations', and an end for each connection
-  if (who.kind === "notice") return [["all", c.all], ["guests", c.guests], ["notices", c.notices], [`j:${who.ip}`, 10]];
+  // strangers set these off: a small part of the invitations', and an end for each network. Not "notices": those are the reports we get (sending.server.ts)
+  if (who.kind === "notice") return [["all", c.all], ["guests", c.guests], ["letters", c.notices], [`j:${who.ip}`, c.noticeIp]];
   // inside the part of invitations, and never most of it: hosts already confirmed can go on sending
   if (who.kind === "send") return [["all", c.all], ["guests", c.guests], ["codes", c.codes], [`o:${who.ip}`, c.codeIp]];
   return [["all", c.all], ["guests", c.guests], [`i:${who.ip}`, c.ip], ...(who.host ? [[`h:${who.host}`, c.host] as [string, number]] : []), ...(who.card ? [[`c:${who.card}`, c.card] as [string, number]] : [])];

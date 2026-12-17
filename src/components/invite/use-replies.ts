@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { browserHeader } from "@/lib/browser-id";
 import { getDraft, patchDraft } from "@/lib/drafts";
 import { renewKey } from "@/lib/edit-key";
 import type { Draft, Opened, ReplyEntry, RsvpSummary } from "@/lib/model";
@@ -16,15 +17,15 @@ export function useReplies(draft: Draft) {
   const [rest, setRest] = useState<Rest>(NONE);
   const [state, setState] = useState<"idle" | "loading" | "failed" | "old">("idle");
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (first = false) => {
     if (!id || !own) return;
     setState("loading");
     try {
-      const r = await fetch(`/api/card/${id}`, { headers: { "x-edit-key": key }, cache: "no-store" });
+      const r = await fetch(`/api/card/${id}`, { headers: { "x-edit-key": key, ...(first ? browserHeader() : {}) }, cache: "no-store" });
       const got = (await r.json().catch(() => null)) as { rsvps?: RsvpSummary; replies?: ReplyEntry[] | null; opened?: Opened | null; closed?: string[]; error?: string; old?: true } | null;
       if (got?.error === "old") {
         // a new edit link was made: by this device, which never heard back, or somewhere else
-        if (!(getDraft(draftId)?.nextKey && (await renewKey(draftId)))) setState("old");
+        if (!(getDraft(draftId)?.nextKey && (await renewKey(draftId)) === true)) setState("old");
         return;
       }
       if (!r.ok || !got?.rsvps) throw new Error(String(r.status));
@@ -38,7 +39,7 @@ export function useReplies(draft: Draft) {
   }, [draftId, id, key, own]);
 
   useEffect(() => {
-    const first = setTimeout(load, 0);
+    const first = setTimeout(() => void load(true), 0);
     const back = () => document.visibilityState === "visible" && void load();
     document.addEventListener("visibilitychange", back);
     return () => { clearTimeout(first); document.removeEventListener("visibilitychange", back); };
@@ -49,5 +50,5 @@ export function useReplies(draft: Draft) {
     await fetch(`/api/card/${id}/link`, { method: "PUT", headers: { "x-edit-key": key, "content-type": "application/json" }, body: JSON.stringify({ link, closed: false }) }).catch(() => null);
     await load();
   };
-  return { data, ...rest, state, load, allow };
+  return { data, ...rest, state, load: useCallback(() => load(), [load]), allow };
 }

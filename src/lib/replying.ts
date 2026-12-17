@@ -54,9 +54,21 @@ export async function post(url: string, body: object, headers: Record<string, st
     return "failed";
   }
 }
+/** The personal links of this letter used in this browser. If its owner stopped one, the link for everybody doesn't get around it. */
+export function linksHere({ id, g }: Link): { also?: string[] } {
+  if (g) return {};
+  const also = new Set<string>();
+  try {
+    for (const key of Object.keys(localStorage)) {
+      const m = /^me:(?:reply|opened|rsvp):([\w-]+):([\w-]{4,16})$/.exec(key);
+      if (m?.[1] === id) also.add(m[2]);
+    }
+  } catch { /* private mode */ }
+  return also.size ? { also: [...also].slice(0, 20) } : {};
+}
 export async function sendReply(link: Link, d: Draft): Promise<SendResult> {
   const { token, n } = keptFor(link);
-  const r = await post("/api/reply", { ...link, token, n, ...d });
+  const r = await post("/api/reply", { ...link, ...linksHere(link), token, n, ...d });
   if (r === "ok") keepFor(link, { n: n + 1, draft: undefined });
   return r;
 }

@@ -110,7 +110,10 @@ export function createDraft(card: Card, extra?: Partial<Draft>) {
 /** Copy of a draft, unpublished (e.g. "same party, next year"). */
 export const duplicateDraft = (id: string) => {
   const src = read().find((d) => d.id === id);
-  return src ? createDraft(structuredClone(src.card)) : null;
+  if (!src) return null;
+  const copy = createDraft(structuredClone(src.card));
+  void sayKept(pictures(src.card)); // now: the letter it comes from may be deleted from another device
+  return copy;
 };
 
 /** The guest the editor and "View as guest" show the letter for: the first on the list. */
@@ -120,6 +123,10 @@ const pictures = (of: unknown) => [...(JSON.stringify(of) ?? "").matchAll(/\/api
 
 /** The pictures the drafts on this device show: all of them, or some. */
 export const picturesHere = (which: (d: Draft) => boolean = () => true) => new Set(pictures([...read().filter(which).map((x) => x.card), ...broken]));
+
+const sayKept = async (names: string[]) => !names.length || !!(await fetch("/api/pictures", {
+  method: "POST", keepalive: true, headers: { "content-type": "application/json", ...browserHeader() }, body: JSON.stringify({ names: [...new Set(names)].slice(0, 200) }),
+}).catch(() => null))?.ok;
 
 const KEPT_KEY = "me:pictures", WEEK = 7 * 24 * 3600_000;
 /**
@@ -131,8 +138,7 @@ function keepPictures() {
     if (Date.now() - Number(localStorage.getItem(KEPT_KEY) ?? 0) < WEEK) return;
     const names = [...new Set(pictures([...read().filter((d) => !d.publishedId && !d.saved).map((d) => d.card), ...broken]))].slice(0, 200);
     if (!names.length) return;
-    void fetch("/api/pictures", { method: "POST", headers: { "content-type": "application/json", ...browserHeader() }, body: JSON.stringify({ names }) })
-      .then((r) => { if (r.ok) localStorage.setItem(KEPT_KEY, String(Date.now())); }).catch(() => {});
+    void sayKept(names).then((ok) => { if (ok) localStorage.setItem(KEPT_KEY, String(Date.now())); }).catch(() => {});
   } catch {}
 }
 let asked = false;

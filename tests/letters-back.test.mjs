@@ -152,6 +152,104 @@ test("limits: per connection, per personal link, per day, and the shared link do
   assert.equal((await write(p.id, token())).status, 204, "and the next day too");
 });
 
+test("in IPv6 a home's addresses count as one and a whole network has a limit too, for letters and for notes", async () => {
+  const p = await pub(), q = await pub(party());
+  const send = async (from) => (await write(p.id, token(), {}, { from })).status;
+  for (let i = 0; i < 15; i++) assert.equal(await send(`2a01:4f8:1:1::${i + 1}`), 204);
+  assert.equal(await send("2a01:4f8:1:1:9::9"), 409, "15 a day from one home");
+  for (let i = 0; i < 15; i++) assert.equal(await send(`2a01:4f8:1:${i + 2}::1`), 204);
+  assert.equal(await send("2a01:4f8:1:99::1"), 409, "30 from one network");
+  assert.equal(await send("2a01:4f8:2:1::1"), 204);
+  const { marksOf } = await import("../src/lib/email/secret.server.ts");
+  let i = 0;
+  const note = async (from) => replies.saveNote(q.id, `anon-d${i}`, `device${i++}`, "hi", await marksOf(`rsvp:${q.id}`, req("GET", undefined, { from })));
+  for (let k = 0; k < 60; k++) assert.equal(await note(`2a01:4f8:1:1::${k + 1}`), true);
+  assert.equal(await note("2a01:4f8:1:1::ff"), false, "60 notes from one home");
+  for (let k = 0; k < 60; k++) assert.equal(await note(`2a01:4f8:1:${k + 2}::1`), true);
+  assert.equal(await note("2a01:4f8:1:99::1"), false, "120 from one network");
+  assert.equal(await note("2a01:4f8:2:1::1"), true);
+  const r = await rsvp.POST(req("POST", { id: q.id, name: "Eve", answer: "yes", device: "deviceeve001", note: "hi" }, { from: "2a01:4f8:1:1::1" }));
+  assert.deepEqual(await why(r), [409, "note"]);
+  assert.ok((await seen(q.id, q.key)).rsvps.answers.some((a) => a.name === "Eve" && !a.notes), "the answer is in, without its note");
+  assert.equal(stored("replies").join("").includes("2a01:"), false, "the address isn't written down");
+});
+
+test("one connection can't fill the shared link little by little", async () => {
+  const p = await pub(), from = "10.78.0.1";
+  for (let day = 0; day < 4; day++) { at(day * 25 * HOUR); for (let i = 0; i < 15; i++) assert.equal((await write(p.id, token(), {}, { from })).status, 204); }
+  at(4 * 25 * HOUR);
+  assert.deepEqual(await why(await write(p.id, token(), {}, { from })), [409, "full"]);
+  assert.equal((await write(p.id, token())).status, 204, "others still can");
+  assert.equal((await write(p.id, token(), { g: ANA }, { from })).status, 204, "and so can they, on a link of their own");
+});
+
+test("without EMAIL_SECRET on Vercel, the limits of letters and notes for each connection still count", async () => {
+  process.env.VERCEL = "1"; process.env.ACCOUNT_SECRET = "s".repeat(48);
+  try {
+    const p = await pub(), q = await pub(party()), from = "10.79.0.1";
+    for (let i = 0; i < 15; i++) assert.equal((await write(p.id, token(), {}, { from })).status, 204);
+    assert.deepEqual(await why(await write(p.id, token(), {}, { from })), [409, "full"]);
+    assert.equal((await write(p.id, token())).status, 204);
+    const { marksOf } = await import("../src/lib/email/secret.server.ts"), who = await marksOf(`rsvp:${q.id}`, req("GET", undefined, { from }));
+    for (let i = 0; i < 60; i++) assert.equal(await replies.saveNote(q.id, `anon-e${i}`, `device${i}`, "hi", who), true);
+    assert.equal(await replies.saveNote(q.id, "anon-x", "devicex", "hi", who), false);
+  } finally { delete process.env.VERCEL; process.env.ACCOUNT_SECRET = ""; }
+});
+
+test("what is full takes no more and loses nothing", async () => {
+  const p = await pub(), t = token(), path = `replies/${p.id}.json`, { update } = await import("../src/lib/records.server.ts");
+  await write(p.id, t, { text: "the first" });
+  await replies.saveNote(p.id, "anon-first", "device0", "first note", { from: "m" });
+  const had = await read(path), [thread] = Object.values(had.threads), [noted] = Object.values(had.notes);
+  const many = (k, v, n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [k(i), v(i)]));
+  const fill = (threads, notes) => update(path, (b) => ({ ...b, day: undefined, threads: { ...had.threads, ...threads }, notes: { ...had.notes, ...notes } }));
+  const kept = async () => { const b = await read(path); return [Object.keys(b.threads).length, Object.keys(b.notes).length]; };
+  const note = (who) => replies.saveNote(p.id, who, "devicez", "one more", { from: "new" });
+  const part = [many((i) => `s${i}`, () => ({ ...thread, by: [] }), 149), many((i) => `anon-${i}~x`, () => ({ ...noted, by: [] }), 449)];
+  await fill(...part);
+  assert.deepEqual(await why(await write(p.id, token())), [409, "full"]);
+  assert.equal(await note("anon-new"), false);
+  assert.deepEqual(await kept(), [150, 450]);
+  assert.equal((await write(p.id, token(), { g: ANA })).status, 204, "personal links go on");
+  assert.equal(await note(ANA), true);
+  await fill({ ...part[0], ...many((i) => `g${i}`, (i) => ({ ...thread, g: `g${i}` }), 50) }, { ...part[1], ...many((i) => `g${i}~x`, () => noted, 150) });
+  assert.deepEqual(await why(await write(p.id, token(), { g: ANA })), [409, "full"]);
+  assert.equal(await note(ANA), false);
+  assert.deepEqual(await kept(), [200, 600]);
+  assert.deepEqual((await (await mine(p.id, t)).json()).letters.map(words), ["the first"], "the first one is still there");
+  assert.equal(await replies.saveNote(p.id, "anon-first", "device0", "changed", { from: "m" }), true, "what is there can be changed");
+});
+
+test("a reply never holds a picture, nor gives anybody a right to the letter's", async () => {
+  const { POST: upload } = await api("upload"), { browserOf } = store;
+  const mineId = "a".repeat(21), eve = "e".repeat(21), form = new FormData();
+  form.set("file", new File([Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64")], "a.png", { type: "image/png" }));
+  const up = await upload(new Request("http://localhost/api/upload", { method: "POST", headers: { host: "localhost", origin: "http://localhost", "x-forwarded-for": ip(), "x-browser": mineId }, body: form }));
+  const { src } = await up.json(), name = src.split("/").pop();
+  const c = card({ blocks: [...card().blocks, { id: "p1", type: "image", src, shape: "wide" }] });
+  const p = await (await publish.POST(req("POST", { card: c, guests }, { headers: { "x-browser": mineId } }))).json(), t = token();
+  const before = JSON.stringify(await read(`pics/${name}.json`));
+  assert.equal((await write(p.id, t, { text: `look ${src}` }, { headers: { "x-browser": eve } })).status, 204);
+  const th = Object.keys((await read(`replies/${p.id}.json`)).threads)[0];
+  await reply.GET(req("GET", undefined, { url: `http://localhost/api/reply?id=${p.id}`, headers: { "x-reply-token": t, "x-browser": eve } }));
+  assert.equal((await host(p.id, p.key, "POST")(th, { n: 1, text: src, name: "Vera" })).status, 204);
+  assert.equal(JSON.stringify(await read(`pics/${name}.json`)), before);
+  // opening it as the owner does give the right, with the replies beside
+  const other = "b".repeat(21), got = await (await cardRoute.GET(req("GET", undefined, { headers: { "x-edit-key": p.key, "x-browser": other } }), on({ id: p.id }))).json();
+  assert.deepEqual([got.replies.length, got.opened.shared], [1, 0]);
+  const { may = [] } = await read(`pics/${name}.json`), who = (id) => browserOf(req("GET", undefined, { headers: { "x-browser": id } }));
+  assert.deepEqual([may.includes(who(other)), may.includes(who(eve))], [true, false]);
+});
+
+test("a long letter isn't drawn by the server, and can still be answered", async () => {
+  const { GET: image } = await api("v1/letters/[id]/image");
+  const p = await pub(card({ blocks: [{ id: "t1", type: "text", text: "word ".repeat(4100), align: "left", italic: false }, { id: "r1", type: "reply" }] })), t = token();
+  assert.equal((await image(req("GET", undefined, { url: `http://localhost/api/v1/letters/${p.id}/image` }), on({ id: p.id }))).status, 422);
+  assert.equal((await write(p.id, t, { text: "x".repeat(5000) })).status, 204);
+  const { card: c } = (await (await mine(p.id, t)).json()).letters[0], { tooLongToDraw } = await import("../src/lib/render.server.ts");
+  assert.equal(tooLongToDraw(c), false, "the longest reply is far from the limit");
+});
+
 test("many at once stay inside the limits", async () => {
   const p = await pub();
   const r = await Promise.all(Array.from({ length: 12 }, () => write(p.id, token(), { g: ANA })));
@@ -179,6 +277,77 @@ test("the owner deletes one, stops a link and lets it again", async () => {
   assert.deepEqual(await why(await write(p.id, token(), { g: ANA })), [409, "closed"]);
   assert.equal((await set(ANA, false)).status, 204);
   assert.equal((await write(p.id, a, { g: ANA })).status, 204);
+});
+
+test("a stopped personal link stops that browser too when it comes through the link for everybody", async () => {
+  const p = await pub(), q = await pub(party()), a = token(), shared = token();
+  const set = (l, closed, x = p) => link.PUT(req("PUT", { link: l, closed }, { headers: { "x-edit-key": x.key } }), on({ id: x.id }));
+  await write(p.id, a, { g: ANA });
+  const th = (await seen(p.id, p.key)).replies[0].id;
+  assert.equal((await host(p.id, p.key, "POST")(th, { n: 1, text: "hi", name: "Vera" })).status, 204);
+  await set(ANA, true);
+  // the exchange it began, with and without saying whose link it was
+  for (const o of [{}, { also: [ANA] }, { g: LEO }]) assert.deepEqual(await why(await write(p.id, a, { n: 2, text: "more", ...o })), [409, "closed"], JSON.stringify(o));
+  // and a new one from that browser
+  assert.deepEqual(await why(await write(p.id, token(), { also: [ANA] })), [409, "closed"]);
+  assert.equal((await write(p.id, token(), { also: [LEO] })).status, 204, "other browsers go on");
+  assert.equal((await write(p.id, token(), { g: LEO, also: [ANA] })).status, 204, "a link of their own that isn't stopped works");
+  assert.equal((await (await mine(p.id, a)).json()).letters.length, 2, "they can still read what they had");
+  assert.equal((await write(p.id, shared)).status, 204);
+  const other = (await seen(p.id, p.key)).replies.find((r) => !r.guestId && r.letters === 1).id;
+  await host(p.id, p.key, "POST")(other, { n: 1, text: "hi", name: "Vera" });
+  await set(ANA, false);
+  assert.equal((await write(p.id, a, { n: 2, text: "more" })).status, 204, "let again");
+  await set("*", true);
+  assert.deepEqual(await why(await write(p.id, shared, { n: 2, text: "more", g: LEO })), [409, "closed"], "the same the other way round");
+  // notes: the answer is in, the note isn't
+  await set(ANA, true, q);
+  const say = (o) => rsvp.POST(req("POST", { id: q.id, answer: "yes", name: "Ana", note: "hi", ...o }));
+  assert.deepEqual(await why(await say({ device: "device000001", also: [ANA] })), [409, "note"]);
+  assert.equal((await say({ device: "device000002" })).status, 204);
+  assert.deepEqual((await seen(q.id, q.key)).rsvps.answers.map((x) => x.notes ?? null).sort(), [["hi"], null].sort());
+});
+
+test("a reported reply is told to us once, within the limits of reported letters, without a word of it", async () => {
+  process.env.REPORTS_TO = "reports@example.com";
+  try {
+    at(40 * 24 * HOUR);
+    const { POST: report } = await api("report");
+    const told = () => mails("reports@example.com").length, flush = async () => { await work(); return told(); };
+    const made = async () => { const p = await pub(), t = token(); await write(p.id, t, { text: "SECRETWORDS", name: "SECRETNAME" }); next.left.length = 0; return { p, t, th: (await seen(p.id, p.key)).replies[0].id }; };
+    const byHost = ({ p, th }, from) => owner.PUT(req("PUT", undefined, { from, headers: { "x-edit-key": p.key } }), on({ id: p.id, reply: th }));
+    const byGuest = ({ p, t }, from) => reply.PUT(req("PUT", undefined, { from, url: `http://localhost/api/reply?id=${p.id}`, headers: { "x-reply-token": t } }));
+    const [a, b, c, d] = [await made(), await made(), await made(), await made()], was = told();
+    assert.equal((await byGuest(a)).status, 204);
+    assert.equal(await flush(), was + 1);
+    const m = mails("reports@example.com").find((x) => x.subject.includes(a.p.id));
+    assert.ok(m.text.includes(`read-reply ${a.p.id} ${a.th}`));
+    assert.equal(JSON.stringify(m).includes("SECRET") || JSON.stringify(m).includes(a.p.key), false);
+    await byGuest(a); await byHost(a);
+    assert.equal(await flush(), was + 1, "once for each exchange");
+    // two from one network, letters and replies together
+    const eve = (k) => `2a01:4f8:9:${k}::1`;
+    await report(req("POST", { id: b.p.id }, { from: eve(1) })); await work();
+    await byHost(b, eve(2));
+    assert.equal(await flush(), was + 3);
+    await byHost(c, eve(3));
+    assert.equal(await flush(), was + 3, "that network had its two");
+    await byGuest(c);
+    assert.equal(await flush(), was + 4, "somebody else is heard");
+    // ten a day in all
+    for (let i = 0; i < 7; i++) { const x = await made(); await byGuest(x); await work(); }
+    assert.equal(told(), was + 10);
+    assert.ok(mails("reports@example.com").some((x) => /last notice today/.test(x.text)));
+    at(41 * 24 * HOUR + HOUR);
+    await byGuest(d);
+    assert.equal(await flush(), was + 11, "and the next day again");
+  } finally { delete process.env.REPORTS_TO; }
+});
+
+test("emails to owners don't use up the notices of reports", async () => {
+  const { take } = await import("../src/lib/email/limits.ts");
+  const { tally } = take({}, { kind: "notice", ip: "x" }, ["r1", "r2"], 1000);
+  assert.deepEqual([tally.letters, tally.notices], [2, undefined]);
 });
 
 test("either side reports, and it goes with the letter", async () => {
@@ -295,6 +464,15 @@ test("the owner is emailed once an hour, without a word of what came, and can st
   at(2.5 * HOUR); await write(p.id, token()); await work();
   assert.equal(count(), 2);
   void jar;
+});
+
+test("one network sets off a fifth of the day's notices at most", async () => {
+  const { take, caps } = await import("../src/lib/email/limits.ts"), from = (ip) => ({ kind: "notice", ip });
+  for (const daily of [100, 1000]) {
+    const { tally, ok } = take({}, from("a"), Array.from({ length: 30 }, (_, i) => `r${i}`), daily);
+    assert.equal(ok.filter(Boolean).length, caps(daily).notices / 5);
+    assert.deepEqual(take(tally, from("b"), ["r99"], daily).ok, [true]);
+  }
 });
 
 test("without an account nobody is emailed", async () => {

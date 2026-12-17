@@ -5,6 +5,7 @@ import { use, useEffect, useState } from "react";
 import { AccountDialog } from "@/components/account/account-dialog";
 import { SketchButton, SketchLink } from "@/components/sketch";
 import { useAccount } from "@/lib/account/client";
+import { browserHeader } from "@/lib/browser-id";
 import { importDraft, useDrafts } from "@/lib/drafts";
 import { useHydrated } from "@/lib/hooks";
 import { useLang, useUI } from "@/lib/locale";
@@ -25,7 +26,7 @@ export default function ImportPage({ params }: PageProps<"/e/[id]">) {
     const key = location.hash.slice(1);
     if (!key) return;
     const ac = new AbortController();
-    fetch(`/api/card/${id}`, { headers: { "x-edit-key": key }, signal: ac.signal })
+    fetch(`/api/card/${id}`, { headers: { "x-edit-key": key, ...browserHeader() }, signal: ac.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then(({ card, guests }) => router.replace(`/edit/${importDraft(id, key, card, guests)}`))
       .catch(() => !ac.signal.aborted && setFailed(true));

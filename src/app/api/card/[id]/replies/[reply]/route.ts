@@ -1,8 +1,10 @@
+import { after } from "next/server";
 import { z } from "zod";
 import { proofOf } from "@/lib/account/access.server";
 import { answer, done, fail, json } from "@/lib/account/route.server";
+import { tellReported } from "@/lib/email/notice.server";
 import { ReplyInput, type Card } from "@/lib/model";
-import { limited } from "@/lib/ratelimit.server";
+import { limited, networkOf } from "@/lib/ratelimit.server";
 import { THREAD, dropReply, readThread, repliesOn, reportReply, saveAnswer } from "@/lib/replies.server";
 import { loadCardForEdit } from "@/lib/store.server";
 
@@ -41,7 +43,10 @@ export async function POST(req: Request, ctx: Ctx) {
 export async function PUT(req: Request, ctx: Ctx) {
   const o = await owned(req, ctx);
   if (o instanceof Response) return o;
-  return (await reportReply(o.id, o.reply, "host")) ? done() : fail("gone", 404);
+  if (!(await reportReply(o.id, o.reply, "host"))) return fail("gone", 404);
+  const net = networkOf(req);
+  after(() => tellReported(o.id, o.reply, net));
+  return done();
 }
 
 /** The whole exchange goes, for both. */
