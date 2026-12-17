@@ -47,9 +47,15 @@ export function CardView({ card, shareUrl, selected, onSelect, quiet, todo, ghos
   const selRef = useRef<HTMLDivElement>(null);
   const ui = useUI();
 
-  // Keep the block being edited visible above the bottom sheet. Beside a side panel, nothing covers it.
+  // Keep the block being edited visible: in the middle of what the header and the bottom sheet leave free, or from
+  // its top if it's taller than that. Beside a side panel, nothing covers it.
   useEffect(() => {
-    selRef.current?.scrollIntoView({ behavior: "smooth", block: matchMedia("(min-width: 64rem)").matches ? "nearest" : "center" });
+    const el = selRef.current, sheet = document.querySelector<HTMLElement>("[data-panel][role=dialog]");
+    if (!el) return;
+    if (!sheet) { el.scrollIntoView({ behavior: "smooth", block: matchMedia("(min-width: 64rem)").matches ? "nearest" : "center" }); return; }
+    const box = el.getBoundingClientRect(), top = document.querySelector("header")?.offsetHeight ?? 0;
+    const free = innerHeight - sheet.offsetHeight - top; // its height, not where it is: it's still coming up
+    scrollBy({ top: box.top - top - Math.max(0, (free - box.height) / 2), behavior: "smooth" });
   }, [selected]);
 
   return (
