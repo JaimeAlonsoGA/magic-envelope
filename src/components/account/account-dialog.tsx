@@ -9,6 +9,7 @@ import { useLang } from "@/lib/locale";
 import { onBack } from "@/lib/native";
 import { ACCOUNT_TEXT } from "@/lib/ui-account";
 import { SketchButton } from "../sketch";
+import { Actions } from "../actions";
 import { Enter, textLink } from "./enter";
 import { PasskeyOffer } from "./passkey-offer";
 import { PickLetters } from "./pick-letters";
@@ -54,7 +55,7 @@ export function AccountDialog({ start = "account", onClose }: { start?: Step; on
   const again = (next: Step) => { then.current = next; setStep("again"); };
 
   const [head, body] = ((): [string, ReactNode] => {
-    if (step === "erased" || step === "erasing") return [a[step], <SketchButton key="x" onClick={onClose}>{a.close}</SketchButton>];
+    if (step === "erased" || step === "erasing") return [a[step], <SketchButton key="x" className="w-full" onClick={onClose}>{a.close}</SketchButton>];
     if (!me || !inside) return [me?.out ? a.out : a.open, (
       <div key="in" className="space-y-3">
         {!me?.out && <p className="text-muted">{a.why}</p>}
@@ -133,8 +134,8 @@ function Also({ onDone }: { onDone: () => void }) {
   return (
     <div className="space-y-3">
       <PickLetters label={a.onlyYours} list={list} picked={picked} onPick={setPicked} />
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-        <SketchButton tone="primary" seed="also" disabled={!picked.length} aria-disabled={busy} onClick={() => void save()}>{a.saveThese(picked.length)}</SketchButton>
+      <div className="space-y-1">
+        <SketchButton tone="primary" seed="also" className="w-full" disabled={!picked.length} aria-disabled={busy} onClick={() => void save()}>{a.saveThese(picked.length)}</SketchButton>
         <button type="button" className={textLink} onClick={onDone}>{a.leaveHere}</button>
       </div>
     </div>
@@ -159,10 +160,10 @@ function Leave({ onBack, onDone }: { onBack: () => void; onDone: () => void }) {
   return (
     <div className="space-y-3">
       <p className="text-muted">{a.leaveNote}</p>
-      <div className="grid gap-2">
-        <SketchButton tone="primary" seed="leave-clear" aria-disabled={busy} onClick={() => void go(true)}><span className="leading-tight">{a.leaveClear}</span></SketchButton>
-        <SketchButton seed="leave-keep" aria-disabled={busy} onClick={() => void go(false)}><span className="leading-tight">{a.leaveKeep}</span></SketchButton>
-      </div>
+      <Actions fill column>
+        <SketchButton tone="primary" seed="leave-clear" aria-disabled={busy} onClick={() => void go(true)}>{a.leaveClear}</SketchButton>
+        <SketchButton seed="leave-keep" aria-disabled={busy} onClick={() => void go(false)}>{a.leaveKeep}</SketchButton>
+      </Actions>
       <label className="flex min-h-11 cursor-pointer items-center gap-3"><input type="checkbox" className="h-5 w-5 shrink-0 accent-[var(--violet)]" checked={all} onChange={(e) => setAll(e.target.checked)} /> {a.everywhere}</label>
       {error && <p role="alert" className="text-wax">{a[error]}</p>}
       <Back onClick={onBack} />
@@ -186,8 +187,8 @@ function Erase({ onBack, onAgain, onDone }: { onBack: () => void; onAgain: () =>
       <p>{a.eraseWhat}</p>
       <p>{a.eraseLinks}</p>
       {failed && <p role="alert" className="text-wax">{a.failed}</p>}
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-        <SketchButton tone="wax" seed="erase" aria-disabled={busy} onClick={() => void go()}>{a.eraseYes}</SketchButton>
+      <div className="space-y-1">
+        <SketchButton tone="wax" seed="erase" className="w-full" aria-disabled={busy} onClick={() => void go()}>{a.eraseYes}</SketchButton>
         <Back onClick={onBack} />
       </div>
     </div>

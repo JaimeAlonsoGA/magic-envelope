@@ -108,11 +108,8 @@ export function Enter({ email: first = "", known = false, fixed = false, join = 
         </label>
       )}
       {said}
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-        <SketchButton type="submit" tone="primary" size="sm" className="min-h-11" seed="account-code" aria-disabled={busy}>{wait} {t.getCode}</SketchButton>
-        {passkey}
-        {!fixed && <PrivacyLink />}
-      </div>
+      <SketchButton type="submit" tone="primary" className="w-full" seed="account-code" aria-disabled={busy}>{wait} {t.getCode}</SketchButton>
+      <div className="flex flex-wrap items-center gap-x-5 empty:hidden">{passkey}{!fixed && <PrivacyLink />}</div>
     </form>
   );
 }

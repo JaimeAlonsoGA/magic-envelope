@@ -7,8 +7,6 @@ import { homePath, privacyPath } from "@/lib/paths";
 import { CONTACT, PRIVACY, RESPONSIBLE, UPDATED } from "@/lib/privacy";
 import { SITE_NAME } from "@/lib/seo";
 
-const Gap = ({ children }: { children: string }) => <mark className="rounded-sm border border-dashed border-wax bg-transparent px-1.5 font-bold text-wax">[{children}]</mark>;
-
 /** What is kept, where and for how long. Static: whether there are accounts is known when the site is built. */
 export function PrivacyPage({ lang }: { lang: Lang }) {
   const t = PRIVACY[lang], w = t.who;
@@ -28,8 +26,8 @@ export function PrivacyPage({ lang }: { lang: Lang }) {
           ))}
           <section>
             <h2 className={h2}>{w.h}</h2>
-            <p className="mb-3">{w.by} {RESPONSIBLE ?? <Gap>{w.noName}</Gap>}</p>
-            <p className="mb-3">{w.write} {CONTACT ? <a className="underline underline-offset-4" href={`mailto:${CONTACT}`}>{CONTACT}</a> : <Gap>{w.noContact}</Gap>}. {w.rights}</p>
+            <p className="mb-3">{w.by} {RESPONSIBLE[lang]}</p>
+            <p className="mb-3">{w.write} <a className="break-words underline underline-offset-4" href={`mailto:${CONTACT}`}>{CONTACT}</a>. {w.rights}</p>
           </section>
           <p className="mt-10 text-base text-muted">{t.updated}: <time dateTime={UPDATED}>{new Date(`${UPDATED}T12:00:00Z`).toLocaleDateString(lang, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}</time></p>
         </article>

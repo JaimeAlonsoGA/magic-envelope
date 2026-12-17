@@ -109,7 +109,7 @@ Nobody needs an account. Once an invitation is out there is one offer to save it
 - **Sessions**: an HttpOnly, SameSite=Strict cookie, kept as a hash, new every day; if an old one comes back the session ends. 90 days unused, a year at most. Every change needs our own `Origin`. Adding a passkey and deleting everything need a code or passkey from the last 15 minutes.
 - **Two devices** (`lib/account/merge.ts`): what only one changed is taken; guests are put together one by one; if both changed the invitation itself, the first to be saved keeps the link and the other stays as a copy, and both say so. Without a connection everything goes on in the browser and is saved later.
 - **Deleting everything** takes the published letters down too. If storage fails halfway, it goes on by itself (see "Cleaning up"). Only the account's random id is kept, so other browsers know to clear their copies.
-- **Privacy**: `/privacy` says all this to people (`lib/privacy.ts`). Keep it true. `RESPONSIBLE` and `CONTACT` are still to be filled in; until then the page shows the gaps and search engines are told to skip it.
+- **Privacy**: `/privacy` says all this to people (`lib/privacy.ts`). Keep it true. `RESPONSIBLE` and `CONTACT` say who answers for the data.
 
 ## Daily totals
 
@@ -167,6 +167,7 @@ src/lib/budget.server.ts  what a day may cost: one shared total for each thing t
 src/lib/verify.server.ts  "this address is mine": codes and passes, each for one purpose
 
 src/components/sketch.tsx         Excalidraw-style rough.js frames and buttons
+src/components/actions.tsx        Buttons that go together: one height side by side, one width in a column
 src/components/card/blocks.tsx    renderer per block type
 src/components/craft.tsx          wax seal, envelope art, envelope opener
 src/components/editor/            the one screen: invitation and envelope, with the panel that edits or invites

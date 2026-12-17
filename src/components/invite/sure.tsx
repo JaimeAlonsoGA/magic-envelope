@@ -30,8 +30,8 @@ function Sure({ label, icon, text, yes, className, go }: { label: string; icon: 
     <div className="space-y-2 rounded-lg bg-ink/[.035] p-3">
       <p className="leading-snug">{text}</p>
       {wrong && <p role="alert" className="text-wax">{wrong}</p>}
-      <div className="flex flex-wrap items-center gap-x-5">
-        <SketchButton size="sm" tone="wax" className="min-h-11" seed={label} aria-disabled={step === "busy"} onClick={() => void run()}>{yes}</SketchButton>
+      <div className="space-y-1">
+        <SketchButton size="sm" tone="wax" className="min-h-11 w-full" seed={label} aria-disabled={step === "busy"} onClick={() => void run()}>{yes}</SketchButton>
         <button type="button" className={textLink} onClick={() => setStep(null)}>{a.notNow}</button>
       </div>
     </div>

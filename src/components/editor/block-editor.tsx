@@ -20,6 +20,7 @@ import { parseWhen, whenTime } from "@/lib/when";
 import { imagePromptKey } from "../assistant";
 import { Stamp } from "../craft";
 import { SketchButton } from "../sketch";
+import { Actions } from "../actions";
 import { Choice, Field, Switch } from "./field";
 
 type Setter<T extends Block["type"]> = (patch: Partial<BlockOf<T>>) => void;
@@ -308,7 +309,7 @@ function DressEditor({ b, set }: { b: BlockOf<"dress">; set: Setter<"dress"> }) 
           ))}
         </ul>
       )}
-      <div className="flex flex-wrap gap-1.5">
+      <div className="grid grid-cols-2 gap-1.5">
         <SketchButton size="sm" disabled={full} onClick={() => add({ kind: "color", value: "#c9a26b" })}><Palette size={16} /> {ui.board.color}</SketchButton>
         <SketchButton size="sm" disabled={full} active={picking === "new"} onClick={() => setPicking(picking === "new" ? null : "new")}><Smile size={16} /> {ui.board.emoji}</SketchButton>
         <SketchButton size="sm" disabled={full} onClick={() => add({ kind: "text", value: "" })}><Type size={16} /> {ui.board.text}</SketchButton>
@@ -362,17 +363,17 @@ function ImageEditor({ b, set }: { b: BlockOf<"image">; set: Setter<"image"> }) 
 
       <Field kind="url" label={ui.linkUrl} value={b.src} onChange={(src) => set({ src })} />
 
-      <div className="flex flex-wrap gap-2">
+      <Actions fill>
         <SketchButton disabled={!!busy} onClick={() => photo("camera")}><Camera size={18} /> {ui.camera}</SketchButton>
         <SketchButton disabled={!!busy} onClick={() => photo("gallery")}>
           {busy === "photo" ? <Loader2 className="animate-spin" size={18} /> : <ImageIcon size={18} />} {ui.gallery}
         </SketchButton>
-      </div>
+      </Actions>
 
       <div className="space-y-3 border-t border-dashed border-ink/15 pt-4">
         <Field kind="long" name={ui.describeLabel} value={prompt} onChange={setPrompt} placeholder={ui.describe} maxLength={400} />
         {prompt.trim() && <Choice label={ui.illustrationStyle} value={style} onChange={setStyle} options={STYLES.map((s) => [s, ui.styles[s]])} />}
-        <SketchButton tone="primary" disabled={!!busy || prompt.trim().length < 3} onClick={() => run("ai", () => imagine(prompt, style, b.shape))}>
+        <SketchButton tone="primary" className="w-full" disabled={!!busy || prompt.trim().length < 3} onClick={() => run("ai", () => imagine(prompt, style, b.shape))}>
           {busy === "ai" ? <Loader2 className="animate-spin" size={18} /> : <Wand2 size={18} />} {busy === "ai" ? ui.imagining : ui.imagine}
         </SketchButton>
       </div>

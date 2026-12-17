@@ -37,7 +37,7 @@ export function GuestBox({ onAdd }: { onAdd: (more: Guest[]) => void }) {
   return (
     <div>
       <form className="flex flex-wrap items-end gap-x-2 gap-y-2" onSubmit={(e) => { e.preventDefault(); add(box.current?.value ?? ""); }}>
-        <div className="min-w-0 flex-[1_1_9rem]">
+        <div className="min-w-0 flex-[999_1_9rem]">
           <textarea ref={box} aria-label={t.ph} aria-invalid={bad || undefined} aria-describedby={bad ? hint : undefined} placeholder={t.ph} rows={Math.min(8, Math.max(1, lines))}
             autoComplete="off" autoCapitalize="words" autoCorrect="off" spellCheck={false} enterKeyHint="done" className="field block min-h-11 resize-none text-lg leading-snug"
             onChange={(e) => { setLines(e.target.value.split("\n").length); if (!e.target.value.trim()) setBad(false); }}
@@ -51,7 +51,7 @@ export function GuestBox({ onAdd }: { onAdd: (more: Guest[]) => void }) {
               add(text.trim() ? `${text}\n${pasted}` : pasted);
             }} />
         </div>
-        <SketchButton type="submit" tone="primary" seed="add-guest"><Plus size={18} aria-hidden /> {ui.invite.add}</SketchButton>
+        <SketchButton type="submit" tone="primary" seed="add-guest" className="grow"><Plus size={18} aria-hidden /> {ui.invite.add}</SketchButton>
       </form>
       {bad && <p id={hint} role="alert" className="mt-1 text-sm text-wax">{t.unread}</p>}
       {contacts && (

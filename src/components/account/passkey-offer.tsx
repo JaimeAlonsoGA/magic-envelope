@@ -18,7 +18,7 @@ export function PasskeyOffer({ onAgain, small = false }: { onAgain?: () => void;
   return (
     <div className="space-y-1">
       {!small && <p>{a.noCode}. <span className="text-muted">{a.passkeyWhy}</span></p>}
-      <SketchButton size="sm" className="min-h-11" seed="passkey" onClick={add}><Fingerprint size={18} aria-hidden /> {a.addPasskey}</SketchButton>
+      <SketchButton size="sm" className="min-h-11 w-full" seed="passkey" onClick={add}><Fingerprint size={18} aria-hidden /> {a.addPasskey}</SketchButton>
       {said}
     </div>
   );

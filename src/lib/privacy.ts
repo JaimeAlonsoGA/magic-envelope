@@ -4,22 +4,18 @@
  */
 import type { Lang } from "./model";
 
-/**
- * TO COMPLETE before publishing: who answers for this data (a name and a country, or a company) and an address
- * people can write to. While either is missing, the page shows the gap and asks search engines to skip it.
- */
-export const RESPONSIBLE: string | null = null;
-export const CONTACT: string | null = null;
-export const COMPLETE = !!(RESPONSIBLE && CONTACT);
+/** Who answers for this data, and where people can write to them. Public, on purpose. */
+export const RESPONSIBLE: Record<Lang, string> = { es: "Cloudcom, España", en: "Cloudcom, Spain", fr: "Cloudcom, Espagne", pt: "Cloudcom, Espanha", it: "Cloudcom, Spagna", de: "Cloudcom, Spanien" };
+export const CONTACT = "alonsog.jaime@gmail.com";
 /** The day these words last changed. */
-export const UPDATED = "2026-12-16";
+export const UPDATED = "2026-12-17";
 
 /** `account`: only where there are accounts. */
 type Section = { h: string; p: string[]; account?: true };
 type Page = {
   title: string; intro: string; updated: string;
   sections: Section[];
-  who: { h: string; by: string; write: string; rights: string; noName: string; noContact: string };
+  who: { h: string; by: string; write: string; rights: string };
 };
 
 const en: Page = {
@@ -34,7 +30,7 @@ const en: Page = {
     { h: "If you save to your email", account: true, p: ["Your invitations, lists of guests with their phones and emails, and replies are stored in your account. Your email and your guest lists are encrypted. We don't sell them or write to your guests unless you send it.", "A cookie keeps you signed in, for 90 days without use at most. If you add a passkey, we keep only its public part. Another cookie, for a year, remembers that your email already got in from this browser, so nobody can use up your codes.", "“Delete everything” erases it all and the links you've sent stop working. If something fails halfway, it goes on by itself. Backups of the database forget it within 7 days. Emails and messages already sent stay with whoever received them.", "A picture you uploaded from another device and never used goes within about 90 days."] },
     { h: "Who else is involved", p: ["Vercel counts visits without cookies and without the address of any invitation.", "An invitation can include a Google map, or YouTube, Spotify or SoundCloud. Opening it connects to them, with their own rules. Emoji pictures come from jsDelivr."] },
   ],
-  who: { h: "Who is responsible", by: "Responsible:", write: "To ask for, correct or delete your data, write to", rights: "You can also complain to your country's data protection authority.", noName: "To complete: name and country", noContact: "To complete: contact address" },
+  who: { h: "Who is responsible", by: "Responsible:", write: "To ask for, correct or delete your data, write to", rights: "You can also complain to your country's data protection authority." },
 };
 
 const es: Page = {
@@ -49,7 +45,7 @@ const es: Page = {
     { h: "Si guardas con tu email", account: true, p: ["Tus invitaciones, tus listas de invitados con sus teléfonos y emails, y las respuestas se guardan en tu cuenta. Tu email y tus listas van cifrados. No los vendemos, y nadie escribe a tus invitados si no lo envías tú.", "Una cookie mantiene tu sesión, como mucho 90 días sin usarla. Si añades una llave de acceso, solo guardamos su parte pública. Otra cookie recuerda durante un año que tu email ya entró desde este navegador, para que nadie pueda gastar tus códigos.", "«Borrar todo» lo elimina todo y los enlaces que enviaste dejan de funcionar. Si algo falla a medias, sigue solo. Las copias de seguridad de la base de datos lo olvidan en 7 días como máximo. Los emails y mensajes ya enviados se quedan con quien los recibió.", "Una foto que subiste desde otro dispositivo y no usaste se borra en unos 90 días."] },
     { h: "Quién más interviene", p: ["Vercel cuenta las visitas sin cookies y sin la dirección de ninguna invitación.", "Una invitación puede llevar un mapa de Google, o YouTube, Spotify o SoundCloud. Al abrirla se conecta con ellos, que tienen sus propias normas. Los dibujos de los emojis vienen de jsDelivr."] },
   ],
-  who: { h: "Quién es responsable", by: "Responsable:", write: "Para pedir, corregir o borrar tus datos, escribe a", rights: "También puedes reclamar ante la autoridad de protección de datos de tu país.", noName: "Por completar: nombre y país", noContact: "Por completar: dirección de contacto" },
+  who: { h: "Quién es responsable", by: "Responsable:", write: "Para pedir, corregir o borrar tus datos, escribe a", rights: "También puedes reclamar ante la autoridad de protección de datos de tu país." },
 };
 
 const fr: Page = {
@@ -64,7 +60,7 @@ const fr: Page = {
     { h: "Si vous enregistrez avec votre e-mail", account: true, p: ["Vos invitations, vos listes d’invités avec téléphones et e-mails, et les réponses sont gardées dans votre compte. Votre e-mail et vos listes sont chiffrés. Nous ne les vendons pas, et personne n’écrit à vos invités si ce n’est pas vous qui envoyez.", "Un cookie garde votre session ouverte, 90 jours au plus sans l’utiliser. Si vous ajoutez une clé d’accès, nous n’en gardons que la partie publique. Un autre cookie retient pendant un an que votre e-mail est déjà entré depuis ce navigateur, pour que personne n’épuise vos codes.", "« Tout supprimer » efface tout et les liens envoyés ne fonctionnent plus. Si quelque chose échoue en route, cela reprend tout seul. Les sauvegardes de la base de données l’oublient en 7 jours au plus. Les e-mails et messages déjà envoyés restent chez ceux qui les ont reçus.", "Une photo envoyée depuis un autre appareil et jamais utilisée est effacée dans les 90 jours environ."] },
     { h: "Qui d’autre intervient", p: ["Vercel compte les visites sans cookies et sans l’adresse d’aucune invitation.", "Une invitation peut contenir une carte Google, ou YouTube, Spotify ou SoundCloud. L’ouvrir vous connecte à eux, avec leurs propres règles. Les dessins des emojis viennent de jsDelivr."] },
   ],
-  who: { h: "Qui est responsable", by: "Responsable :", write: "Pour demander, corriger ou effacer vos données, écrivez à", rights: "Vous pouvez aussi saisir l’autorité de protection des données de votre pays.", noName: "À compléter : nom et pays", noContact: "À compléter : adresse de contact" },
+  who: { h: "Qui est responsable", by: "Responsable :", write: "Pour demander, corriger ou effacer vos données, écrivez à", rights: "Vous pouvez aussi saisir l’autorité de protection des données de votre pays." },
 };
 
 const pt: Page = {
@@ -79,7 +75,7 @@ const pt: Page = {
     { h: "Se você salva com seu e-mail", account: true, p: ["Seus convites, suas listas de convidados com telefones e e-mails, e as respostas ficam na sua conta. Seu e-mail e suas listas são criptografados. Não vendemos nada disso, e ninguém escreve aos seus convidados se você não enviar.", "Um cookie mantém você conectado, no máximo 90 dias sem uso. Se você adiciona uma chave de acesso, guardamos só a parte pública. Outro cookie lembra por um ano que seu e-mail já entrou por este navegador, para que ninguém gaste seus códigos.", "“Excluir tudo” elimina tudo e os links que você enviou param de funcionar. Se algo falhar no meio, continua sozinho. Os backups do banco de dados esquecem em no máximo 7 dias. E-mails e mensagens já enviados ficam com quem recebeu.", "Uma foto enviada de outro aparelho e nunca usada é apagada em uns 90 dias."] },
     { h: "Quem mais participa", p: ["A Vercel conta as visitas sem cookies e sem o endereço de nenhum convite.", "Um convite pode ter um mapa do Google, ou YouTube, Spotify ou SoundCloud. Ao abrir, ele se conecta a eles, que têm suas próprias regras. Os desenhos dos emojis vêm do jsDelivr."] },
   ],
-  who: { h: "Quem é responsável", by: "Responsável:", write: "Para pedir, corrigir ou apagar seus dados, escreva para", rights: "Você também pode reclamar à autoridade de proteção de dados do seu país.", noName: "A completar: nome e país", noContact: "A completar: endereço de contato" },
+  who: { h: "Quem é responsável", by: "Responsável:", write: "Para pedir, corrigir ou apagar seus dados, escreva para", rights: "Você também pode reclamar à autoridade de proteção de dados do seu país." },
 };
 
 const it: Page = {
@@ -94,7 +90,7 @@ const it: Page = {
     { h: "Se salvi con la tua email", account: true, p: ["I tuoi inviti, gli elenchi degli ospiti con telefoni ed email, e le risposte sono conservati nel tuo account. La tua email e i tuoi elenchi sono cifrati. Non li vendiamo, e nessuno scrive ai tuoi ospiti se non sei tu a inviare.", "Un cookie ti tiene connesso, al massimo 90 giorni senza usarlo. Se aggiungi una passkey, conserviamo solo la sua parte pubblica. Un altro cookie ricorda per un anno che la tua email è già entrata da questo browser, così nessuno può esaurire i tuoi codici.", "«Elimina tutto» cancella ogni cosa e i link che hai inviato smettono di funzionare. Se qualcosa si blocca a metà, riprende da solo. I backup del database lo dimenticano entro 7 giorni. Le email e i messaggi già inviati restano a chi li ha ricevuti.", "Una foto caricata da un altro dispositivo e mai usata viene cancellata entro circa 90 giorni."] },
     { h: "Chi altro è coinvolto", p: ["Vercel conta le visite senza cookie e senza l’indirizzo di nessun invito.", "Un invito può contenere una mappa di Google, o YouTube, Spotify o SoundCloud. Aprendolo ci si collega a loro, che hanno regole proprie. I disegni delle emoji arrivano da jsDelivr."] },
   ],
-  who: { h: "Chi è responsabile", by: "Responsabile:", write: "Per chiedere, correggere o cancellare i tuoi dati, scrivi a", rights: "Puoi anche rivolgerti all’autorità per la protezione dei dati del tuo Paese.", noName: "Da completare: nome e Paese", noContact: "Da completare: indirizzo di contatto" },
+  who: { h: "Chi è responsabile", by: "Responsabile:", write: "Per chiedere, correggere o cancellare i tuoi dati, scrivi a", rights: "Puoi anche rivolgerti all’autorità per la protezione dei dati del tuo Paese." },
 };
 
 const de: Page = {
@@ -109,7 +105,7 @@ const de: Page = {
     { h: "Wenn du mit deiner E-Mail speicherst", account: true, p: ["Deine Einladungen, deine Gästelisten mit Telefonnummern und E-Mails und die Antworten liegen in deinem Konto. Deine E-Mail und deine Listen sind verschlüsselt. Wir verkaufen sie nicht, und niemand schreibt deinen Gästen, wenn du es nicht sendest.", "Ein Cookie hält dich angemeldet, höchstens 90 Tage ohne Nutzung. Von einem Passkey speichern wir nur den öffentlichen Teil. Ein weiteres Cookie merkt sich ein Jahr lang, dass deine E-Mail sich in diesem Browser schon angemeldet hat, damit niemand deine Codes aufbrauchen kann.", "„Alles löschen“ entfernt alles, und verschickte Links funktionieren nicht mehr. Bleibt etwas auf halbem Weg stehen, geht es von selbst weiter. Sicherungen der Datenbank vergessen es nach höchstens 7 Tagen. Schon gesendete E-Mails und Nachrichten bleiben bei den Empfängern.", "Ein Bild, das du von einem anderen Gerät hochgeladen und nie benutzt hast, wird nach etwa 90 Tagen gelöscht."] },
     { h: "Wer noch beteiligt ist", p: ["Vercel zählt Besuche ohne Cookies und ohne die Adresse einer Einladung.", "Eine Einladung kann eine Google-Karte, YouTube, Spotify oder SoundCloud enthalten. Beim Öffnen verbindet sie sich mit ihnen, und es gelten deren Regeln. Die Emoji-Bilder kommen von jsDelivr."] },
   ],
-  who: { h: "Wer verantwortlich ist", by: "Verantwortlich:", write: "Um deine Daten anzufragen, zu ändern oder zu löschen, schreib an", rights: "Du kannst dich auch bei der Datenschutzbehörde deines Landes beschweren.", noName: "Noch zu ergänzen: Name und Land", noContact: "Noch zu ergänzen: Kontaktadresse" },
+  who: { h: "Wer verantwortlich ist", by: "Verantwortlich:", write: "Um deine Daten anzufragen, zu ändern oder zu löschen, schreib an", rights: "Du kannst dich auch bei der Datenschutzbehörde deines Landes beschweren." },
 };
 
 export const PRIVACY: Record<Lang, Page> = { en, es, fr, pt, it, de };

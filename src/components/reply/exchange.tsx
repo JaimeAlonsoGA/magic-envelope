@@ -12,6 +12,7 @@ import type { Draft, SendResult } from "@/lib/replying";
 import { REPLY_TEXT } from "@/lib/ui-reply";
 import { Reveal } from "../card/reveal";
 import { slug, useLetterImages } from "../export-stage";
+import { Actions } from "../actions";
 import { SketchButton, SketchLink } from "../sketch";
 import { Writer } from "./writer";
 
@@ -42,13 +43,13 @@ export function Exchange({ letters, me, lang, back, backLabel, canWrite, draft, 
       <h1 className="sr-only">{mine ? t.yours : t.from(name)}</h1>
       <Reveal key={at} card={now.card} shareUrl="" tools={
         <div className="flex w-full flex-col items-center gap-3">
-          <div className="flex flex-wrap items-center justify-center gap-2">
+          <Actions>
             {turn && <SketchButton tone="primary" seed="answer" onClick={() => setWriting(draft())}><PenLine size={18} aria-hidden /> {me === "host" ? t.answer : t.reply}</SketchButton>}
+            <SketchLink href={back} seed="back"><ArrowLeft size={18} aria-hidden /> {backLabel}</SketchLink>
             <SketchButton size="icon" seed="keep" aria-label={t.keep} title={t.keep} disabled={busy} onClick={() => void render(now.card, location.origin, undefined, "jpeg").then((b) => saveFile(`${slug(name)}.jpg`, b)).catch(() => {})}>
               {busy ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <Download size={18} aria-hidden />}
             </SketchButton>
-            <SketchLink href={back} seed="back"><ArrowLeft size={18} aria-hidden /> {backLabel}</SketchLink>
-          </div>
+          </Actions>
           {letters.length > 1 && (
             <ul aria-label={t.letters} className="flex flex-wrap justify-center gap-x-4 font-hand">
               {letters.map((l, i) => (

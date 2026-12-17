@@ -138,8 +138,8 @@ function Sign({ mail, sign }: { mail: Email; sign: string }) {
       </div>
       <p id={`${uid}-why`} className="text-sm text-muted">{t.yourEmailWhy}</p>
       {said}
+      <SketchButton type="submit" tone="primary" className="w-full" seed="code" aria-disabled={checking}>{wait} {t.getCode}</SketchButton>
       <div className="flex flex-wrap items-center gap-x-4">
-        <SketchButton type="submit" tone="primary" size="sm" className="min-h-11" seed="code" aria-disabled={checking}>{wait} {t.getCode}</SketchButton>
         <button type="button" className={link} onClick={mail.cancel}>{t.stopRun}</button>
         <PrivacyLink />
       </div>

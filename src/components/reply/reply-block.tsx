@@ -10,6 +10,7 @@ import type { Card } from "@/lib/model";
 import { onePerson, signedBy } from "@/lib/reply";
 import { keepFor, keptFor, sendReply, useExchange, type Draft, type Link as LetterLink } from "@/lib/replying";
 import { REPLY_TEXT } from "@/lib/ui-reply";
+import { Actions } from "../actions";
 
 const Writer = dynamic(() => import("./writer").then((m) => m.Writer), { ssr: false });
 
@@ -32,10 +33,10 @@ export function ReplyBlock({ card, guestName, link, open: taking, action }: {
       {last?.from === "host" ? (
         <div className="space-y-3">
           <p>{t.answered(onePerson(last.card.blocks.find((b) => b.type === "signature")?.text ?? ""))}</p>
-          <Link href={mine!} {...action}><MailOpen size={17} aria-hidden /> {t.open}</Link>
+          <Actions column><Link href={mine!} {...action}><MailOpen size={17} aria-hidden /> {t.open}</Link></Actions>
         </div>
       ) : last ? <p role="status">{t.replied} <Link href={mine!} className="inline-flex min-h-11 items-center underline decoration-dotted underline-offset-4 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-current">{t.yours}</Link></p>
-        : taking && <button type="button" {...action} onClick={start}><PenLine size={17} aria-hidden /> {begun ? t.edit : t.reply}</button>}
+        : taking && <Actions column><button type="button" {...action} onClick={start}><PenLine size={17} aria-hidden /> {begun ? t.edit : t.reply}</button></Actions>}
       {writing && createPortal(
         <Writer guest card={card} lang={card.lang} to={to} draft={writing} onKeep={(d) => link && keepFor(link, { draft: d })} onSend={link && ((d) => sendReply(link, d))}
           onClose={(sent) => { setWriting(null); if (sent) void load(); }} />, document.body)}

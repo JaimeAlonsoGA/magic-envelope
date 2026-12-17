@@ -97,7 +97,7 @@ const SIZE: Record<Size, string> = {
   sm: "min-h-9 px-3 py-1 text-base",
   md: "min-h-11 px-4 py-2 text-lg",
   lg: "min-h-14 px-6 py-3 text-xl",
-  icon: "h-11 w-11 p-0",
+  icon: "h-11 w-11 shrink-0 p-0",
 };
 const TONE: Record<Tone, { stroke: string; fill?: string }> = {
   plain: { stroke: "var(--ink)" },
@@ -107,13 +107,16 @@ const TONE: Record<Tone, { stroke: string; fill?: string }> = {
 
 type Common = { shape?: Shape; seed?: string; tone?: Tone; size?: Size; active?: boolean; children: ReactNode; className?: string };
 
+/** Words that don't fit go to another line, inside the frame. */
+const LABEL = "relative inline-flex min-w-0 max-w-full items-center gap-2 break-words text-center [&>svg]:shrink-0";
+
 function useSketch<T extends HTMLElement>({ shape = "rect", seed, tone = "plain", size = "md", active, className = "" }: Omit<Common, "children">) {
   const [ref, { w, h }] = useSize<T>();
   const auto = useId();
   const t = TONE[tone];
   const fill = active ? "var(--highlight)" : t.fill;
   const frame = <RoughFrame w={w} h={h} shape={shape} seed={seed ?? auto} stroke={t.stroke} fill={fill} fillStyle={active ? "solid" : "hachure"} />;
-  const cls = `group/sb relative inline-flex select-none items-center justify-center gap-2 font-hand leading-none transition-[transform,background-color] duration-150 ease-out
+  const cls = `group/sb relative inline-flex max-w-full select-none items-center justify-center gap-2 font-hand leading-tight transition-[transform,background-color] duration-150 ease-out
     rounded-md hover:bg-ink/[.04] active:scale-[.97] disabled:pointer-events-none disabled:opacity-40
     focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-dashed focus-visible:outline-violet
     ${SIZE[size]} ${className}`;
@@ -123,9 +126,9 @@ function useSketch<T extends HTMLElement>({ shape = "rect", seed, tone = "plain"
 export function SketchButton({ shape, seed, tone, size, active, className, children, onClick, type = "button", ...rest }: Common & ButtonHTMLAttributes<HTMLButtonElement>) {
   const { ref, frame, cls } = useSketch<HTMLButtonElement>({ shape, seed, tone, size, active, className });
   return (
-    <button ref={ref} type={type} className={cls} aria-pressed={rest.role ? undefined : active} onClick={(e) => { haptic(); onClick?.(e); }} {...rest}>
+    <button ref={ref} type={type} data-size={size} className={cls} aria-pressed={rest.role ? undefined : active} onClick={(e) => { haptic(); onClick?.(e); }} {...rest}>
       {frame}
-      <span className="relative inline-flex items-center gap-2">{children}</span>
+      <span className={LABEL}>{children}</span>
     </button>
   );
 }
@@ -133,10 +136,10 @@ export function SketchButton({ shape, seed, tone, size, active, className, child
 /** Same look as SketchButton, but a real link (internal → next/link, external → new tab). */
 export function SketchLink({ href, external, file, onClick, shape, seed, tone, size, active, className, children, ...rest }: Common & { href: string; external?: boolean; file?: boolean; onClick?: MouseEventHandler<HTMLAnchorElement>; "aria-label"?: string; title?: string; "data-delivers"?: boolean }) {
   const { ref, frame, cls } = useSketch<HTMLAnchorElement>({ shape, seed, tone, size, active, className });
-  const body = (<>{frame}<span className="relative inline-flex items-center gap-2">{children}</span></>);
+  const body = (<>{frame}<span className={LABEL}>{children}</span></>);
   // file: same-origin download; the server's Content-Disposition sets the filename. external: leave the site.
-  if (file || external) return <a ref={ref} href={href} className={cls} onClick={onClick} {...(file ? {} : { target: "_blank", rel: "noopener noreferrer" })} {...rest}>{body}</a>;
-  return <Link ref={ref} href={href} className={cls} onClick={onClick} {...rest}>{body}</Link>;
+  if (file || external) return <a ref={ref} href={href} data-size={size} className={cls} onClick={onClick} {...(file ? {} : { target: "_blank", rel: "noopener noreferrer" })} {...rest}>{body}</a>;
+  return <Link ref={ref} href={href} data-size={size} className={cls} onClick={onClick} {...rest}>{body}</Link>;
 }
 
 /** A single hand-drawn stroke under/through content (wordmarks, emphasis). Deterministic per seed. */

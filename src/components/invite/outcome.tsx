@@ -23,9 +23,9 @@ export function Outcome({ d, where, error = null }: { d: Delivery; where: string
       {d.busy === where && <p className="flex min-h-9 items-center gap-2 pt-1 text-sm text-muted"><Loader2 size={15} className="animate-spin" aria-hidden /> {ui.invite.creating}</p>}
       {d.failed === where && <p className="pt-2 text-wax">{text(error)}</p>}
       {r && (
-        <p className="pop flex flex-wrap items-center gap-x-3 gap-y-1 pt-2">
-          {ui.invite.ready}
-          <SketchButton size="sm" tone="wax" className="min-h-11" onClick={r.run}>
+        <p className="pop space-y-1 pt-2">
+          <span className="block">{ui.invite.ready}</span>
+          <SketchButton size="sm" tone="wax" className="min-h-11 w-full" onClick={r.run}>
             {r.kind === "copy" ? <Copy size={16} aria-hidden /> : r.kind === "open" ? <MessageCircle size={16} aria-hidden /> : <Share2 size={16} aria-hidden />}
             {r.kind === "copy" ? ui.copy : r.kind === "open" ? ui.invite.open(r.via === "email" ? ui.invite.email : "WhatsApp") : ui.invite.share}
           </SketchButton>

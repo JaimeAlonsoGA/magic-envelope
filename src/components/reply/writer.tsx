@@ -15,6 +15,7 @@ import { RADIUS, styleVars } from "@/lib/styles";
 import { REPLY_TEXT } from "@/lib/ui-reply";
 import { FrameLayer, TextureLayer } from "../card/frame";
 import { slug, useLetterImages } from "../export-stage";
+import { Actions } from "../actions";
 import { SketchButton } from "../sketch";
 import { StylePicker } from "../style-picker";
 import { over } from "./over";
@@ -138,12 +139,12 @@ export function Writer({ to, card, lang, draft, onKeep, onSend, onClose, guest }
           <Sealing card={letter} away={step === "away"}>
             {step !== "away" && <>
               <div role="alert" className="empty:hidden">{error && error !== "needText" && error !== "needName" && t.error[error]}</div>
-              <div className="flex flex-wrap items-center justify-center gap-3">
-                <SketchButton seed="more" aria-disabled={step === "sending"} onClick={() => { if (step === "sealed") { setError(null); setStep("write"); } }}>{t.edit}</SketchButton>
+              <Actions className="gap-3">
+                <SketchButton size="lg" seed="more" aria-disabled={step === "sending"} onClick={() => { if (step === "sealed") { setError(null); setStep("write"); } }}>{t.edit}</SketchButton>
                 <SketchButton tone="primary" size="lg" seed="send" aria-disabled={step === "sending"} onClick={() => { if (step === "sealed") void send(); }}>
                   {step === "sending" ? <Loader2 size={20} className="animate-spin" aria-hidden /> : <Send size={20} aria-hidden />} {step === "sending" ? t.sending : t.send}
                 </SketchButton>
-              </div>
+              </Actions>
               <p className="text-base">{t.only(one)}</p>
             </>}
           </Sealing>
@@ -154,10 +155,10 @@ export function Writer({ to, card, lang, draft, onKeep, onSend, onClose, guest }
               <p className="text-3xl font-bold">{onSend ? t.sent : t.demo}</p>
               {onSend && guest && <p className="text-lg">{t.sentOnly(one)}</p>}
             </div>
-            <div className="flex flex-wrap justify-center gap-3">
+            <Actions className="gap-3">
               <SketchButton seed="keep" disabled={drawing} onClick={() => void download().catch(() => {})}>{drawing ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <Download size={18} aria-hidden />} {t.keep}</SketchButton>
               <SketchButton tone="primary" seed="done" onClick={close}>{t.done}</SketchButton>
-            </div>
+            </Actions>
             {guest && onSend && <QuietLink href={homePath(lang)}>{t.own}</QuietLink>}
           </div>
         )}

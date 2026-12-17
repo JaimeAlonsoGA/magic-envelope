@@ -10,6 +10,7 @@ import { NOTE_MAX, NoteText, RSVP_NAME_MAX, RsvpName, type BlockOf, type Card, t
 import { copy, haptic, openOutbound, prefersApp } from "@/lib/native";
 import { linksHere } from "@/lib/replying";
 import { REPLY_TEXT } from "@/lib/ui-reply";
+import { Actions } from "../actions";
 
 /** The letter, and whose personal link this is. `messagesHost`: a letter from before answers were kept for the host, who waits for them as messages. `replies`: letters and notes are taken through it. */
 export type RsvpKey = { id: string; g?: string; messagesHost?: boolean; replies?: boolean };
@@ -132,7 +133,7 @@ export function RsvpForm({ b, g, card, title, guestName, rsvpKey, action, inputC
           <form className="mx-auto max-w-xs space-y-2 text-left" onSubmit={(e) => { e.preventDefault(); const n = NoteText.safeParse(new FormData(e.currentTarget).get("note")); void send(chosen[0], { words: n.success ? n.data : "" }); }}>
             <label htmlFor={`${inputId}-note`} className="block text-[.9em] opacity-80">{r.note}</label>
             <textarea id={`${inputId}-note`} name="note" rows={3} autoFocus maxLength={NOTE_MAX} defaultValue={note} className={`${inputClass} resize-none`} />
-            <div className="text-center"><button type="submit" {...action}>{r.saveNote}</button></div>
+            <Actions column><button type="submit" {...action}>{r.saveNote}</button></Actions>
           </form>
         )}
         {!noting && note && <p className="whitespace-pre-line break-words italic">{note}</p>}
@@ -156,13 +157,13 @@ export function RsvpForm({ b, g, card, title, guestName, rsvpKey, action, inputC
           {needName && <p id={`${inputId}-need`} role="alert" className="mt-1 text-[.9em]">{t.needName}</p>}
         </div>
       )}
-      <div role="group" aria-labelledby={`${inputId}-ask`} className="flex flex-wrap justify-center gap-2">
+      <Actions role="group" aria-labelledby={`${inputId}-ask`}>
         {opts.map(([a, label, icon]) => (
           <button key={a} type="button" {...action} aria-pressed={answer === a} disabled={state === "saving"} onClick={() => void send(a)}>
             {state === "saving" && answer === a ? <Loader2 size={16} className="animate-spin" aria-hidden /> : icon}{label}
           </button>
         ))}
-      </div>
+      </Actions>
       <div role="status" className="empty:hidden">
         {state === "saving" && t.saving}
         {state === "full" && <><p>{t.full}</p>{write}</>}

@@ -549,11 +549,14 @@ test("without a database it's the app of always, and offers nothing", async ({ p
 /* ───────────── Privacy ───────────── */
 
 test("the privacy page, in six languages, linked from the footer", async ({ page }) => {
-  for (const [p, h1, gap] of [["/privacy", "Privacy", "To complete"], ["/es/privacidad", "Privacidad", "Por completar"], ["/fr/confidentialite", "Confidentialité", "À compléter"], ["/pt/privacidade", "Privacidade", "A completar"], ["/it/privacy", "Privacy", "Da completare"], ["/de/datenschutz", "Datenschutz", "Noch zu ergänzen"]]) {
+  for (const [p, h1, who] of [["/privacy", "Privacy", "Cloudcom, Spain"], ["/es/privacidad", "Privacidad", "Cloudcom, España"], ["/fr/confidentialite", "Confidentialité", "Cloudcom, Espagne"], ["/pt/privacidade", "Privacidade", "Cloudcom, Espanha"], ["/it/privacy", "Privacy", "Cloudcom, Spagna"], ["/de/datenschutz", "Datenschutz", "Cloudcom, Spanien"]]) {
     await page.goto(p);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(h1);
-    await expect(page.getByText(gap)).toHaveCount(2);
-    await expect(page.locator("meta[name=robots]")).toHaveAttribute("content", /noindex/);
+    await expect(page.locator("article").getByText(who)).toBeVisible();
+    await expect(page.locator("article a[href^='mailto:']")).toHaveText(/^\S+@\S+\.\w+$/);
+    await expect(page.locator("article mark")).toHaveCount(0);
+    await expect(page.locator("meta[name=robots][content*=noindex]")).toHaveCount(0);
+    expect(await (await page.request.get("/sitemap.xml")).text()).toContain(`${p}</loc>`);
     await expect(page.locator("footer").getByRole("link", { name: h1 })).toHaveAttribute("href", p);
     await noSideScroll(page);
   }

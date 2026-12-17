@@ -60,8 +60,8 @@ export function LockLinks({ draft, className }: { draft: Draft; className: strin
     <div className="space-y-2 rounded-lg bg-ink/[.035] p-3">
       <p className="leading-snug">{a.lockSure}</p>
       {step === "failed" && <p role="alert" className="text-wax">{a.failed}</p>}
-      <div className="flex flex-wrap items-center gap-x-5">
-        <SketchButton size="sm" tone="wax" className="min-h-11" seed="lock" aria-disabled={step === "busy"} onClick={() => { if (step !== "busy") void go(); }}>{a.lockYes}</SketchButton>
+      <div className="space-y-1">
+        <SketchButton size="sm" tone="wax" className="min-h-11 w-full" seed="lock" aria-disabled={step === "busy"} onClick={() => { if (step !== "busy") void go(); }}>{a.lockYes}</SketchButton>
         <button type="button" className={textLink} onClick={() => setStep(null)}>{a.notNow}</button>
       </div>
     </div>
