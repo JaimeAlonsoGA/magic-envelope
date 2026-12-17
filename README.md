@@ -125,7 +125,7 @@ Nobody needs an account. Once an invitation is out there is one offer to save it
 
 ## Answering with a letter, and who opened it
 
-A letter without an RSVP brings a Reply button (a `reply` block: nothing to set, removable). Whoever reads it writes back on the same paper, with no account, and can be answered the same way. Parties and events keep the RSVP, with an optional note. Letters published before this don't change until their owner adds the block. It needs `ACCOUNT_SECRET`, with or without a database: without it nothing is taken and the button isn't shown.
+A letter without an RSVP brings a Reply button (a `reply` block: nothing to set, removable). Whoever reads it writes back on the same paper, with no account, and can be answered the same way. Parties and events keep the RSVP, with an optional note. Letters published before this don't change until their owner adds the block. Parties from when answers went out as messages have no note either: the message has room for it. It needs `ACCOUNT_SECRET`, with or without a database: without it nothing is taken and the button isn't shown.
 
 - **Who can read**: the letter's owner (edit key, or its account) reads everything. Whoever wrote reads their own exchange, and only in the browser they wrote from: it keeps a random token, and we keep its hash. The link alone never shows that anybody replied. Clearing that browser loses the way back; there is no other.
 - **A forwarded personal link**: whoever gets it can open the letter and write, and it arrives marked as through that person's link. They can't read, change or replace what the first one wrote; the owner sees two exchanges. The same goes for notes. The RSVP answer itself is one per personal link, so there the last one counts, as before.

@@ -53,5 +53,5 @@ export default async function CardPage({ params, searchParams }: PageProps<"/c/[
   const data = await get(id, g);
   if (!data) notFound();
   const shareUrl = `${SITE_URL}/c/${id}${data.guestId ? `?g=${g}` : ""}`;
-  return <div lang={data.card.lang}><Reveal card={data.card} guestName={data.guestName} shareUrl={shareUrl} print={sp.print === "1"} rsvpKey={{ id, g: data.guestId, replies: repliesOn() && !data.closed }} /></div>;
+  return <div lang={data.card.lang}><Reveal card={data.card} guestName={data.guestName} shareUrl={shareUrl} print={sp.print === "1"} rsvpKey={{ id, g: data.guestId, messagesHost: data.messagesHost, replies: repliesOn() && !data.closed }} /></div>;
 }

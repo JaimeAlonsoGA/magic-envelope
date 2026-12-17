@@ -15,8 +15,8 @@ import { share } from "@/lib/native";
 import { tellOpened } from "@/lib/replying";
 import { EnvelopeOpener, LAYER, POCKET } from "../craft";
 import { SketchButton, SketchLink } from "../sketch";
-import type { GuestLink } from "./blocks";
 import { CardView } from "./card-view";
+import type { RsvpKey } from "./rsvp";
 
 /* ───────────── The opening ─────────────
  * ONE sheet of paper from start to end: the letter on the page *is* the paper in the envelope. It is
@@ -188,7 +188,7 @@ function GuestRate({ g }: { g: ReturnType<typeof t>["guest"] }) {
   );
 }
 
-export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, bare = false, rsvpKey, tools }: { card: Card; guestName?: string; shareUrl: string; print?: boolean; ownerHref?: string; bare?: boolean; rsvpKey?: GuestLink; tools?: ReactNode }) {
+export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, bare = false, rsvpKey, tools }: { card: Card; guestName?: string; shareUrl: string; print?: boolean; ownerHref?: string; bare?: boolean; rsvpKey?: RsvpKey; tools?: ReactNode }) {
   // sealed: letter hidden · ready: the letter waits in the pocket, behind the closed flap · opening · open
   const [phase, setPhase] = useState<"sealed" | "ready" | "opening" | "open">(print ? "open" : "sealed");
   const [envelope, setEnvelope] = useState<HTMLDivElement | null>(null);

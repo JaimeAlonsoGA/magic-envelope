@@ -16,7 +16,7 @@ export const KIND_LABEL: Record<Kind, string> = {
 
 export const BLOCK_LABEL: Record<BlockType, string> = {
   heading: "Title", text: "Text", image: "Image", date: "Date", place: "Place",
-  countdown: "Countdown", link: "Link", qr: "QR code", rsvp: "RSVP", reply: "Reply letter", agenda: "Schedule",
+  countdown: "Countdown", link: "Link", qr: "QR code", rsvp: "RSVP", reply: "Reply", agenda: "Schedule",
   dress: "Dress code", gift: "Gifts", signature: "Signature", divider: "Divider", music: "Music", stamp: "Stamp",
 };
 
