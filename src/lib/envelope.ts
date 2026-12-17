@@ -3,11 +3,9 @@
  * previews), so a WhatsApp preview shows exactly the envelope the guest will open.
  */
 import type { EnvModel } from "@/components/craft";
-import { isEmpty } from "./blocks";
 import { luminance, shade } from "./color";
-import { STYLE_MAIL, envelopeBlocks } from "./mail";
+import { STYLE_MAIL, envelopeBlocks, slotText } from "./mail";
 import type { Block, Card, EnvSlot } from "./model";
-import { fillName } from "./personalize";
 import { FONTS, resolveStyle } from "./styles";
 
 export const cardStyle = (card: Card) => resolveStyle(card.style, card.custom);
@@ -20,9 +18,9 @@ export function envelopeOf(card: Card, guestName?: string): EnvModel {
   const s = cardStyle(card);
   const slots: EnvModel["slots"] = {};
   for (const [slot, b] of Object.entries(envelopeBlocks(card)) as [EnvSlot, Block][]) {
-    if (isEmpty(b, card)) continue; // same rule as the letter: blank slots draw nothing for guests
-    if (b.type === "heading") slots[slot] = { kind: "heading", text: fillName(b.text.trim(), card, guestName), size: b.size };
-    else if (b.type === "text") slots[slot] = { kind: "text", text: fillName(b.text.trim(), card, guestName), align: b.align };
+    const text = slotText(card, slot, guestName); // blank slots draw nothing for guests, same rule as the letter
+    if (b.type === "heading" && text) slots[slot] = { kind: "heading", text, size: b.size };
+    else if (b.type === "text" && text) slots[slot] = { kind: "text", text, align: b.align };
     else if (b.type === "stamp" && b.stamp) slots[slot] = { kind: "stamp", id: b.stamp };
   }
   return {

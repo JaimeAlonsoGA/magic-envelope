@@ -19,6 +19,25 @@ export function GET() {
       guests: { type: "array", items: { type: "object", properties: { id: { type: "string" }, name: { type: "string" }, url: { type: "string" } } } },
     },
   };
+  const answers = ["yes", "maybe", "no"];
+  const rsvps = {
+    type: "object",
+    properties: {
+      counts: { type: "object", properties: Object.fromEntries([...answers, "pending"].map((k) => [k, { type: "integer" }])) },
+      answers: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            guestId: { type: ["string", "null"], description: "The guest whose personal link was used. null on the shared link." },
+            name: { type: ["string", "null"], description: "The guest's name, or the one given on the shared link. null if unknown." },
+            answer: { type: "string", enum: answers },
+            at: { type: "string", format: "date-time" },
+          },
+        },
+      },
+    },
+  };
   const auth = [{ editKey: [] }];
   return Response.json({
     openapi: "3.1.0",
@@ -26,7 +45,7 @@ export function GET() {
     servers: [{ url: SITE_URL }],
     components: {
       securitySchemes: { editKey: { type: "http", scheme: "bearer", description: "The letter's editKey, returned on creation." } },
-      schemas: { LetterInput: s.letterInput, LetterPatch: s.letterPatch, Block: s.block, Card: s.card, LetterLinks: links, Error: error },
+      schemas: { LetterInput: s.letterInput, LetterPatch: s.letterPatch, Block: s.block, Card: s.card, LetterLinks: links, Rsvps: rsvps, Error: error },
     },
     paths: {
       "/api/v1/catalog": { get: { operationId: "getCatalog", summary: "Styles, presets, block types, envelope slots, stamps, seals", responses: { 200: { description: "Catalog" } } } },
@@ -39,7 +58,7 @@ export function GET() {
       },
       "/api/v1/letters/{id}": {
         parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
-        get: { operationId: "getLetter", summary: "Read a letter: content, links, images and RSVP answers", security: auth, responses: { 200: { description: "Letter, links and rsvps { counts, answers }" }, 403: { description: "Unknown letter or wrong key" } } },
+        get: { operationId: "getLetter", summary: "Read a letter: content, links, images and RSVP answers", security: auth, responses: { 200: { description: "Letter, links and rsvps { counts, answers }", content: { "application/json": { schema: { allOf: [{ $ref: "#/components/schemas/LetterLinks" }, { type: "object", properties: { card: { $ref: "#/components/schemas/Card" }, rsvps: { $ref: "#/components/schemas/Rsvps" } } }] } } } }, 403: { description: "Unknown letter or wrong key" } } },
         patch: {
           operationId: "updateLetter", summary: "Update a letter. Top-level fields, or the same { card } object GET returns. Unknown-only bodies are 400.", security: auth,
           requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/LetterPatch" } } } },

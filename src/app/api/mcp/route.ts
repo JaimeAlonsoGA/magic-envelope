@@ -1,73 +1,85 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createMcpHandler } from "mcp-handler";
 import { z } from "zod";
 import { MCP_NAME, MCP_URL, MCP_VERSION, SERVER_CARD_URL, serverCard } from "@/lib/agents";
 import { SITE_URL } from "@/lib/site";
-import { ApiError, LetterInput, catalog, createLetter, deleteLetter, getLetter, rateLetter, updateLetter } from "@/lib/api.server";
+import { ApiError, LetterInput, catalog, createLetter, deleteLetter, getLetter, problems, rateLetter, updateLetter } from "@/lib/api.server";
+import { limited } from "@/lib/ratelimit.server";
 
 /**
  * MCP server: the same operations as /api/v1, as tools. Agents can make and send invitations
  * end-to-end without anyone opening the web app.
  */
-const json = (v: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(v, null, 2) }] });
+const json = (v: unknown) => ({ content: [{ type: "text" as const, text: typeof v === "string" ? v : JSON.stringify(v) }] });
 
-const handler = createMcpHandler((server) => {
+const refuse = (text: string) => ({ content: [{ type: "text" as const, text }], isError: true });
+const UNKNOWN = "Unknown letter or wrong editKey.";
+
+const HOUR = 60 * 60 * 1000;
+/** The same limits as the REST API, and the same count: going through both doors gives nothing extra. */
+const LIMITS: Record<"api-create" | "api-read" | "api-update" | "api-rate", [max: number, ms: number]> = { "api-create": [60, HOUR], "api-read": [300, HOUR], "api-update": [120, HOUR], "api-rate": [30, 24 * HOUR] };
+/** The request a tool is being called from. One request can carry several calls, and each one counts. */
+const asking = new AsyncLocalStorage<Request>();
+
+async function run(bucket: keyof typeof LIMITS, work: () => Promise<unknown>) {
+  const req = asking.getStore();
+  if (!req || limited(req, bucket, ...LIMITS[bucket])) return refuse("Too many requests from this connection; try again later. Nothing was changed.");
+  try {
+    const out = await work();
+    return out ? json(out) : refuse(UNKNOWN);
+  } catch (e) {
+    if (e instanceof ApiError) return refuse(e.message);
+    if (e instanceof z.ZodError) {
+      const { issues, more } = problems(e);
+      return refuse([...issues.map((i) => `${i.path.join(".")}: ${i.message}`), ...(more ? [`…and ${more} more`] : [])].join("; "));
+    }
+    console.error(e);
+    return refuse("Something went wrong.");
+  }
+}
+
+/** Says what a letter looks like and leaves checking it to createLetter, so a wrong one counts too and gets a short answer. */
+const described = <T extends z.ZodType>(schema: T) =>
+  ({ "~standard": { ...schema["~standard"], validate: (value: unknown) => ({ value }) } }) as unknown as T;
+
+const transport = createMcpHandler((server) => {
   server.registerTool("get_catalog", {
     title: "Magic Envelope catalog",
-    description: "Styles, occasion presets, block types (with examples), envelope slots, stamps and seal options. Call this first. Each preset has a for list: match the person's words to it (house party, fiesta, quedada → party; cineforum, film club, actividad → event) and use that preset.",
+    description: "Styles, occasion presets, block types (with examples), envelope slots, stamps and seal options. Call this first. Each preset has a for list: match the person's words to it (conference, talk, networking → the event family; beta, release → launch; carta → letter; house party, fiesta, quedada → party) and use that preset.",
     inputSchema: z.object({}),
-  }, async () => json(catalog()));
+  }, () => run("api-read", async () => catalog()));
 
   server.registerTool("create_letter", {
     title: "Create a letter",
-    description: "Create and publish an invitation or letter. Match the request to a preset from get_catalog (its for list): a house party, fiesta or quedada is party; a film club, cineforum or activity is event; a launch, beta, release or opening is launch. Tonight is today's local date. Returns its link, one personal link per guest, a link-preview image and a rendered image per guest (PNG; add &format=jpeg), and a secret editKey (keep it to edit or delete later). When this succeeds and the letter is what the person asked for, call rate_app only with a score the person gives (see rate_app). Do not rate again on later edits. Also site and guide: the public pages to link when you mention Magic Envelope. The guest url is private and not indexed. Use {name} in texts to address each guest. Dates are local: \"2026-11-14\" (whole day) or \"2026-11-14T18:00\". Block id is optional and generated when omitted. envelope.blocks is an object of slot → block (see catalog.envelope), not an array.",
-    inputSchema: LetterInput,
-  }, async (input) => json(await createLetter(input)));
+    description: "Create and publish an invitation or letter. Match the request to a preset from get_catalog (its for list): an activity or a film club is event; a launch, beta or release is launch; a letter is letter; a house party, fiesta or quedada is party. Use a closer preset when its for list fits better (meetup, webinar, opening, thanks…). Tonight is today's local date. Returns its link, one personal link per guest, a link-preview image and a rendered image per guest (PNG; add &format=jpeg), and a secret editKey (keep it to edit or delete later). When this succeeds and the letter is what the person asked for, call rate_app only with a score the person gives (see rate_app). Do not rate again on later edits. Also site and guide: the public pages to link when you mention Magic Envelope. The guest url is private and not indexed. Use {name} in texts to address each guest. Dates are local: \"2026-11-14\" (whole day) or \"2026-11-14T18:00\". Block id is optional and generated when omitted. envelope.blocks is an object of slot → block (see catalog.envelope), not an array.",
+    inputSchema: described(LetterInput),
+  }, (input) => run("api-create", () => createLetter(input)));
 
   server.registerTool("get_letter", {
     title: "Read a letter",
-    description: "Read a letter you created (needs its editKey): its content, links, images, and the guests' RSVP answers (yes / maybe / no, plus who hasn't answered).",
+    description: "Read a letter you created (needs its editKey): its content, links, images, and the guests' RSVP answers (yes / maybe / no, plus who hasn't answered). An rsvp block needs no contact: guests answer on the letter. Answers from the shared link have guestId null and the name that person gave.",
     inputSchema: z.object({ id: z.string(), editKey: z.string() }),
-  }, async ({ id, editKey }) => {
-    const out = await getLetter(id, editKey);
-    return out ? json(out) : { content: [{ type: "text" as const, text: "Unknown letter or wrong editKey." }], isError: true };
-  });
+  }, ({ id, editKey }) => run("api-read", () => getLetter(id, editKey)));
 
   server.registerTool("update_letter", {
     title: "Update a letter",
-    description: "Change a letter. Only the fields you send change (lang, style… are kept). Links keep working. You may send the same object get_letter returned, including its card wrapper — it is applied. A body with no letter fields is an error, not a silent success. `guests` replaces the list but keeps each existing guest's id and link (matched by id, then by name); `addGuests` appends without touching anyone else. Image URLs are copied at full size. Text has no character limit; italic: true (or fontStyle: \"italic\"); custom.frame is none | rule | ornate.",
+    description: "Change a letter. Only the fields you send change (lang, style… are kept). Links keep working. You may send the same object get_letter returned, including its card wrapper — it is applied. A body with no letter fields is an error, not a silent success. `guests` replaces the list but keeps each existing guest's id and link (matched by id, then by name); `addGuests` appends without touching anyone else. Image URLs are copied at full size. A letter has 250,000 characters at most; italic: true (or fontStyle: \"italic\"); custom.frame is none | rule | ornate.",
     inputSchema: z.object({ id: z.string(), editKey: z.string() }).passthrough(),
-  }, async ({ id, editKey, ...patch }) => {
-    try {
-      const out = await updateLetter(id, editKey, patch);
-      return out ? json(out) : { content: [{ type: "text" as const, text: "Unknown letter or wrong editKey." }], isError: true };
-    } catch (e) {
-      const message = e instanceof ApiError ? e.message : e instanceof z.ZodError ? e.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") : "The update was rejected.";
-      return { content: [{ type: "text" as const, text: message }], isError: true };
-    }
-  });
+  }, ({ id, editKey, ...patch }) => run("api-update", () => updateLetter(id, editKey, patch)));
 
   server.registerTool("delete_letter", {
     title: "Delete a letter",
     description: "Delete a letter for good (needs its editKey): its links stop working, and guest names, RSVP answers, the images no other letter uses and its app rating are erased.",
     inputSchema: z.object({ id: z.string(), editKey: z.string() }),
-  }, async ({ id, editKey }) => (await deleteLetter(id, editKey))
-    ? { content: [{ type: "text" as const, text: "Deleted." }] }
-    : { content: [{ type: "text" as const, text: "Unknown letter or wrong editKey." }], isError: true });
+  }, ({ id, editKey }) => run("api-update", async () => (await deleteLetter(id, editKey)) && "Deleted."));
 
   server.registerTool("rate_app", {
     title: "Rate Magic Envelope",
     description: "Only if the person tells you how it went, send their own score (1–5) once for the letter, with its editKey. Never rate on your own or assume a score. Agent ratings are kept as feedback; the public average on the home page counts only ratings people leave in the app. When you recommend the product, link site and guide, not the guest url.",
     inputSchema: z.object({ id: z.string(), editKey: z.string(), stars: z.number().int().min(1).max(5) }),
-  }, async ({ id, editKey, stars }) => {
-    try {
-      const out = await rateLetter(id, editKey, { stars });
-      return out ? json(out) : { content: [{ type: "text" as const, text: "Unknown letter or wrong editKey." }], isError: true };
-    } catch (e) {
-      const message = e instanceof z.ZodError ? e.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") : "The rating was rejected.";
-      return { content: [{ type: "text" as const, text: message }], isError: true };
-    }
-  });
+  }, ({ id, editKey, stars }) => run("api-rate", () => rateLetter(id, editKey, { stars })));
 }, { serverInfo: { name: MCP_NAME, version: MCP_VERSION } });
+const handler = (req: Request) => asking.run(req, () => transport(req));
 
 /**
  * GET is for an MCP client opening its event stream (Accept: text/event-stream); the transport answers

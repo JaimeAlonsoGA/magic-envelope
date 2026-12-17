@@ -1,20 +1,21 @@
 "use client";
 
-import { Check, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
+import { useId, useState } from "react";
 import { cardStyle } from "@/lib/envelope";
-import { FLAGS } from "@/lib/i18n";
-import { useLang, useUI } from "@/lib/locale";
+import { FLAGS, t } from "@/lib/i18n";
+import { useUI } from "@/lib/locale";
 import { ENVELOPE_PAPERS } from "@/lib/mail";
 import { LANGS, type Card } from "@/lib/model";
-import { FONTS, FONT_IDS, STYLES, STYLE_IDS, resolveStyle, styleName, type Custom, type FontId } from "@/lib/styles";
-import { SketchButton } from "../sketch";
-import { StyleSwatch } from "../style-swatch";
+import { OCCASION } from "@/lib/occasions";
+import { FONTS, FONT_IDS, STYLES, type Custom, type FontId } from "@/lib/styles";
+import { Expand, MoreButton } from "../expand";
+import { StylePicker } from "../style-picker";
 import { Choice } from "./field";
 
-
-const Section = ({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) => (
+const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <section className="space-y-2.5">
-    <div className="flex items-center justify-between"><h3 className="text-sm text-muted">{title}</h3>{action}</div>
+    <h2 className="text-sm text-muted">{title}</h2>
     {children}
   </section>
 );
@@ -29,27 +30,34 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
   );
 }
 
+/** A few faces that differ most, the one in use, and the rest behind More. */
+const FONTS_FIRST: FontId[] = ["playfair", "inter", "kalam", "courier", "cinzel", "fredoka", "jost", "caveat"];
 function FontPicker({ label, value, onChange }: { label: string; value: FontId; onChange: (f: FontId) => void }) {
+  const [open, setOpen] = useState(false);
+  const [first] = useState(() => (FONTS_FIRST.includes(value) ? FONTS_FIRST : [value, ...FONTS_FIRST]));
+  const id = useId();
+  const face = (f: FontId) => (
+    <button key={f} type="button" role="radio" aria-checked={value === f} aria-label={FONTS[f].label} title={FONTS[f].label} onClick={() => onChange(f)}
+      className={`rounded-md border min-h-10 min-w-11 px-2 text-lg leading-none transition-colors ${value === f ? "border-violet bg-violet-soft/40" : "border-ink/15 hover:bg-ink/5"}`}
+      style={{ fontFamily: FONTS[f].css, fontSize: `calc(1.1rem * ${FONTS[f].body})` }}>
+      Aa
+    </button>
+  );
   return (
     <div className="space-y-1.5">
       <span className="text-sm text-muted">{label}</span>
-      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={label}>
-        {FONT_IDS.map((f) => (
-          <button key={f} type="button" role="radio" aria-checked={value === f} onClick={() => onChange(f)}
-            className={`rounded-md border px-2.5 py-1.5 text-sm transition-colors ${value === f ? "border-violet bg-violet-soft/40" : "border-ink/15 hover:bg-ink/5"}`}
-            style={{ fontFamily: FONTS[f].css, fontSize: `calc(.9rem * ${FONTS[f].body})` }}>
-            {FONTS[f].label}
-          </button>
-        ))}
+      <div role="radiogroup" aria-label={label}>
+        <div className="flex flex-wrap gap-1.5">{first.map(face)}</div>
+        <MoreButton open={open} onClick={() => setOpen(!open)} controls={id} className="text-base text-muted" />
+        <div id={id} className={open ? "flex flex-wrap gap-1.5" : "hidden"}>{FONT_IDS.filter((f) => !first.includes(f)).map(face)}</div>
       </div>
     </div>
   );
 }
 
-/** How a letter looks: its style, colors, fonts and language. (The envelope is edited on its own canvas.) */
-export function StylePanel({ card, setCard, link }: { card: Card; setCard: (p: Partial<Card>) => void; link: boolean }) {
+/** How it looks. Choosing a style comes first and is usually all; border, colours and fonts wait under "More". */
+export function StylePanel({ card, setCard, envelope }: { card: Card; setCard: (p: Partial<Card>) => void; envelope: boolean }) {
   const ui = useUI();
-  const appLang = useLang();
   const s = cardStyle(card);
   const custom = card.custom ?? {};
   const setCustom = (patch: Custom) => {
@@ -60,66 +68,52 @@ export function StylePanel({ card, setCard, link }: { card: Card; setCard: (p: P
 
   return (
     <div className="space-y-6">
-      <Section title={ui.theme}>
-        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5">
-          {STYLE_IDS.map((id) => {
-            const on = card.style === id;
-            return (
-              <button key={id} type="button" aria-pressed={on} onClick={() => setCard({ style: id, custom: undefined })} className="group text-left">
-                <span className={`block rounded-[6px] outline-2 outline-offset-2 transition ${on ? "outline outline-violet" : "outline-transparent group-hover:outline-ink/20 group-hover:outline"}`}>
-                  <StyleSwatch s={resolveStyle(id)} className="aspect-[4/3] text-base" />
-                </span>
-                <span className="mt-1 flex items-center gap-1 text-sm">{on && <Check size={13} className="text-violet" />}{styleName(id, appLang)}</span>
-              </button>
-            );
-          })}
-        </div>
-      </Section>
+      <StylePicker suggested={OCCASION[card.kind].styles} value={card.style} onPick={(id) => setCard({ style: id, custom: undefined })}
+        grid="grid grid-cols-2 gap-2.5 @[15rem]:grid-cols-3" />
 
-      <Section title={ui.customize} action={card.custom && (
-        <button type="button" onClick={() => setCard({ custom: undefined })} className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
-          <RotateCcw size={13} /> Reset
-        </button>
-      )}>
-        <Choice label={ui.border} value={custom.frame ?? "auto"} onChange={(v) => setCustom({ frame: v === "auto" ? undefined : v })}
-          options={[["auto", ui.borders.auto], ["none", ui.borders.none], ["rule", ui.borders.rule], ["ornate", ui.borders.ornate]]} />
-        <div className="flex flex-wrap gap-x-4 gap-y-1">
-          <ColorField label={ui.accent} value={s.accent} onChange={(accent) => setCustom({ accent })} />
-          <ColorField label={ui.paper} value={s.paper} onChange={(paper) => setCustom({ paper })} />
-          <ColorField label={ui.ink} value={s.ink} onChange={(ink) => setCustom({ ink })} />
-        </div>
-        {/* envelopes only exist for links; their paper comes from a curated set so it always looks right */}
-        {link && (
-          <div className="space-y-1.5">
-            <span className="text-sm text-muted">{ui.envelope}</span>
-            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={ui.envelopePaper}>
-              <button type="button" role="radio" aria-checked={!custom.envelope} title={ui.styleDefault} onClick={() => setCustom({ envelope: undefined })}
-                className={`h-9 w-12 rounded-md text-xs ring-offset-2 ring-offset-sheet ${!custom.envelope ? "ring-2 ring-violet" : "ring-1 ring-ink/15"}`}
-                style={{ background: STYLES[card.style].envelope }}>
-                <span className="rounded bg-white/70 px-1 text-[10px] text-ink">{ui.auto}</span>
-              </button>
-              {ENVELOPE_PAPERS.map((p) => (
-                <button key={p.id} type="button" role="radio" aria-checked={custom.envelope === p.color} aria-label={p.label} title={p.label}
-                  onClick={() => setCustom({ envelope: p.color })}
-                  className={`h-9 w-12 rounded-md shadow-[inset_0_0_0_1px_rgb(0_0_0/.12)] ring-offset-2 ring-offset-sheet ${custom.envelope === p.color ? "ring-2 ring-violet" : ""}`}
-                  style={{ background: p.color }} />
-              ))}
-            </div>
+      {/* on the envelope, its paper: from a curated set, so it always looks right */}
+      {envelope && (
+        <Section title={ui.envelope}>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-2 @[19rem]:grid-cols-7" role="radiogroup" aria-label={ui.envelope}>
+            <button type="button" role="radio" aria-checked={!custom.envelope} aria-label={ui.styleDefault} title={ui.styleDefault} onClick={() => setCustom({ envelope: undefined })}
+              className={`col-span-2 h-11 rounded-md text-xs ring-offset-2 ring-offset-sheet ${!custom.envelope ? "ring-2 ring-violet" : "ring-1 ring-ink/15"}`}
+              style={{ background: STYLES[card.style].envelope }}>
+              <span className="rounded bg-white/80 px-1 text-xs text-[#1e1e1e]">{ui.auto}</span>
+            </button>
+            {ENVELOPE_PAPERS.map((p) => (
+              <button key={p.id} type="button" role="radio" aria-checked={custom.envelope === p.color} aria-label={ui.names.papers[p.id]} title={ui.names.papers[p.id]}
+                onClick={() => setCustom({ envelope: p.color })}
+                className={`h-11 rounded-md shadow-[inset_0_0_0_1px_rgb(0_0_0/.12)] ring-offset-2 ring-offset-sheet ${custom.envelope === p.color ? "ring-2 ring-violet" : ""}`}
+                style={{ background: p.color }} />
+            ))}
           </div>
-        )}
-        <FontPicker label={ui.fontTitles} value={s.head} onChange={(head) => setCustom({ head })} />
-        <FontPicker label={ui.fontText} value={s.body} onChange={(body) => setCustom({ body })} />
-      </Section>
+        </Section>
+      )}
 
-      <Section title={ui.language}>
-        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={ui.language}>
-          {LANGS.map((l) => (
-            <SketchButton key={l} size="sm" active={card.lang === l} role="radio" aria-checked={card.lang === l} onClick={() => setCard({ lang: l })}>
-              {FLAGS[l]} <span className="uppercase">{l}</span>
-            </SketchButton>
-          ))}
-        </div>
-      </Section>
+      <Expand className="border-t border-dashed border-ink/15 pt-2" buttonClass="w-full" bodyClass="space-y-6 pt-3">
+          <Section title={ui.border}>
+            <Choice label={ui.border} value={custom.frame ?? "auto"} onChange={(v) => setCustom({ frame: v === "auto" ? undefined : v })}
+              options={[["auto", ui.borders.auto], ["none", ui.borders.none], ["rule", ui.borders.rule], ["ornate", ui.borders.ornate]]} />
+          </Section>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            <ColorField label={ui.accent} value={s.accent} onChange={(accent) => setCustom({ accent })} />
+            <ColorField label={ui.paper} value={s.paper} onChange={(paper) => setCustom({ paper })} />
+            <ColorField label={ui.ink} value={s.ink} onChange={(ink) => setCustom({ ink })} />
+          </div>
+          <FontPicker label={ui.fontTitles} value={s.head} onChange={(head) => setCustom({ head })} />
+          <FontPicker label={ui.fontText} value={s.body} onChange={(body) => setCustom({ body })} />
+          {card.custom && (
+            <button type="button" onClick={() => setCard({ custom: undefined })} className="inline-flex min-h-11 items-center gap-2 text-base text-muted hover:text-ink">
+              <RotateCcw size={16} aria-hidden /> {ui.editor.reset}
+            </button>
+          )}
+          <label className="block">
+            <span className="text-sm text-muted">{ui.begin.languageShort}</span>
+            <select className="field block text-lg" aria-label={ui.begin.language} value={card.lang} onChange={(e) => setCard({ lang: e.target.value as Card["lang"] })}>
+              {LANGS.map((l) => <option key={l} value={l}>{FLAGS[l]} {t(l).langName}</option>)}
+            </select>
+          </label>
+      </Expand>
     </div>
   );
 }

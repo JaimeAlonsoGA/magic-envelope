@@ -38,15 +38,35 @@ export async function copy(text: string) {
   }
 }
 
+/**
+ * Copy text that isn't known yet (a link being created). A browser only lets a tap write to the clipboard
+ * if the write starts inside it, so it starts now and the text follows. False: ask for one more tap.
+ */
+export async function copyLater(text: Promise<string>) {
+  if (!isNative() && typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+    try {
+      const blob = text.then((t) => new Blob([t], { type: "text/plain" }));
+      blob.catch(() => {}); // if there is no link to copy, the browser may have stopped listening; the caller says so
+      await navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]);
+      haptic("success");
+      return true;
+    } catch { /* not supported here: try the plain way */ }
+  }
+  return text.then(copy, () => false);
+}
+
 /* ───────────── Share ───────────── */
 
 /**
  * Phones and tablets have a share sheet people expect; desktops don't (Windows/macOS dialogs are
  * often empty or fail), so there sharing means copying — done right away, inside the click.
  */
-const hasShareSheet = () => isNative() || (!!navigator.share && matchMedia("(pointer: coarse)").matches);
+export const hasShareSheet = () => isNative() || (!!navigator.share && matchMedia("(pointer: coarse)").matches);
 
-/** Returns "shared" | "copied" | "failed". Copies the link where there's no share sheet. */
+/**
+ * Copies the link where there's no share sheet. "cancelled": closed without sharing. "blocked": too long
+ * since the tap for the browser to open the sheet (the link had to be created first); it needs a new tap.
+ */
 export async function share(opts: { title: string; text?: string; url: string }) {
   if (!hasShareSheet()) return (await copy(opts.url)) ? ("copied" as const) : ("failed" as const);
   try {
@@ -54,7 +74,8 @@ export async function share(opts: { title: string; text?: string; url: string })
     else await navigator.share(opts);
     return "shared" as const;
   } catch (e) {
-    if ((e as Error)?.name === "AbortError" || /cancel/i.test(String(e))) return "shared" as const;
+    if ((e as Error)?.name === "AbortError" || /cancel/i.test(String(e))) return "cancelled" as const;
+    if ((e as Error)?.name === "NotAllowedError") return "blocked" as const;
   }
   return (await copy(opts.url)) ? ("copied" as const) : ("failed" as const);
 }
@@ -64,20 +85,41 @@ export const prefersApp = () => isNative() || (typeof matchMedia !== "undefined"
 
 /**
  * Opens a link from a click. mailto/sms stay on this page (a new tab would be blank).
- * https opens beside the letter.
+ * https opens beside the letter. False when the browser blocked the new tab.
  */
 export function openLink(href: string) {
   if (/^(mailto|sms|tel):/.test(href)) {
     const a = Object.assign(document.createElement("a"), { href });
     a.click();
-  } else window.open(href, "_blank", "noopener");
+    return true;
+  }
+  // the app hands links to the system, which returns no window
+  if (isNative()) { window.open(href, "_blank", "noopener"); return true; }
+  // ("noopener" as a feature always returns null, blocked or not: cut the opener by hand instead)
+  const w = window.open(href, "_blank");
+  if (w) w.opener = null;
+  return !!w;
 }
 
 /** Desktop stays on `web` (Gmail, WhatsApp Web). A phone uses `app` (mailto, WhatsApp, SMS). */
 export function openOutbound(web: string, app: string) {
-  if (prefersApp() && app) openLink(app);
-  else if (web) openLink(web);
-  else if (app) openLink(app);
+  return openLink(outbound(web, app));
+}
+const outbound = (web: string, app: string) => (prefersApp() && app ? app : web || app);
+
+/**
+ * openOutbound for a link that has to be created first. On a desktop the tab opens inside the click and
+ * goes to its address when there is one. A phone hands over to an app, and a blank tab would stay behind,
+ * so there it opens at the end. `null` from `make`: there is nothing to open. False: blocked, needs a new tap.
+ */
+export async function openOutboundLater(make: Promise<{ web: string; app: string } | null>) {
+  const tab = prefersApp() ? null : window.open("", "_blank");
+  const links = await make;
+  if (!links) { tab?.close(); return null; }
+  if (!tab) return openOutbound(links.web, links.app);
+  tab.opener = null;
+  tab.location.replace(outbound(links.web, links.app));
+  return true;
 }
 
 /* ───────────── Files (QR png, calendar .ics) ───────────── */

@@ -42,3 +42,7 @@ next-env.d.ts
 .data/
 !.env.example
 tsconfig.tsbuildinfo
+
+# Playwright (pnpm e2e)
+/test-results/
+/playwright-report/

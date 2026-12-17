@@ -4,7 +4,7 @@ import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises"
 import path from "node:path";
 import { del, get, list, put } from "@vercel/blob";
 import { nanoid } from "nanoid";
-import { Card, PublicGuest, RSVP_ANSWERS, type RsvpAnswer } from "./model";
+import { Card, forGuests, PublicGuest, RSVP_ANSWERS, type RsvpAnswer } from "./model";
 import { picturesOf } from "./pictures";
 import { take, update } from "./records.server";
 
@@ -25,6 +25,11 @@ type Stored = {
   card: Card; key: string; createdAt: number; updatedAt: number; guests?: PublicGuest[]; via?: Via;
   /** Every picture this letter has used, so deleting it lets go of them all. Missing on letters from before this was kept. */
   pics?: string[];
+  /**
+   * Set when a letter is created and kept by every later change. Missing on letters from before guests
+   * answered on the letter itself: their hosts expect each answer as a message, so it still opens one.
+   */
+  replies?: "letter";
 };
 
 export const hashKey = (k: string) => createHash("sha256").update(k).digest("hex");
@@ -48,15 +53,15 @@ export async function loadCard(id: string): Promise<Card | null> {
 
 /**
  * A published letter as one guest sees it: the card plus *only* that guest's name.
- * The guest list itself never leaves the server.
+ * The guest list itself never leaves the server, and neither do contacts the host typed but isn't using.
  */
-export async function loadPublished(id: string, guestId?: string): Promise<{ card: Card; guestName?: string; updatedAt?: number } | null> {
+export async function loadPublished(id: string, guestId?: string): Promise<{ card: Card; guestName?: string; updatedAt?: number; messagesHost: boolean } | null> {
   if (!/^[\w-]{6,32}$/.test(id)) return null;
   const raw = (await readJson(`cards/${id}.json`)) as Stored | null;
   const parsed = Card.safeParse(raw?.card);
   if (!raw || !parsed.success) return null;
   const guest = guestId ? raw.guests?.find((g) => g.id === guestId) : undefined;
-  return { card: parsed.data, guestName: guest?.name, updatedAt: raw.updatedAt };
+  return { card: forGuests(parsed.data), guestName: guest?.name, updatedAt: raw.updatedAt, messagesHost: raw.replies !== "letter" };
 }
 
 const keyMatches = (raw: Stored, editKey: string) => !!editKey && timingSafeEqual(Buffer.from(raw.key), Buffer.from(hashKey(editKey)));
@@ -196,8 +201,12 @@ export async function deleteCard(id: string, editKey: string, keep: string[] = [
 /* ───────────── RSVP answers ─────────────
  * One file per guest: rsvp/<letter>/<guest>~<answer>. The answer lives in the name, so the whole
  * log is a single listing (no reads, no read-modify-write races); answering again replaces it.
+ * On the shared link: rsvp/<letter>/anon-<device>~<answer>~<name in base64url>. The device token is
+ * random and stays between that browser and the store, so only they can change their answer.
  */
-export type RsvpRecord = { guestId: string | null; answer: RsvpAnswer; at: string };
+export type RsvpRecord = { guestId: string | null; name: string | null; answer: RsvpAnswer; at: string };
+/** Enough for any real event; stops a shared link from being filled with made-up names. */
+const MAX_SHARED = 500;
 
 async function listPaths(prefix: string): Promise<{ pathname: string; at: Date }[]> {
   if (useBlob) {
@@ -217,27 +226,42 @@ async function listPaths(prefix: string): Promise<{ pathname: string; at: Date }
   return found.filter((f): f is { pathname: string; at: Date } => !!f.at);
 }
 
-/** Record a guest's answer (guestId null = someone on the generic link). */
-export async function saveRsvp(id: string, guestId: string | null, answer: RsvpAnswer) {
-  const who = guestId ?? `anon-${randomBytes(5).toString("hex")}`;
-  const prefix = `rsvp/${id}/${who}~`;
-  const old = (await listPaths(`rsvp/${id}/`)).filter((p) => p.pathname.startsWith(prefix)).map((p) => p.pathname);
-  await removePaths(old);
-  const pathname = `${prefix}${answer}`;
+/** Someone on the shared link: the name they gave and their browser's own token. */
+export type SharedGuest = { name?: string; device?: string };
+
+/** Record an answer. False when the shared link already holds as many as it takes. */
+export async function saveRsvp(id: string, who: string | SharedGuest, answer: RsvpAnswer): Promise<boolean> {
+  const shared = typeof who !== "string";
+  const key = shared ? `anon-${who.device ?? randomBytes(5).toString("hex")}` : who;
+  const prefix = `rsvp/${id}/${key}~`;
+  const all = (await listPaths(`rsvp/${id}/`)).map((p) => p.pathname);
+  const old = all.filter((p) => p.startsWith(prefix));
+  if (shared && !old.length && all.filter((p) => p.startsWith(`rsvp/${id}/anon-`)).length >= MAX_SHARED) return false;
+  const pathname = `${prefix}${answer}${shared && who.name ? `~${Buffer.from(who.name).toString("base64url")}` : ""}`;
+  // the new answer is in before the old one goes, so a failure in between never loses it
   if (useBlob) await put(pathname, new Date().toISOString(), { access: "private", contentType: "text/plain", addRandomSuffix: false, allowOverwrite: true });
   else {
     await mkdir(path.join(LOCAL, `rsvp/${id}`), { recursive: true });
     await writeFile(path.join(LOCAL, pathname), new Date().toISOString());
   }
+  await removePaths(old.filter((p) => p !== pathname));
   if (!(await readJson(`cards/${id}.json`))) await removePaths([pathname]); // deleted while this was being saved
+  return true;
 }
 
 export async function listRsvps(id: string): Promise<RsvpRecord[]> {
-  return (await listPaths(`rsvp/${id}/`)).flatMap(({ pathname, at }) => {
-    const [who, answer] = pathname.slice(`rsvp/${id}/`.length).split("~");
-    if (!RSVP_ANSWERS.includes(answer as RsvpAnswer)) return [];
-    return [{ guestId: who.startsWith("anon-") ? null : who, answer: answer as RsvpAnswer, at: at.toISOString() }];
-  });
+  // one per person, the latest, even if two of their answers crossed
+  const latest = new Map<string, RsvpRecord>();
+  const files = (await listPaths(`rsvp/${id}/`)).sort((a, b) => a.at.getTime() - b.at.getTime());
+  for (const { pathname, at } of files) {
+    const [who, answer, name] = pathname.slice(`rsvp/${id}/`.length).split("~");
+    if (!RSVP_ANSWERS.includes(answer as RsvpAnswer)) continue;
+    latest.set(who, {
+      guestId: who.startsWith("anon-") ? null : who, name: name ? Buffer.from(name, "base64url").toString() : null,
+      answer: answer as RsvpAnswer, at: at.toISOString(),
+    });
+  }
+  return [...latest.values()];
 }
 
 /** A published letter's guest list (names + ids). Server-side only: never sent to a guest page. */
@@ -252,7 +276,7 @@ export async function createCard(card: Card, guests: PublicGuest[] = [], via?: V
   const id = nanoid(10), key = nanoid(32), now = Date.now();
   const pics = picturesOf(card);
   await holdImages(id, pics);
-  const made = await update<Stored>(`cards/${id}.json`, (was) => (was ? null : { card, guests, key: hashKey(key), createdAt: now, updatedAt: now, via, pics }));
+  const made = await update<Stored>(`cards/${id}.json`, (was) => (was ? null : { card, guests, key: hashKey(key), createdAt: now, updatedAt: now, via, pics, replies: "letter" }));
   if (!made) throw new Error("id taken");
   return { id, key, updatedAt: now };
 }

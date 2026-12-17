@@ -1,24 +1,18 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { OccasionLanding } from "@/components/occasion-landing";
-import { KINDS, type Kind } from "@/lib/model";
-import { OG_IMAGE, OCCASIONS, SITE_NAME, languageAlternates, occasionPath } from "@/lib/seo";
+import { PAGED, langsOf, occasionPath } from "@/lib/paths";
+import { languageAlternates, occasionCopy, pageMeta } from "@/lib/seo";
 
 export const dynamicParams = false;
-export const generateStaticParams = () => KINDS.map((kind) => ({ kind }));
+export const revalidate = 86400; // the examples' dates stay in the future
+export const generateStaticParams = () => PAGED.map((kind) => ({ kind }));
 
-const occasion = (k: string) => (KINDS.includes(k as Kind) ? (k as Kind) : null);
+const occasion = (k: string) => PAGED.find((x) => x === k) ?? null;
 
 export async function generateMetadata({ params }: PageProps<"/for/[kind]">): Promise<Metadata> {
   const k = occasion((await params).kind);
-  if (!k) return {};
-  const o = OCCASIONS[k];
-  return {
-    title: o.title,
-    description: o.intro,
-    alternates: languageAlternates((l) => occasionPath(l, k), "en"),
-    openGraph: { type: "website", siteName: "Magic Envelope", title: `${o.title} · ${SITE_NAME}`, description: o.intro, url: occasionPath("en", k), locale: "en", images: [OG_IMAGE] },
-  };
+  return k ? pageMeta("en", occasionCopy("en", k), languageAlternates((l) => occasionPath(l, k), "en", langsOf(k))) : {};
 }
 
 /** English occasion landing pages (the other languages live under /<lang>/<slug>). */

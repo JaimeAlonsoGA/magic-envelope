@@ -152,7 +152,7 @@ const TEXT_SIZE: Record<EnvSlot, string> = {
   "front-center": "clamp(.9rem, 3.6vw, 1.25rem)", "front-bl": "clamp(.6rem, 2.4vw, .85rem)",
   "back-center": "clamp(.75rem, 3vw, 1rem)",
 };
-const TITLE_SIZE = { md: "clamp(1.05rem, 5vw, 1.7rem)", lg: "clamp(1.25rem, 6vw, 2.1rem)", xl: "clamp(1.45rem, 7vw, 2.5rem)" };
+export const TITLE_SIZE = { md: "clamp(1.05rem, 5vw, 1.7rem)", lg: "clamp(1.25rem, 6vw, 2.1rem)", xl: "clamp(1.45rem, 7vw, 2.5rem)" };
 /** Where in its box a slot's content sits vertically. */
 const V_ALIGN: Record<EnvSlot, string> = {
   "front-tl": "items-start", "front-tr": "items-start justify-end", "front-center": "items-center", "front-bl": "items-end", "back-center": "items-center",
@@ -200,11 +200,18 @@ function TrimLayer({ trim, paper, ink }: { trim: Trim; paper: string; ink: strin
   }
 }
 
+/**
+ * Round each face: a hairline of light if the envelope is too dark for what is behind it (backdrop.ts), and its
+ * shadow. Nothing, unless the page sets them. On the faces and not as a filter around them: they turn with the
+ * envelope, look the same on the layered back, and Safari's engine loses a hairline inside a filter.
+ */
+const AROUND = "0 0 0 1px var(--rim-envelope, transparent), var(--env-shadow, 0 0 transparent)";
+
 export function EnvelopeFront({ env, className = "" }: { env: EnvModel; className?: string }) {
   const c = envelopePalette(env.paper);
   const stamp = env.slots["front-tr"]?.kind === "stamp";
   return (
-    <div className={`relative aspect-[3/2] w-full overflow-hidden rounded-[6px] ${className}`} style={{ background: env.paper, boxShadow: `inset 0 0 0 .8px ${c.edge}` }}>
+    <div data-face className={`relative aspect-[3/2] w-full overflow-hidden rounded-[6px] ${className}`} style={{ background: env.paper, boxShadow: `inset 0 0 0 .8px ${c.edge}, ${AROUND}` }}>
       <TrimLayer trim={env.trim} paper={env.paper} ink={env.ink} />
       {(Object.keys(env.slots) as EnvSlot[]).filter((s) => s.startsWith("front")).map((s) => (
         <SlotItem key={s} slot={s} item={env.slots[s]!} env={env} />
@@ -249,7 +256,8 @@ export function EnvelopeBack({ env, opener = false, ref, className = "" }: {
 
   return (
     <div ref={ref} className={`relative aspect-[3/2] w-full ${opener ? "" : "isolate"} ${className}`}>
-      {opener && <div data-env-piece className={piece} style={{ zIndex: LAYER.shadow, borderRadius: ENV_RADIUS, boxShadow: "0 6px 10px rgb(0 0 0 / .14)" }} aria-hidden />}
+      {opener && <div data-env-piece className={piece} style={{ zIndex: LAYER.shadow, borderRadius: ENV_RADIUS, boxShadow: AROUND }} aria-hidden />}
+      {!opener && <div className={piece} style={{ borderRadius: ENV_RADIUS, boxShadow: AROUND }} aria-hidden />}
 
       {/* inside of the envelope: light falls in from the opening, the bottom of the pocket is in shade */}
       <svg data-env-piece viewBox="0 0 300 200" className={`${piece} h-full w-full`} style={{ zIndex: LAYER.inside }} aria-hidden>
@@ -329,30 +337,30 @@ export function EnvelopeFlip({ env, side, className = "", overlay }: { env: EnvM
   );
 }
 
-const shadow = "[filter:drop-shadow(0_6px_10px_rgb(0_0_0/.14))] group-hover:[filter:drop-shadow(0_12px_22px_rgb(0_0_0/.2))]";
-/** Primary CTA envelope: never moves. Hover only deepens the shadow. */
-export const envelopeStill = `transition-[filter] duration-300 ease-out ${shadow}`;
-/** Envelopes in a list: may lift slightly on hover. */
-export const envelopeLift = `transition-[transform,filter] duration-300 ease-out ${shadow} group-hover:-translate-y-1 group-active:translate-y-0`;
-
 const FLIP_MS = 700;
-/** The envelope's resting shadow (same as the CTA's, without the hover). */
-const ENV_SHADOW = "[filter:drop-shadow(0_6px_10px_rgb(0_0_0/.14))]";
+/** The shadow it casts on what is behind. */
+const ENV_SHADOW = "0 14px 32px rgb(0 0 0 / .42)";
 
 /**
  * Guest-facing envelope, centred in its box. Like real mail, in two gestures: the first tap turns the
  * addressed front over; the second opens it. The opening itself is played by the caller (reveal.tsx):
  * `onReady` hands it the layered back as soon as it shows (so the letter can be slipped into the pocket
- * ahead of time), `onOpen` says go. Nothing moves until tapped.
+ * ahead of time), `onOpen` says go. No words say "tap": after a pause the envelope tilts up and stays a little
+ * askew, and once turned over its flap lifts (reveal.tsx), like something about to be opened.
  */
-/** What the sealed envelope says: its name on each side (as a button) and the hint under it. */
-export type OpenerWords = { turn: string; open: string; hintFront: string; hintBack: string };
+/** The sealed envelope's name on each side, for whoever can't see it. */
+export type OpenerWords = { turn: string; open: string };
 
-export function EnvelopeOpener({ env, startFront, words, onReady, onOpen }: {
+const TILT = "translateY(-6px) rotate(-1.6deg)";
+
+export function EnvelopeOpener({ env, startFront, words, onReady, onOpen, onHint }: {
   env: EnvModel; startFront: boolean; words: OpenerWords; onReady: (envelope: HTMLDivElement) => void; onOpen: () => void;
+  /** The pointer or the keyboard reached the back: the caller, who owns the flap, lifts it. */
+  onHint: () => void;
 }) {
   const [phase, setPhase] = useState<"front" | "flipping" | "back" | "open">(startFront ? "front" : "back");
   const backRef = useRef<HTMLDivElement>(null);
+  const frontRef = useRef<HTMLDivElement>(null);
   const uid = useId();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -361,11 +369,33 @@ export function EnvelopeOpener({ env, startFront, words, onReady, onOpen }: {
     if (back && backRef.current) onReady(backRef.current);
   }, [back]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const tilt = useRef<Animation>(undefined);
+  useEffect(() => {
+    const el = frontRef.current;
+    if (!el || !startFront) return;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    tilt.current = el.animate([
+      { transform: "none", easing: "cubic-bezier(.3,0,.2,1)" },
+      { transform: "translateY(-12px) rotate(-3deg)", offset: 0.45, easing: "cubic-bezier(.4,0,.2,1)" },
+      { transform: TILT },
+    ], { duration: still ? 1 : 900, delay: still ? 0 : 1300, fill: "forwards" });
+    return () => tilt.current?.cancel();
+  }, [startFront]);
+  const lift = () => {
+    if (phase === "back") return onHint();
+    const a = tilt.current;
+    if (phase === "front" && a && a.playState === "running" && (a.currentTime as number) < 1300) a.currentTime = 1300; // no need to wait
+  };
+
   const go = () => {
     if (phase === "front") {
       setPhase("flipping");
       // the flip ends on the back face; swap in the layered (identical) back, closed, and wait for the next tap
       const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const el = frontRef.current!;
+      const from = getComputedStyle(el).transform;
+      tilt.current?.cancel();
+      if (!reduced) el.animate([{ transform: from }, { transform: "none" }], { duration: FLIP_MS / 2, easing: "ease-out" });
       timer.current = setTimeout(() => setPhase("back"), reduced ? 0 : FLIP_MS);
     } else if (phase === "back") {
       setPhase("open");
@@ -376,26 +406,23 @@ export function EnvelopeOpener({ env, startFront, words, onReady, onOpen }: {
   return (
     // no transform / opacity / filter around this box: any of those would trap the flap's layers,
     // and the letter (a higher layer on the page) would paint on top of the sealed envelope.
-    <div className="flex h-full flex-col items-center justify-center gap-5 px-6">
+    <div className="flex h-full flex-col items-center justify-center px-6" style={{ "--env-shadow": ENV_SHADOW } as React.CSSProperties}>
       <div role="button" tabIndex={0} onClick={go} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), go())}
+        onPointerEnter={lift} onFocus={lift}
         // named by what to do, then what it says (the guest's name on it), so the name matches what's seen
         aria-labelledby={`${uid}-do ${uid}-env`} aria-disabled={phase === "flipping" || phase === "open"}
-        className={`w-[min(100%,32rem,56dvh)] rounded-md focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-dashed focus-visible:outline-violet ${phase === "open" ? "" : "cursor-pointer"}`}>
-        <span id={`${uid}-do`} className="sr-only">{phase === "front" || phase === "flipping" ? words.turn : words.open}</span>
+        className={`group/env w-[min(100%,32rem,56dvh)] rounded-md focus-visible:outline-2 focus-visible:outline-offset-[14px] focus-visible:outline-dashed focus-visible:outline-[var(--over,var(--violet))] ${phase === "open" ? "" : "cursor-pointer"}`}>
+        {/* polite: a screen reader hears the second step after the first */}
+        <span id={`${uid}-do`} aria-live="polite" className="sr-only">{phase === "front" || phase === "flipping" ? words.turn : words.open}</span>
         <div id={`${uid}-env`}>
           {back
             ? <EnvelopeBack ref={backRef} env={env} opener />
-            : <div className={ENV_SHADOW}><EnvelopeFlip env={env} side={phase === "flipping" ? "back" : "front"} /></div>}
+            : <div ref={frontRef} data-tilt>
+                <div className="transition-transform duration-200 ease-out group-hover/env:-translate-y-1 group-active/env:scale-[.985]">
+                  <EnvelopeFlip env={env} side={phase === "flipping" ? "back" : "front"} />
+                </div>
+              </div>}
         </div>
-      </div>
-      {/* Two taps (turn it over, then open it) and nothing on the paper says so: the hint does. It keeps its
-          space when it fades, because the opening was measured with it there. Polite: a screen reader hears
-          the second step after the first. */}
-      <div className="pop [animation-delay:.6s]">
-        <p aria-live="polite" onClick={go}
-          className={`cursor-pointer select-none rounded-full bg-bg/85 px-4 py-1.5 font-hand text-lg text-ink shadow-sm backdrop-blur transition-opacity duration-300 ${phase === "front" || phase === "back" ? "" : "opacity-0"}`}>
-          {phase === "front" || phase === "flipping" ? words.hintFront : words.hintBack}
-        </p>
       </div>
     </div>
   );

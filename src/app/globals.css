@@ -38,6 +38,8 @@
   --color-muted: var(--muted);
   --color-violet: var(--violet);
   --color-on-violet: var(--on-violet);
+  --color-violet-soft: var(--violet-soft);
+  --color-highlight: var(--highlight);
   --color-wax: var(--wax);
   --color-on-wax: var(--on-wax);
   --color-sheet: var(--sheet);
@@ -99,10 +101,19 @@
    scrollbar of a long letter, arriving when it's out, can't nudge it sideways at the very end. */
 html:has(.reveal) { scrollbar-gutter: stable; }
 
+/* a dark letter on a dark page: a hairline of light outside it (backdrop.ts), over the letter's own shadow */
+@media screen {
+  .reveal .print-card { box-shadow: 0 0 0 1px var(--rim-letter, transparent), 0 1px 2px rgb(0 0 0 / .08), 0 2px 6px -2px rgb(0 0 0 / .08), 0 24px 48px -20px rgb(0 0 0 / .35); }
+}
+
 @media print {
   body { background: none !important; }
   .no-print { display: none !important; }
+  /* the paper, its frame and its pattern are the invitation: browsers leave backgrounds out unless told */
+  .print-card, .print-card * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .print-card { box-shadow: none !important; margin: 0 auto !important; }
+  /* a printed sheet has square corners; and macOS draws patterns and gradients at the wrong size inside a rounded clip */
+  .print-card { border-radius: 0 !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {

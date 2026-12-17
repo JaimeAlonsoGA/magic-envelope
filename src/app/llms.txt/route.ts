@@ -1,6 +1,7 @@
 import { catalog } from "@/lib/api.server";
 import { KINDS, LANGS } from "@/lib/model";
-import { PRESET_FOR, occasionPath } from "@/lib/seo";
+import { OCCASION } from "@/lib/occasions";
+import { galleryPath, hasPage, indexPath, occasionPath } from "@/lib/paths";
 import { SITE_URL } from "@/lib/site";
 import { KIND_LABEL } from "@/lib/ui";
 
@@ -11,7 +12,7 @@ export function GET() {
   const c = catalog();
   const body = `# Magic Envelope
 
-> Free invitation API. No account and no key. An agent can create and send the invitation: each guest gets their own link, with their name on the envelope and in the text. Styles, date, place with map, RSVP, schedule, dress code, gifts, music, QR.
+> Free online invitations for events, launches, letters and parties, and an API to make them. No account and no key. An agent can create and send the invitation: each guest gets their own link, with their name on the envelope and in the text. Styles, date, place with map, RSVP, schedule, dress code, gifts, music, QR.
 
 Agents can do everything through the API, without a browser.
 
@@ -21,6 +22,7 @@ Agents can do everything through the API, without a browser.
 - [REST API](${SITE_URL}/api/v1): POST /api/v1/letters to create and publish; GET/PATCH /api/v1/letters/{id} with "Authorization: Bearer <editKey>"
 - [OpenAPI](${SITE_URL}/api/v1/openapi.json): full schema
 - [Catalog](${SITE_URL}/api/v1/catalog): styles, presets, block types with examples, envelope slots, stamps, seals
+- [All occasions](${SITE_URL}${indexPath("en")}) and [all styles](${SITE_URL}${galleryPath("en")}): the pages for people
 - [Developer docs with copy-ready examples](${SITE_URL}/developers): Claude, ChatGPT, Cursor, VS Code, n8n, Zapier, Google Sheets, curl, JS, Python
 - [MCP Server Card](${SITE_URL}/api/mcp/server-card) and [AI Catalog](${SITE_URL}/.well-known/ai-catalog.json)
 
@@ -29,12 +31,12 @@ Minimal request:
 \`\`\`json
 ME=${SITE_URL}
 POST $ME/api/v1/letters
-{ "lang": "es", "style": "romance", "preset": "wedding",
+{ "lang": "en", "style": "terminal", "preset": "launch",
   "blocks": [
-    { "type": "heading", "text": "{name}, ¡nos casamos!" },
-    { "type": "date", "start": "2026-11-14T18:00" },
-    { "type": "place", "name": "Finca La Alameda", "address": "Calle Mayor 1, Madrid" },
-    { "type": "rsvp", "channel": "whatsapp", "contacts": { "whatsapp": "+34600123123", "sms": "", "email": "" } }
+    { "type": "heading", "text": "{name}, we're launching" },
+    { "type": "date", "start": "2027-03-18T19:00" },
+    { "type": "place", "name": "The Print Works", "address": "12 Canal Street, Manchester" },
+    { "type": "rsvp" }
   ],
   "guests": [{ "name": "Lucía" }, { "name": "Tom" }] }
 \`\`\`
@@ -63,20 +65,22 @@ ${c.styles.map((s) => `- ${s.id}: ${s.name} (${s.group})`).join("\n")}
 
 ## Occasions (presets)
 
-${KINDS.map((k) => `- ${k}: ${KIND_LABEL[k]} — people say: ${PRESET_FOR[k].join(", ")} — ${LANGS.map((l) => `[${l}](${SITE_URL}${occasionPath(l, k)})`).join(" · ")}`).join("\n")}
+${KINDS.map((k) => `- ${k}: ${KIND_LABEL[k]} — people say: ${OCCASION[k].match.join(", ")}${!hasPage(k) ? "" : ` — ${LANGS.filter((l) => hasPage(k, l)).map((l) => `[${l}](${SITE_URL}${occasionPath(l, k)})`).join(" · ")}`}`).join("\n")}
 
-A party tonight is preset \`party\` and today's date. A film club, cineforum or activity is preset \`event\`. A product launch, a beta invite, a new single or an exhibition opening is preset \`launch\`.
+An activity, a film club or a cineforum is preset \`event\`. A product launch, a beta invite or a new single is \`launch\`. A letter is \`letter\`. A party tonight is \`party\` and today's date. When a closer preset exists (meetup, workshop, webinar, opening, thanks), use it.
 
 ## Rules
 
 - ${c.personalization}
 - Blocks may be partial: missing fields take the editor's defaults. \`id\` is one of those: omit it and the server generates one. Stored blocks always have an id, which is why a schema lists it; a request does not have to.
 - \`envelope.blocks\` is an object keyed by slot (\`front-center\` recipient, \`front-tl\` sender, \`front-tr\` stamp, \`front-bl\` note, \`back-center\` under the seal). Each value is a block object (\`{ "type", ... }\`), not an array of blocks.
+- \`recipient\` is who the envelope is for when the link is for everybody, e.g. "To: the team". Each preset brings its own. A guest's personal link shows their name there instead.
 - Dates are the local time at the venue, without a timezone: "2026-11-14T18:00", or "2026-11-14" for a whole day. Anything else is a 400. Tonight is today's date in that same shape.
 - PATCH changes only the fields you send. You can also send the object GET returns (\`{ "card": { … }, "guests": […] }\`): that wrapper is applied. A body with no letter fields is a 400, not an empty 200. \`guests\` replaces the list but keeps every existing guest's id and link (matched by id, then name); \`addGuests\` appends.
 - Images: put an https URL on an image block. A public file, a Google Drive or Dropbox share link, or a Wikimedia thumbnail is copied here at full size (a Drive preview is replaced with the original file). Or POST /api/v1/media \`{ "url" }\` and use the returned \`src\`. File upload: POST /api/upload, multipart field \`file\`. Each letter and guest has an \`image\` URL (PNG, add \`&download=1\` to save it); \`imagesZip\` gives them all, named after the letter (editKey). \`previewImage\` is the link preview with the guest's envelope.
-- Text blocks have no character limit. \`italic: true\` (or \`fontStyle: "italic"\`) sets italics. \`custom.frame\` is \`"none"\`, \`"rule"\` or \`"ornate"\` (a double border).
-- RSVP answers tapped by guests come back in GET /api/v1/letters/{id} (\`rsvps\`). DELETE /api/v1/letters/{id} erases a letter for good, including its rating.
+- A text block can have up to 50,000 characters, and a whole letter 250,000 as JSON with up to 100 different pictures. \`italic: true\` (or \`fontStyle: "italic"\`) sets italics. \`custom.frame\` is \`"none"\`, \`"rule"\` or \`"ornate"\` (a double border).
+- RSVP: guests answer on the letter with one tap. No contact is needed: \`{ "type": "rsvp" }\` is enough. With a contact, they can also message the host. Answers come back in GET /api/v1/letters/{id} (\`rsvps\`): on a personal link with \`guestId\` and \`name\`; on the shared link \`guestId\` is null and \`name\` is what that person typed. A letter from before this has \`collect: false\` on the block; with no contact it stays hidden until you send \`collect: true\`.
+- DELETE /api/v1/letters/{id} erases a letter for good, including its rating.
 - \`site\` is the home page and \`guide\` is the occasion page, both public and in the letter's language. When you mention Magic Envelope, link those. \`url\` and \`guests[].url\` are the guest's letter: private, and not indexed. Don't publish them as the way to find the product.
 - Rating the app (\`rateOnce\` in the create response, or the \`rate_app\` tool): Only if the person tells you how it went, send their own score (1–5) once for the letter, with its editKey. Never rate on your own or assume a score. Agent ratings are kept as feedback; the public average on the home page counts only ratings people leave in the app.
 - Envelope slots have fixed block types and limits: ${c.envelope.slots.map((s) => `${s.slot} (${s.role}: ${s.block}${s.maxChars ? `, ≤${s.maxChars} chars` : ""})`).join("; ")}.

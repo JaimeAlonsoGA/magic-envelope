@@ -1,7 +1,7 @@
 # ✉ Magic Envelope
 
-Free invitations and letters: birthdays, weddings, parties, dinners, letters…
-Pick a ready-made template or build one from typed blocks. Send a link and the guest opens a sealed envelope.
+Free online invitations for events, launches, letters and parties, and 40 more occasions.
+Pick a ready-made template or build one from typed blocks. Send a link: each guest opens an envelope with their name on it and replies in one tap.
 
 Not an editor. Everything is typed and modular.
 
@@ -12,12 +12,14 @@ pnpm install
 pnpm dev          # http://localhost:3000
 ```
 
+Checks: `pnpm lint`, `pnpm typecheck`, `pnpm build`, and `pnpm e2e` for the main journey (Playwright at 320, 390, 1024, 1280, 1440 and 1920 px; the first time, `pnpm exec playwright install chromium`). `E2E_BROWSER=webkit pnpm e2e` runs them on Safari's engine. The e2e run makes its own build and blanks the Blob settings, so it only ever writes to `.data/`. `node scripts/words.mjs <url>` counts the interface words on each screen, in Spanish and English.
+
 Locally, without any keys, published cards and uploaded images are saved under `.data/`. Only AI images need a key.
 
 After a deploy that changes public pages, `node scripts/indexnow.mjs` tells Bing and the other IndexNow engines.
 What people do (letters from the app vs. agents, guest names, RSVPs, ratings per week) comes from the store, not from analytics: `node --env-file=.env.production.local scripts/funnel.mjs` (pull the file with `vercel env pull .env.production.local --environment=production`).
 
-A letter can have up to 100 different pictures (`lib/pictures.ts`), counted only in the fields that show one. Pictures can be in several letters: `pics/` in the store says which, and a picture goes with the last letter that uses it. Letters from before that was kept are written down by running `node --env-file=.env.production.local --import ./scripts/ts.mjs scripts/pictures.mjs` once after deploying; until then their pictures stay when they are deleted.
+A letter can have up to 100 different pictures (`lib/pictures.ts`), counted only in the fields that show one, and 250,000 characters in all (`lib/letter-size.ts`). Letters from before these limits can still be changed as long as they don't grow. Pictures can be in several letters: `pics/` in the store says which, and a picture goes with the last letter that uses it. Letters from before that was kept are written down by running `node --env-file=.env.production.local --import ./scripts/ts.mjs scripts/pictures.mjs` once after deploying; until then their pictures stay when they are deleted.
 
 `pnpm test` checks deleting and simultaneous changes, on `.data/` and on an in-memory Vercel Blob.
 
@@ -67,14 +69,21 @@ CAP_SERVER_URL=http://192.168.1.20:3000 pnpm cap:android   # or cap:ios (opens A
 
 ```
 src/lib/model.ts        Zod schemas: Card, 15 Block types, kinds, themes, languages
-src/lib/blocks.ts       block registry (icons, palette, factories) + 24 templates (8 kinds × 3)
-src/lib/ui.ts           app UI copy (always English)
+src/lib/blocks.ts       block registry (icons, palette, factories)
+src/lib/occasions.ts    the 44 occasions: group, icon, seal, starting blocks, styles that suit them, words people use for them
+src/lib/presets.ts      what each occasion starts with, in six languages
+src/lib/backdrop.ts     the background behind an invitation, worked out from its paper and envelope
+src/lib/pages/          the words of each occasion's public page, per language; samples.ts has the examples
+src/lib/ui.ts           app UI copy, in six languages (ui-locales.ts); ui-flow.ts holds the main journey's
+src/lib/suggest.ts      what an invitation still lacks, as things to tap
+src/lib/changes.ts      do guests see the latest version? (fingerprint of what was published)
+src/lib/publish.ts      creates or updates the link when something needs it; there is no "publish" step
+src/lib/guests.ts       reading guests as typed, pasted or picked
 src/lib/styles.ts       letter styles = design-system tokens (fonts, colors, background, frame, control shape, envelope) + per-letter overrides
 src/lib/i18n.ts         letter languages es · en · fr · pt · it · de (guest-facing copy + presets)
 src/lib/fields.ts       field kinds (phone, email, url, date…): one validator for editor + renderer
 src/lib/craft.ts        seal shapes/marks & envelope geometry/palettes (shared by app and OG image)
 src/lib/color.ts        opaque shading helpers
-src/lib/themes.ts       6 themes (parchment, midnight, rose, forest, sky, ink)
 src/lib/actions.ts      calendar (.ics / Google), maps, RSVP deep links, music embeds
 src/lib/drafts.ts       drafts in localStorage (no account needed)
 src/lib/store.server.ts Vercel Blob storage, or .data/ in local dev
@@ -82,15 +91,21 @@ src/lib/store.server.ts Vercel Blob storage, or .data/ in local dev
 src/components/sketch.tsx         Excalidraw-style rough.js frames and buttons
 src/components/card/blocks.tsx    renderer per block type
 src/components/craft.tsx          wax seal, envelope art, envelope opener
-src/components/editor/            tap-a-block editor, "+" palette, theme, share sheet
-src/components/wizard.tsx         language → kind → template
+src/components/editor/            the one screen: invitation and envelope, with the panel that edits or invites
+src/components/invite/            the panel's invite side: shared link, guests, replies, downloads
+src/components/card/rsvp.tsx      answering on the letter
+src/components/wizard.tsx         starting without AI: occasion → style
 
-/                 home (drafts)
-/new              wizard (?kind=wedding jumps to templates)
-/edit/[id]        editor (local draft)
+/                 home: describe it (AI), ideas, start without AI, your invitations
+/new              without AI (?kind=&style=&lang= decide as much as they want; kind + style open the editor)
+/for, /for/[kind], /styles   the occasions and the styles, to read (other languages: /es/ocasiones, /es/invitaciones-de-…, /es/estilos)
+/edit/[id]        editor (local draft; ?fix=<block> opens on a block)
+/edit/[id]/preview  view as guest: the whole opening, nothing saved
+/edit/[id]/invite   the same screen with the panel on Invite; opening it publishes nothing
 /c/[id]           public envelope (+ OG image for WhatsApp/iMessage previews)
 /e/[id]#key       "edit on another device": imports the card into local drafts
 /api/publish      save/overwrite a card (id + secret edit key)
+/api/rsvp         a guest's answer (personal link, or a name on the shared one)
 /api/upload       image upload (resized client-side)
 /api/imagine      AI image → stored → URL
 /api/card/[id]    card JSON for holders of the edit key
@@ -99,7 +114,6 @@ src/lib/personalize.ts            {name} token: resolution and fallbacks
 src/lib/mail.ts                   envelope slots (fixed block types), stamps, per-style envelope defaults
 src/components/editor/envelope-editor.tsx  envelope canvas + slot/seal editors
 src/components/export-stage.tsx   flat PNG/ZIP rendering (fonts embedded per style)
-src/components/editor/guests-panel.tsx, send-panel.tsx
 ```
 
 ### Adding a block type
@@ -114,22 +128,21 @@ TypeScript's exhaustive switches flag every step you missed.
 
 ## Features
 
-- Wizard: letter language → style (15 styles: Classic, Elegant, Modern, Playful, Retro) → blank letter (default) or an occasion preset
-- Style panel in the editor: switch style, customize accent/paper/text colors and title/text fonts, seal (symbol, initials or none), text written on the envelope (supports the guest name)
-- Preview page mirrors the editor's Link/Image choice and "preview as" guest, and can send directly
-- App UI is English; each letter has its own language (changeable from the Style panel)
-- 15 blocks: title, text, image, date, place + map, countdown, RSVP (WhatsApp/SMS/email), QR, link, schedule, dress code moodboard (colors, emojis, words, pictures), gifts (IBAN copy / registry), music (Spotify/YouTube/SoundCloud), signature, divider
+- 44 occasions (`lib/occasions.ts`), led by event, launch, letter and party. 27 have a page of their own (`lib/paths.ts`, words in `lib/pages/`); the rest start in the app, because there is nothing to say about them that isn't already said.
+- Home: describe the celebration and the assistant writes the invitation; ideas per occasion fill in a sentence to complete. If the assistant is off (`NEXT_PUBLIC_ASSISTANT`) or fails, the occasions are the way in.
+- Without AI: occasion, then style (42: six that suit the occasion, the rest behind More). The letter's language is detected and can be changed there or under Style → More options.
+- Editor: from 1024 px, the invitation and its envelope on the left and a side panel on the right for everything else (add, style, a block's settings, inviting). Narrower, the panel opens from the bottom. What is missing shows in its place on the invitation.
+- App UI in six languages, following the reader; each letter has its own language
+- 15 blocks: title, text, image, date, place + map, countdown, RSVP (guests answer on the letter; a WhatsApp/SMS/email contact is optional), QR, link, schedule, dress code moodboard (colors, emojis, words, pictures), gifts (IBAN copy / registry), music (Spotify/YouTube/SoundCloud), signature, divider
 - AI images in 4 styles (storybook, medieval, sketch, photo) and photo upload
-- Six themes, custom wax-seal glyph, an envelope addressed "To: …"
-- Guest list: add, paste a list ("Name, phone/email") or pick from contacts; `{name}` in any text addresses each guest
-  - every guest gets their own link (`/c/<id>?g=<guest>`) — only *their* name is ever sent to their browser
-  - send per guest via their channel (WhatsApp / email / share sheet), track who was sent, copy all links, CSV
-  - RSVP replies carry the guest's name; the envelope is addressed to them
+- 42 styles, custom wax-seal glyph, an envelope that says who it is for: written on it while editing, replaced by the guest's name on their own link
+- Invite (the same screen, another side of the panel): one link for everyone, plus guests (typed, pasted or from contacts; `{name}` in any text addresses each one)
+  - every guest gets their own link (`/c/<id>?g=<guest>`); only *their* name is ever sent to their browser
+  - the link is created on the first send, share or copy, never by opening the page or downloading (except an image with a QR to the letter itself). After later edits it says guests don't see them yet, with one tap to update.
+  - per guest: send by their channel (WhatsApp / email / share sheet), copy the link, download the image, see sent and answered
+- RSVP without a contact: the personal link says who answers, the shared one asks for a name. Guests see whether it arrived and can change it; nobody but the host sees answers. RSVP blocks stored before this (`collect` missing) stay hidden without a contact until the host updates the letter.
 - Envelope (link letters): fixed slots holding real blocks — Title (recipient), Text (sender, note, under the seal) and Stamp (postage, 14 perforated stamps) — edited with the same editor, placeholders and rules as the letter; seal in 4 shapes (scalloped, round, flower, octagon) with a vector mark (12 icons, 1–3 initials, a couple "A ♥ J", plain or none), always legible on any wax colour. Styles ship their own envelope (trim + stamp). Guests receive the front, turn it over with a tap, open it with a second; the real letter slides out.
-- Preview shows exactly what a guest receives: the envelope (replayable) for links, the actual exported PNG for images.
-- Two outputs from one letter: the interactive link, or flat images (PNG per guest, ZIP for all, print/PDF).
-  Blocks with actions render flat automatically in images, and each can turn its buttons off for the link too.
-- Share: link, native share sheet, WhatsApp, downloadable QR, print/PDF
+- There is one invitation; an image is a download of it (PNG per guest, ZIP for all), drawn on the device, without the parts that need a screen (buttons, countdown, music). A block with `interactive: false` stays flat on the link too; the API can set it, the editor no longer shows it.
 - Guests get "add to calendar", directions, a live countdown and one-tap RSVP
 - Installable PWA (iOS/Android home screen), dark-mode chrome, reduced-motion support
 - Published links are `noindex`; each card can be re-published from the device that created it

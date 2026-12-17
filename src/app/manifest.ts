@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Magic Envelope",
     short_name: "Envelope",
-    description: "✉ ✦ 🎂 💍 🎉",
+    description: "✉ 🎟 🚀 💌 🎉",
     start_url: "/",
     display: "standalone",
     background_color: "#fbf8f1",

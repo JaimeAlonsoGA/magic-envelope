@@ -1,14 +1,13 @@
 "use client";
 
-import { RotateCw, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { Trash2 } from "lucide-react";
 import { BLOCK_ICON, isEmpty, newBlock } from "@/lib/blocks";
 import { SEAL_ICONS, SEAL_SHAPES, parseSeal, sealValue, type SealMark } from "@/lib/craft";
 import { cardStyle, envelopeOf } from "@/lib/envelope";
 import { useUI } from "@/lib/locale";
-import { SLOT_LIMIT, SLOT_ROLE, envelopeBlocks } from "@/lib/mail";
+import { SLOT_LIMIT, envelopeBlocks, slotText } from "@/lib/mail";
 import { ENV_SLOTS, SLOT_TYPE, type Block, type Card, type EnvSlot } from "@/lib/model";
-import { EnvelopeFlip, SLOT_BOX, Seal, type EnvModel } from "../craft";
+import { EnvelopeFlip, SLOT_BOX, Seal, TITLE_SIZE, type EnvModel } from "../craft";
 import { Placeholder, selectableClass, selectableStyle } from "../selectable";
 import { BlockEditor } from "./block-editor";
 
@@ -27,9 +26,9 @@ function Targets({ slots, card, env, selected, onSelect }: { slots: EnvSlot[]; c
       {slots.map((slot) => {
         const b = blocks[slot];
         return (
-          <button key={slot} type="button" aria-label={`${ui.blocks[b.type]} · ${SLOT_ROLE[slot]}`} title={SLOT_ROLE[slot]} onClick={() => onSelect(slot)}
+          <button key={slot} type="button" aria-label={`${ui.blocks[b.type]} · ${ui.names.slots[slot]}`} title={ui.names.slots[slot]} onClick={() => onSelect(slot)}
             className={`absolute z-10 ${selectableClass(selected === slot)}`} style={{ ...SLOT_BOX[slot], ...selectableStyle(selected === slot) }}>
-            {isEmpty(b, card) && <Placeholder icon={BLOCK_ICON[b.type]} label={ui.blocks[b.type]} color={env.ink} compact />}
+            {isEmpty(b, card) && <Placeholder icon={BLOCK_ICON[b.type]} label={ui.names.slots[slot]} color={env.ink} compact />}
           </button>
         );
       })}
@@ -37,13 +36,31 @@ function Targets({ slots, card, env, selected, onSelect }: { slots: EnvSlot[]; c
   );
 }
 
-/** The envelope canvas: both faces, turn over, tap-to-edit slots and the seal. */
-export function EnvelopeCanvas({ card, guestName, selected, onSelect }: {
-  card: Card; guestName?: string; selected: EnvTarget | null; onSelect: (t: EnvTarget) => void;
+/** Who it's for, written straight onto the paper in the envelope's own hand. A guest's link puts their name here. */
+function Recipient({ card, env, on, onSelect, onWrite }: { card: Card; env: EnvModel; on: boolean; onSelect: () => void; onWrite: (recipient: string) => void }) {
+  const ui = useUI();
+  const b = envelopeBlocks(card)["front-center"];
+  return (
+    <div className="absolute z-10 flex items-center" style={SLOT_BOX["front-center"]}>
+      <input data-inline aria-label={ui.names.slots["front-center"]} title={ui.names.slots["front-center"]} placeholder={ui.names.slots["front-center"]}
+        value={card.recipient ?? slotText(card, "front-center") ?? ""} maxLength={SLOT_LIMIT["front-center"].chars} autoFocus={on} autoComplete="off" enterKeyHint="done"
+        onFocus={onSelect} onChange={(e) => onWrite(e.target.value)} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+        className={`h-full w-full text-ellipsis text-center leading-tight placeholder:text-current placeholder:opacity-60 ${selectableClass(on)} !cursor-text`}
+        style={{ fontFamily: env.hand, color: env.ink, fontSize: TITLE_SIZE[b.type === "heading" ? b.size : "md"], ...selectableStyle(on) }} />
+    </div>
+  );
+}
+
+/** The envelope canvas: one face at a time (the toolbar turns it over), tap-to-edit slots and the seal. */
+export function EnvelopeCanvas({ card, guestName, side, selected, onSelect, onWrite }: {
+  card: Card; guestName?: string; side: "front" | "back"; selected: EnvTarget | null; onSelect: (t: EnvTarget) => void;
+  /** Writing who it's for. Without it (inviting), the envelope shows the guest's name. */
+  onWrite?: (recipient: string) => void;
 }) {
   const ui = useUI();
-  const [side, setSide] = useState<"front" | "back">("front");
-  const env = envelopeOf(card, guestName);
+  const drawn = envelopeOf(card, onWrite ? undefined : guestName);
+  const { "front-center": line, ...others } = drawn.slots;
+  const env = onWrite && line ? { ...drawn, slots: others } : drawn; // its line is the one being written
   return (
     <div className="mx-auto w-full max-w-[48rem] space-y-4">
       <EnvelopeFlip
@@ -51,7 +68,12 @@ export function EnvelopeCanvas({ card, guestName, selected, onSelect }: {
         side={side}
         className="[filter:drop-shadow(0_10px_18px_rgb(0_0_0/.16))]"
         overlay={{
-          front: <Targets slots={["front-tl", "front-tr", "front-center", "front-bl"]} card={card} env={env} selected={selected} onSelect={onSelect} />,
+          front: (
+            <>
+              <Targets slots={onWrite ? ["front-tl", "front-tr", "front-bl"] : ["front-tl", "front-tr", "front-center", "front-bl"]} card={card} env={env} selected={selected} onSelect={onSelect} />
+              {onWrite && <Recipient card={card} env={env} on={selected === "front-center"} onSelect={() => onSelect("front-center")} onWrite={onWrite} />}
+            </>
+          ),
           back: (
             <>
               <Targets slots={["back-center"]} card={card} env={env} selected={selected} onSelect={onSelect} />
@@ -64,12 +86,6 @@ export function EnvelopeCanvas({ card, guestName, selected, onSelect }: {
           ),
         }}
       />
-      <div className="flex justify-center">
-        <button type="button" onClick={() => setSide(side === "front" ? "back" : "front")}
-          className="inline-flex items-center gap-1.5 rounded-full bg-ink/5 px-4 py-1.5 text-sm hover:bg-ink/10">
-          <RotateCw size={14} /> {side === "front" ? ui.turnOver : ui.front}
-        </button>
-      </div>
     </div>
   );
 }
@@ -87,6 +103,7 @@ export function EnvelopeTargetEditor({ target, card, setCard }: { target: EnvTar
   }
   const all = envelopeBlocks(card);
   const b = all[target];
+  const recipient = target === "front-center"; // written on the envelope itself; here, only how it looks
   const I = BLOCK_ICON[b.type];
   // the first edit makes the whole envelope the letter's own (no longer following the style's defaults)
   const put = (next: Block) => setCard({ envelope: { blocks: { ...Object.fromEntries(ENV_SLOTS.map((s) => [s, all[s]])), [target]: next } } });
@@ -94,15 +111,16 @@ export function EnvelopeTargetEditor({ target, card, setCard }: { target: EnvTar
     <>
       <div className="mb-3 flex items-center gap-1.5">
         <I size={20} className="shrink-0 text-violet" />
-        <span className="mr-auto truncate font-hand text-lg text-muted">{ui.blocks[b.type]} <span className="text-base opacity-70">· {SLOT_ROLE[target]}</span></span>
+        <span className="mr-auto truncate font-hand text-lg text-muted">{ui.names.slots[target]}</span>
         {/* slots are fixed: clearing leaves the block in place, blank */}
-        <button type="button" aria-label={ui.clear} title={ui.clear} disabled={isEmpty(b, card)}
-          onClick={() => put({ ...newBlock(SLOT_TYPE[target]), id: target } as Block)}
+        <button type="button" aria-label={ui.clear} title={ui.clear} disabled={recipient ? !(card.recipient ?? slotText(card, target)) : isEmpty(b, card)}
+          onClick={() => recipient ? setCard({ recipient: "" }) : put({ ...newBlock(SLOT_TYPE[target]), id: target } as Block)}
           className="grid h-10 w-10 place-items-center rounded-lg text-wax transition hover:bg-ink/5 disabled:opacity-25">
           <Trash2 size={18} />
         </button>
       </div>
-      <BlockEditor key={target} b={b} card={card} limit={SLOT_LIMIT[target]} set={(patch) => put({ ...b, ...patch } as Block)} />
+      {recipient && <p className="mb-4 text-base text-muted">{ui.editor.toHint}</p>}
+      <BlockEditor key={target} b={b} looks={recipient} card={card} limit={SLOT_LIMIT[target]} set={(patch) => put({ ...b, ...patch } as Block)} />
     </>
   );
 }
@@ -122,10 +140,10 @@ function SealEditor({ card, setCard }: { card: Card; setCard: (p: Partial<Card>)
   return (
     <div className="space-y-5">
       <section className="space-y-2">
-        <h3 className="text-sm text-muted">{ui.shape}</h3>
+        <h2 className="text-sm text-muted">{ui.shape}</h2>
         <div className="flex flex-wrap gap-2">
           {SEAL_SHAPES.map((sh) => (
-            <button key={sh} type="button" aria-label={sh} title={sh} aria-pressed={shape === sh} onClick={() => setCard({ sealShape: sh })}
+            <button key={sh} type="button" aria-label={ui.names.shapes[sh]} title={ui.names.shapes[sh]} aria-pressed={shape === sh} onClick={() => setCard({ sealShape: sh })}
               className={`rounded-full p-0.5 transition ${ring(shape === sh)}`}>
               <Seal value={card.seal || "_"} shape={sh} color={wax} size={48} />
             </button>
@@ -134,7 +152,7 @@ function SealEditor({ card, setCard }: { card: Card; setCard: (p: Partial<Card>)
       </section>
 
       <section className="space-y-2">
-        <h3 className="text-sm text-muted">{ui.mark}</h3>
+        <h2 className="text-sm text-muted">{ui.mark}</h2>
         <div className="flex flex-wrap items-center gap-1.5">
           <button type="button" aria-label={ui.noSeal} title={ui.noSeal} aria-pressed={mark.kind === "none"} onClick={() => pick({ kind: "none" })}
             className={`grid h-12 w-12 place-items-center rounded-full p-0.5 transition ${ring(mark.kind === "none")}`}>
@@ -147,7 +165,7 @@ function SealEditor({ card, setCard }: { card: Card; setCard: (p: Partial<Card>)
           {SEAL_ICONS.map((icon) => {
             const on = mark.kind === "icon" && mark.icon === icon;
             return (
-              <button key={icon} type="button" aria-label={icon} title={icon} aria-pressed={on} onClick={() => pick({ kind: "icon", icon })}
+              <button key={icon} type="button" aria-label={ui.names.icons[icon]} title={ui.names.icons[icon]} aria-pressed={on} onClick={() => pick({ kind: "icon", icon })}
                 className={`rounded-full p-0.5 transition ${ring(on)}`}>
                 <Seal value={`icon:${icon}`} shape={shape} color={wax} size={44} />
               </button>
@@ -156,10 +174,10 @@ function SealEditor({ card, setCard }: { card: Card; setCard: (p: Partial<Card>)
         </div>
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-2">
+      <section className="grid gap-3 @md:grid-cols-2">
         <label className={`flex items-center gap-2 rounded-full py-1 pl-1 pr-3 ${mark.kind === "initials" ? "ring-2 ring-violet" : "ring-1 ring-ink/15"}`}>
           <Seal value={`ini:${initials || "ABC"}`} shape={shape} color={wax} size={40} className={initials ? "" : "opacity-50"} />
-          <input value={initials} maxLength={3} placeholder={ui.initials} aria-label="Initials (up to 3)"
+          <input value={initials} maxLength={3} placeholder={ui.initials} aria-label={ui.names.initials}
             onChange={(e) => { const t = letters(e.target.value, 3); pick(t ? { kind: "initials", text: t } : { kind: "icon", icon: "sparkle" }); }}
             className="w-full min-w-0 bg-transparent text-base uppercase placeholder:normal-case placeholder:text-muted" />
         </label>

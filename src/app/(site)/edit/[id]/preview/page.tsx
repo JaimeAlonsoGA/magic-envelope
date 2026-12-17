@@ -1,97 +1,49 @@
 "use client";
 
-import { ArrowLeft, Loader2, RotateCcw, Send } from "lucide-react";
-import { use, useEffect, useState } from "react";
+import { ArrowLeft, RotateCcw, Send } from "lucide-react";
+import { use, useState } from "react";
+import { backdrop } from "@/lib/backdrop";
 import { Reveal } from "@/components/card/reveal";
-import { SendPanel, usePublish } from "@/components/editor/send-panel";
-import { useLetterImages } from "@/components/export-stage";
-import { Sheet } from "@/components/sheet";
+import { NoDraft } from "@/components/no-draft";
 import { SketchButton, SketchLink } from "@/components/sketch";
 import { exampleGuest, useDraft } from "@/lib/drafts";
 import { cardStyle } from "@/lib/envelope";
-import { useOrigin } from "@/lib/hooks";
-import { useUI } from "@/lib/locale";
-import type { Card } from "@/lib/model";
-
-/** The exact PNG that "Send → Image" produces, rendered live. */
-function ImageResult({ card, shareUrl, guestName }: { card: Card; shareUrl: string; guestName?: string }) {
-  const img = useLetterImages();
-  const [src, setSrc] = useState<string | null>(null);
-  const key = JSON.stringify([card, guestName, shareUrl]);
-  useEffect(() => {
-    let url: string | null = null;
-    let live = true;
-    const t = setTimeout(() => {
-      img.render(card, shareUrl, guestName, "png").then((b) => {
-        if (!live) return;
-        url = URL.createObjectURL(b);
-        setSrc(url);
-      }).catch(() => {});
-    }, 150);
-    return () => { live = false; clearTimeout(t); if (url) URL.revokeObjectURL(url); };
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  return (
-    <div className="mx-auto w-full max-w-[36rem]">
-      {img.stage}
-      {src ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt="" className="w-full shadow-[0_1px_2px_rgb(0_0_0/.08),0_24px_48px_-20px_rgb(0_0_0/.35)]" />
-      ) : (
-        <div className="grid aspect-[3/4] place-items-center text-muted"><Loader2 className="animate-spin" /></div>
-      )}
-    </div>
-  );
-}
+import { useHydrated, useOrigin, usePageMeta, useThemeColor } from "@/lib/hooks";
+import { useLang, useUI } from "@/lib/locale";
 
 /**
- * Preview = exactly what the guest receives, in the letter's format (chosen in the editor):
- *  - link: the envelope centred on screen, opened with one tap (replayable)
- *  - image: the very PNG that will be sent
- * For any guest, with Send right here.
+ * View as guest: exactly what opens from the link, envelope included, addressed to the first guest on the
+ * list. Replying here shows how it goes but saves nothing.
  */
 export default function PreviewPage({ params }: PageProps<"/edit/[id]/preview">) {
   const ui = useUI();
+  const lang = useLang();
+  const hydrated = useHydrated();
   const { id } = use(params);
-  const [draft, save] = useDraft(id);
+  const [draft] = useDraft(id);
   const origin = useOrigin();
-  const pub = usePublish(draft, save);
-  const [sending, setSending] = useState(false);
-  const [take, setTake] = useState(0); // replay counter for the envelope
-  if (!draft) return null;
+  const [take, setTake] = useState(0); // replay: seals the envelope again
+  usePageMeta(lang, ui.editor.asGuest);
+  useThemeColor(draft ? backdrop(cardStyle(draft.card)).color : undefined);
+  if (!hydrated) return <div className="min-h-dvh" aria-busy />;
+  if (!draft) return <NoDraft />;
 
   const card = draft.card;
-  const guest = exampleGuest(draft); // picked in Guests (first guest by default)
-  const format = draft.view ?? "link";
+  const guest = exampleGuest(draft);
   const shareUrl = draft.publishedId ? `${origin}/c/${draft.publishedId}${guest ? `?g=${guest.id}` : ""}` : origin;
-  const page = format === "link" ? cardStyle(card).page : undefined;
+  const solid = "rounded-md bg-bg/95";
 
   return (
-    <div className="min-h-dvh" style={page ? { background: page } : undefined}>
-      <header className="no-print fixed inset-x-0 top-0 z-40 flex items-center gap-2 px-3 pb-2 pt-[max(.5rem,env(safe-area-inset-top))]">
-        <SketchLink href={`/edit/${id}`} size="icon" aria-label={ui.edit} title={ui.edit} className="bg-bg/90"><ArrowLeft size={20} /></SketchLink>
-        <div className="flex-1" />
-        {format === "link" && (
-          <SketchButton size="icon" aria-label={ui.replay} title={ui.replay} className="bg-bg/90" onClick={() => setTake(take + 1)}><RotateCcw size={18} /></SketchButton>
-        )}
-        <SketchButton tone="wax" className="bg-bg/90" onClick={() => { setSending(true); if (pub.stale) pub.run(); }}>
-          <Send size={18} /> <span className="max-[380px]:hidden">{ui.send}</span>
-          {draft.publishedId && pub.stale && <span className="absolute -right-2.5 -top-2.5 h-3 w-3 rounded-full bg-wax ring-2 ring-bg" aria-hidden />}
-        </SketchButton>
+    <div className="min-h-dvh">
+      <header className="no-print fixed inset-x-0 top-0 z-40 flex flex-wrap items-center justify-end gap-2 px-3 pb-2 pt-[max(.5rem,env(safe-area-inset-top))]">
+        <h1 className="sr-only">{guest ? ui.editor.guestNow(guest.name) : ui.editor.guestAny}</h1>
+        <SketchLink href={`/edit/${id}`} seed="back" className={`mr-auto ${solid}`}><ArrowLeft size={18} aria-hidden /> {ui.editor.backToEdit}</SketchLink>
+        <SketchButton size="icon" seed="replay" aria-label={ui.replay} title={ui.replay} className={`shrink-0 ${solid}`} onClick={() => setTake(take + 1)}><RotateCcw size={18} aria-hidden /></SketchButton>
+        <SketchLink href={`/edit/${id}/invite`} seed="invite" tone="wax" className={solid}><Send size={18} aria-hidden /> {ui.editor.invite}</SketchLink>
       </header>
-
-      {format === "link" ? (
-        // keyed: switching guest or pressing replay seals the envelope again
+      <div lang={card.lang}>
         <Reveal key={`${guest?.id ?? "-"}:${take}`} card={card} guestName={guest?.name} shareUrl={shareUrl} bare />
-      ) : (
-        <div className="px-3 pb-16 pt-20 sm:px-6"><ImageResult card={card} shareUrl={shareUrl} guestName={guest?.name} /></div>
-      )}
-
-      {sending && (
-        <Sheet onClose={() => setSending(false)}>
-          <SendPanel draft={draft} pub={pub} origin={origin} save={save} initialTab={format} />
-        </Sheet>
-      )}
+      </div>
     </div>
   );
 }

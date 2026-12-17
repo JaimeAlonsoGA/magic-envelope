@@ -7,29 +7,11 @@
  */
 import { isEmpty } from "./blocks";
 import { ENV_SLOTS, SLOT_TYPE, type Block, type Card, type EnvSlot } from "./model";
-import { fillName } from "./personalize";
+import { fillName, hasName } from "./personalize";
+import type { StampId } from "./stamps";
 import type { StyleId } from "./styles";
 
-/* ───────────── Postage stamps ───────────── */
-
-export const STAMPS = {
-  love: { motif: "💌", bg: "#ffd6e0", ink: "#9b2c4b", value: "1" },
-  rose: { motif: "🌹", bg: "#f6d2cb", ink: "#7a2a22", value: "2" },
-  dove: { motif: "🕊️", bg: "#d4e5f7", ink: "#2c4f78", value: "1" },
-  castle: { motif: "🏰", bg: "#ecdfc2", ink: "#6b4b22", value: "3" },
-  moon: { motif: "🌙", bg: "#262c52", ink: "#f2d58a", value: "5" },
-  cake: { motif: "🎂", bg: "#fde3b6", ink: "#8a4b12", value: "1" },
-  sunflower: { motif: "🌻", bg: "#fff0a6", ink: "#7a5b00", value: "2" },
-  shell: { motif: "🐚", bg: "#f9e2d4", ink: "#8a4b33", value: "1" },
-  butterfly: { motif: "🦋", bg: "#d9f2e6", ink: "#1f6b4a", value: "2" },
-  star: { motif: "⭐", bg: "#1f2a44", ink: "#ffd66b", value: "5" },
-  key: { motif: "🗝️", bg: "#1a1816", ink: "#d4b26a", value: "10" },
-  rocket: { motif: "🚀", bg: "#1d1d29", ink: "#c4b5fd", value: "∞" },
-  disco: { motif: "🪩", bg: "#4a0e6b", ink: "#ffe45e", value: "80" },
-  invader: { motif: "👾", bg: "#8bac0f", ink: "#0f380f", value: "8" },
-} as const;
-export type StampId = keyof typeof STAMPS;
-export const STAMP_IDS = Object.keys(STAMPS) as StampId[];
+export { STAMPS, STAMP_IDS, type StampId } from "./stamps";
 
 /* ───────────── Envelope papers ─────────────
  * A curated set of real envelope stocks. Free colour pickers make ugly envelopes; these are all
@@ -65,6 +47,33 @@ export const STYLE_MAIL: Record<StyleId, { trim: Trim; stamp: StampId }> = {
   groovy: { trim: "none", stamp: "disco" },
   typewriter: { trim: "airmail", stamp: "dove" },
   pocket: { trim: "pixel", stamp: "invader" },
+  terminal: { trim: "pixel", stamp: "rocket" },
+  blueprint: { trim: "dashed", stamp: "key" },
+  aurora: { trim: "none", stamp: "star" },
+  badge: { trim: "none", stamp: "rocket" },
+  ticket: { trim: "dashed", stamp: "star" },
+  swiss: { trim: "none", stamp: "key" },
+  bauhaus: { trim: "none", stamp: "shell" },
+  orbit: { trim: "none", stamp: "rocket" },
+  airmail: { trim: "airmail", stamp: "dove" },
+  legalpad: { trim: "none", stamp: "sunflower" },
+  calligraphy: { trim: "none", stamp: "dove" },
+  kraft: { trim: "dashed", stamp: "sunflower" },
+  watercolor: { trim: "none", stamp: "butterfly" },
+  gothic: { trim: "none", stamp: "castle" },
+  chrome: { trim: "none", stamp: "disco" },
+  tropical: { trim: "none", stamp: "shell" },
+  western: { trim: "dashed", stamp: "sunflower" },
+  cinema: { trim: "gold", stamp: "star" },
+  spooky: { trim: "none", stamp: "moon" },
+  festive: { trim: "gold", stamp: "star" },
+  gingham: { trim: "airmail", stamp: "sunflower" },
+  comic: { trim: "pixel", stamp: "star" },
+  sunburst: { trim: "none", stamp: "sunflower" },
+  editorial: { trim: "none", stamp: "rose" },
+  emerald: { trim: "gold", stamp: "key" },
+  azulejo: { trim: "none", stamp: "shell" },
+  clouds: { trim: "none", stamp: "dove" },
 };
 
 /* ───────────── Slots ───────────── */
@@ -107,15 +116,25 @@ export const SLOT_LIMIT: Record<EnvSlot, { chars: number; lines: number }> = {
 };
 
 /** Is anything written or stuck on the front? (Same emptiness rule as the letter's blocks.) */
-export const hasFront = (card: Card) => {
+export const hasFront = (card: Card, guestName?: string) => {
   const all = envelopeBlocks(card);
-  return FRONT_SLOTS.some((s) => !isEmpty(all[s], card));
+  return FRONT_SLOTS.some((s) => (all[s].type === "stamp" ? !isEmpty(all[s], card) : !!slotText(card, s, guestName)));
 };
 
-/** Plain text of a slot for a guest (metadata, link previews). */
+/**
+ * What a slot says, to a guest or to everybody. The recipient line is the one written on the envelope (`card.recipient`);
+ * on a guest's own link their name takes its place. Letters from before that line keep the text their slot holds.
+ */
 export function slotText(card: Card, slot: EnvSlot, guestName?: string) {
   const b = envelopeBlocks(card)[slot];
-  return (b.type === "heading" || b.type === "text") && b.text.trim() ? fillName(b.text.trim(), card, guestName) : undefined;
+  if (b.type !== "heading" && b.type !== "text") return undefined;
+  let text = b.text.trim();
+  const guest = guestName?.trim();
+  if (slot === "front-center" && card.recipient !== undefined) {
+    if (!guest) text = card.recipient.trim();
+    else if (!hasName(text)) text = guest;
+  }
+  return text ? fillName(text, card, guestName) : undefined;
 }
 
 /** One line describing the envelope: the recipient line, else the line under the seal. */

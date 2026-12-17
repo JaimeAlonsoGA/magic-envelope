@@ -1,8 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { Reveal } from "@/components/card/reveal";
+import { backdrop } from "@/lib/backdrop";
 import { cardTitle } from "@/lib/blocks";
+import { cardStyle } from "@/lib/envelope";
 import { t } from "@/lib/i18n";
 import { envelopeLine } from "@/lib/mail";
 import { SITE_URL } from "@/lib/site";
@@ -19,7 +21,7 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/c/[
   const { card, guestName } = data;
   const to = envelopeLine(card, guestName);
   const title = cardTitle(card, guestName);
-  const description = `✉ ${to ? `${to} · ` : ""}${t(card.lang).guest.tapToOpen}`;
+  const description = `✉ ${to || t(card.lang).guest.mail.forYou}`;
   // the link's own preview: this guest's envelope, not the site's
   // `v` is the letter's revision, so a chat that cached a failed or stale preview fetches this one.
   const q = new URLSearchParams();
@@ -36,6 +38,12 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/c/[
   };
 }
 
+/** The browser's own bar takes the colour behind the envelope. */
+export async function generateViewport({ params, searchParams }: PageProps<"/c/[id]">): Promise<Viewport> {
+  const data = await get((await params).id, guestParam((await searchParams).g));
+  return data ? { themeColor: backdrop(cardStyle(data.card)).color } : {};
+}
+
 /** `/c/<id>` is the generic letter; `/c/<id>?g=<guest>` is that guest's own, addressed letter. */
 export default async function CardPage({ params, searchParams }: PageProps<"/c/[id]">) {
   const { id } = await params;
@@ -44,5 +52,5 @@ export default async function CardPage({ params, searchParams }: PageProps<"/c/[
   const data = await get(id, g);
   if (!data) notFound();
   const shareUrl = `${SITE_URL}/c/${id}${data.guestName ? `?g=${g}` : ""}`;
-  return <div lang={data.card.lang}><Reveal card={data.card} guestName={data.guestName} shareUrl={shareUrl} print={sp.print === "1"} rsvpKey={{ id, g: data.guestName ? g : undefined }} /></div>;
+  return <div lang={data.card.lang}><Reveal card={data.card} guestName={data.guestName} shareUrl={shareUrl} print={sp.print === "1"} rsvpKey={{ id, g: data.guestName ? g : undefined, messagesHost: data.messagesHost }} /></div>;
 }

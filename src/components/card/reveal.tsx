@@ -1,20 +1,21 @@
 "use client";
 
 import { Check, Download, PenLine, Share2, Sparkles, Star } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cardTitle } from "@/lib/blocks";
+import { backdrop } from "@/lib/backdrop";
 import { cardStyle, envelopeOf } from "@/lib/envelope";
 import { useFlash } from "@/lib/hooks";
 import { t } from "@/lib/i18n";
 import { useUI } from "@/lib/locale";
-import { homePath, occasionCopy, occasionPath } from "@/lib/seo";
+import { homePath } from "@/lib/paths";
 import type { Card } from "@/lib/model";
 import { hasFront } from "@/lib/mail";
 import { share } from "@/lib/native";
 import { EnvelopeOpener, LAYER, POCKET } from "../craft";
 import { SketchButton, SketchLink } from "../sketch";
 import { CardView } from "./card-view";
+import type { RsvpKey } from "./rsvp";
 
 /* ───────────── The opening ─────────────
  * ONE sheet of paper from start to end: the letter on the page *is* the paper in the envelope. It is
@@ -102,7 +103,7 @@ function playOpening(envelope: HTMLElement, sheet: HTMLElement): Animation[] {
 
   // the shadow: the paper's in the envelope, the letter's own once it's out
   const own = getComputedStyle(sheet).boxShadow;
-  const small = "0 1px 2px 0 rgb(0 0 0 / .14), 0 1px 2px -2px rgb(0 0 0 / 0), 0 2px 4px -4px rgb(0 0 0 / 0)";
+  const small = "0 0 0 1px var(--rim-letter, transparent), 0 1px 2px 0 rgb(0 0 0 / .14), 0 1px 2px -2px rgb(0 0 0 / 0), 0 2px 4px -4px rgb(0 0 0 / 0)";
 
   sheet.style.transformOrigin = "0 0";
   return [
@@ -115,6 +116,28 @@ function playOpening(envelope: HTMLElement, sheet: HTMLElement): Animation[] {
       { zIndex: LAYER.flapOpen, offset: edgeOn }, { zIndex: LAYER.flapOpen },
     ], o),
   ];
+}
+
+/* ───────────── "Open me" ─────────────
+ * Nothing on screen says the envelope opens, so its flap does: it lifts after a pause and stays ajar. Added on top of the opening's own first frame, which it gives way to. */
+const AJAR = 40; // degrees
+
+function liftFlap(envelope: HTMLElement, delay: number): Animation {
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return envelope.querySelector<HTMLElement>("[data-env-hinge]")!.animate([
+    { transform: "rotateX(0deg)", easing: "cubic-bezier(.3,0,.2,1)" },
+    { transform: "rotateX(58deg)", offset: 0.45, easing: "cubic-bezier(.4,0,.2,1)" },
+    { transform: `rotateX(${AJAR}deg)` },
+  ], { duration: still ? 1 : 900, delay: still ? 0 : delay, fill: "forwards", composite: "add" });
+}
+
+/** From wherever it is back to shut, while the opening swings it open: the two add up, so nothing jumps. */
+function letGo(envelope: HTMLElement, lift: Animation) {
+  const hinge = envelope.querySelector<HTMLElement>("[data-env-hinge]")!;
+  const m = new DOMMatrix(getComputedStyle(hinge).transform);
+  const angle = (Math.atan2(m.m23, m.m22) * 180) / Math.PI;
+  lift.cancel();
+  hinge.animate([{ transform: `rotateX(${angle}deg)` }, { transform: "rotateX(0deg)" }], { duration: 420, easing: "ease-out", composite: "add" });
 }
 
 /** Guest experience: sealed envelope → opens → the letter comes out of it into its place, with live actions. */
@@ -155,7 +178,7 @@ function GuestRate({ g }: { g: ReturnType<typeof t>["guest"] }) {
         {[1, 2, 3, 4, 5].map((n) => (
           <button key={n} type="button" aria-label={g.stars(n)} title={g.stars(n)}
             onMouseEnter={() => setHover(n)} onFocus={() => setHover(n)} onBlur={() => setHover(0)} onClick={() => rate(n)}
-            className="grid h-9 w-9 place-items-center rounded-md text-[#d29a12] hover:bg-black/5">
+            className="grid h-9 w-9 place-items-center rounded-md text-[var(--over)] hover:bg-[color-mix(in_srgb,var(--over)_14%,transparent)]">
             <Star size={20} fill={n <= hover ? "currentColor" : "none"} />
           </button>
         ))}
@@ -164,7 +187,7 @@ function GuestRate({ g }: { g: ReturnType<typeof t>["guest"] }) {
   );
 }
 
-export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, bare = false, rsvpKey }: { card: Card; guestName?: string; shareUrl: string; print?: boolean; ownerHref?: string; bare?: boolean; rsvpKey?: { id: string; g?: string } }) {
+export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, bare = false, rsvpKey }: { card: Card; guestName?: string; shareUrl: string; print?: boolean; ownerHref?: string; bare?: boolean; rsvpKey?: RsvpKey }) {
   // sealed: letter hidden · ready: the letter waits in the pocket, behind the closed flap · opening · open
   const [phase, setPhase] = useState<"sealed" | "ready" | "opening" | "open">(print ? "open" : "sealed");
   const [envelope, setEnvelope] = useState<HTMLDivElement | null>(null);
@@ -174,6 +197,8 @@ export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, ba
   const g = t(card.lang).guest;
   const ui = useUI();
   const s = cardStyle(card);
+  const behind = backdrop(s);
+  const flap = useRef<Animation>(undefined);
 
   // As soon as the back shows, slip the letter into the pocket (first frame of the opening, paused): it's
   // drawn while nothing moves, so the opening starts on the very frame of the tap. Re-measured on resize.
@@ -185,6 +210,10 @@ export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, ba
       anims.current.forEach((a) => a.cancel());
       anims.current = playOpening(envelope, sheet);
       anims.current.forEach((a) => a.pause());
+      const was = flap.current?.currentTime;
+      flap.current?.cancel();
+      flap.current = liftFlap(envelope, 700);
+      if (was != null) flap.current.currentTime = was;
     };
     build();
     setPhase("ready");
@@ -196,6 +225,7 @@ export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, ba
     if (phase !== "ready") return;
     setPhase("opening");
     const list = anims.current;
+    if (envelope && flap.current) letGo(envelope, flap.current);
     list.forEach((a) => a.play());
     Promise.all(list.map((a) => a.finished)).then(() => setPhase("open"), () => {});
   };
@@ -214,18 +244,29 @@ export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, ba
     return () => clearTimeout(id);
   }, [print]);
 
+  const hint = () => {
+    const a = flap.current;
+    if (!a || phase !== "ready" || a.playState === "running" && (a.currentTime as number) >= 700) return;
+    a.currentTime = 700;
+    a.play();
+  };
+
   const onShare = async () => {
     if ((await share({ title: cardTitle(card, guestName), text: cardTitle(card, guestName), url: shareUrl })) === "copied") flash();
   };
 
   return (
-    <main className="reveal relative min-h-dvh" style={s.page && !bare ? { background: s.page } : undefined}>
+    <main className="reveal relative isolate min-h-dvh" style={{ "--over": behind.ink, "--rim-envelope": behind.rim.envelope, "--rim-letter": behind.rim.letter } as React.CSSProperties}>
+      {/* One picture from the sealed envelope to the open letter: it stays with the screen, so a long letter
+          scrolls over it. The page itself takes the same colour, for where a phone bounces past the edges. */}
+      <div aria-hidden data-backdrop className="no-print pointer-events-none fixed inset-x-0 top-0 -z-10 h-[100lvh]" style={{ background: behind.background }} />
+      <style>{`@media screen{html,body{background:${behind.color}}}`}</style>
       {/* The envelope sits over the page, its layers interleaved with the letter's (no stacking context
           on the way: absolute, not fixed — the page can't scroll until the letter is out). */}
       {phase !== "open" && (
         <div className="absolute inset-x-0 top-0 h-dvh overflow-hidden">
-          <EnvelopeOpener env={envelopeOf(card, guestName)} startFront={hasFront(card)} words={g}
-            onReady={setEnvelope} onOpen={open} />
+          <EnvelopeOpener env={envelopeOf(card, guestName)} startFront={hasFront(card, guestName)} words={g}
+            onReady={setEnvelope} onOpen={open} onHint={hint} />
         </div>
       )}
       {/* The letter is laid out in its final place from the start (centred if shorter than the screen,
@@ -236,18 +277,13 @@ export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, ba
           <CardView card={card} shareUrl={shareUrl} style={s} guestName={guestName} flat={print} rsvpKey={rsvpKey} isPage={!bare} />
         </div>
         {!bare && <footer inert={phase !== "open"} className={`no-print mx-auto mt-10 flex max-w-[36rem] flex-wrap items-center justify-center gap-2 transition-opacity duration-300 ${phase === "open" ? "" : "opacity-0"}`}
-          style={s.page && s.dark ? ({ color: "#f4f1ea", "--ink": "#f4f1ea" } as React.CSSProperties) : undefined}>
+          style={{ color: behind.ink, "--ink": behind.ink, "--violet": behind.ink, "--violet-soft": `color-mix(in srgb, ${behind.ink} 24%, transparent)` } as React.CSSProperties}>
           {!ownerHref && <GuestRate g={g} />}
           <SketchButton size="icon" onClick={onShare} aria-label={g.share}>{copied ? <Check size={18} /> : <Share2 size={18} />}</SketchButton>
           {rsvpKey && <SketchLink file href={`/api/v1/letters/${rsvpKey.id}/image?download=1${rsvpKey.g ? `&g=${rsvpKey.g}` : ""}`} size="icon" aria-label={g.print}><Download size={18} /></SketchLink>}
           {ownerHref
             ? <SketchLink href={ownerHref} tone="primary"><PenLine size={18} /> {ui.edit}</SketchLink>
             : <SketchLink href={makeYourOwn(card)} tone="primary"><Sparkles size={18} /> {g.makeYourOwn}</SketchLink>}
-          {!ownerHref && (
-            <Link href={occasionPath(card.lang, card.kind)} className="basis-full pt-2 text-center font-hand text-lg opacity-70 underline-offset-4 hover:underline hover:opacity-100">
-              {occasionCopy(card.lang, card.kind).h1}
-            </Link>
-          )}
         </footer>}
       </div>
     </main>
