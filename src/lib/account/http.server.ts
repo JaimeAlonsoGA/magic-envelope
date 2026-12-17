@@ -9,11 +9,12 @@ import { SITE_URL } from "../site";
  */
 const secure = !!process.env.VERCEL || SITE_URL.startsWith("https:");
 const name = (what: string) => `${secure ? "__Host-" : ""}me-${what}`;
-type Which = "session" | "mail" | "ask" | "code" | "known";
+type Which = "session" | "mail" | "ask" | "code" | "known" | "google";
 
 export const getCookie = async (what: Which) => (await cookies()).get(name(what))?.value;
-export const setCookie = async (what: Which, value: string, seconds: number) =>
-  (await cookies()).set(name(what), value, { httpOnly: true, secure, sameSite: "strict", path: "/", maxAge: seconds });
+/** `lax`: also when they arrive from another site, which is how they come back from Google. Never for a session. */
+export const setCookie = async (what: Which, value: string, seconds: number, lax = false) =>
+  (await cookies()).set(name(what), value, { httpOnly: true, secure, sameSite: lax ? "lax" : "strict", path: "/", maxAge: seconds });
 export const dropCookie = (what: Which) => setCookie(what, "", 0);
 
 /** Which browser asked for a code: only it can give it back. Made the first time it asks, for a day. */

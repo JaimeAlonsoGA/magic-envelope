@@ -4,12 +4,17 @@ import { nanoid } from "nanoid";
 import { provider } from "../email/provider.server";
 import { same } from "../email/secret.server";
 import { hasSecret, keyed, seal, unseal } from "./crypto.server";
-import { db, hasDatabase, ready } from "./db.server";
+import { db, hasDatabase, ready, type Query } from "./db.server";
+import { hasGoogle, returnAddress } from "./google-id.server";
 import { dropCookie, getCookie, setCookie } from "./http.server";
 
-/** Accounts exist only with a database, a secret and a way to send codes. With any missing, the app offers nothing. */
-export const configured = () => hasDatabase() && hasSecret() && !!provider();
-export const accountsOn = async () => configured() && ready();
+/** Accounts exist only with a database, a secret and a way in that works for everybody: Google, or codes by email. */
+export const configured = () => hasDatabase() && hasSecret() && (!!provider() || hasGoogle());
+/** Google needs tables of its own: deployed before migrating, it just isn't offered. */
+export const googleOn = async () => configured() && hasGoogle() && (await ready()) && ready("0002_google");
+/** Google sends people back to one address only, so a preview at another doesn't offer it. */
+export const googleHere = async (req: Request) => (req.headers.get("x-forwarded-host") ?? req.headers.get("host")) === new URL(returnAddress()).host && googleOn();
+export const accountsOn = async () => configured() && (provider() ? ready() : googleOn());
 
 /* ───────────── Who ───────────── */
 
@@ -25,17 +30,24 @@ function identity(address: string) {
 const emailHash = (address: string) => keyed("email", identity(address));
 export const emailOf = (account: { id: string; email: string }) => unseal(account.email, `${account.id}/email`);
 
-/** A new account for this address. Null if it already has one. */
-export async function createAccount(address: string): Promise<string | null> {
+/**
+ * A new account for this address. Null if it already has one. `holds`: they proved it's theirs. If not, the account
+ * only shows it, and whoever does prove it gets an account of their own.
+ */
+export async function createAccount(address: string, { holds = true, q }: { holds?: boolean; q?: Query } = {}): Promise<string | null> {
   const id = nanoid(21);
-  const [row] = await (await db()).query<{ id: string }>(
+  const [row] = await (q ?? (await db()).query)<{ id: string }>(
     "insert into account (id, email_hash, email) values ($1, $2, $3) on conflict (email_hash) do nothing returning id",
-    [id, emailHash(address), seal(address, `${id}/email`)]);
+    [id, holds ? emailHash(address) : null, seal(address, `${id}/email`)]);
   return row?.id ?? null;
 }
 export async function findAccount(address: string): Promise<{ id: string; deleting: boolean } | null> {
   const [row] = await (await db()).query<{ id: string; deleting: boolean }>("select id, deleting_at is not null as deleting from account where email_hash = $1", [emailHash(address)]);
   return row ?? null;
+}
+/** Is this the address the account holds? */
+export async function holdsAddress(account: string, address: string): Promise<boolean> {
+  return (await (await db()).query("select 1 from account where id = $1 and email_hash = $2 and deleting_at is null", [account, emailHash(address)])).length > 0;
 }
 
 /* ───────────── Sessions ─────────────
@@ -91,8 +103,8 @@ export async function openSession(account: string) {
     await q("insert into session (id, account_id, hash) values ($1, $2, $3)", [nanoid(), account, hashOf(token)]);
   });
   await setCookie("session", token, IDLE_DAYS * DAY);
-  const [a] = await d.query<{ email: string }>("select email from account where id = $1", [account]);
-  if (a) await setCookie("known", knownMac(emailOf({ id: account, email: a.email })), MAX_DAYS * DAY);
+  const [a] = await d.query<{ email: string; holds: boolean }>("select email, email_hash is not null as holds from account where id = $1", [account]);
+  if (a?.holds) await setCookie("known", knownMac(emailOf({ id: account, email: a.email })), MAX_DAYS * DAY);
 }
 
 /**

@@ -15,6 +15,7 @@ const KEY = "me:drafts";
 const LANG_KEY = "me:lang";
 const listeners = new Set<() => void>();
 let cache: Draft[] | null = null;
+let lost = false; // the last change is only in this page: the browser had no room for it
 let broken: unknown[] = []; // drafts that fail validation are kept untouched, never silently dropped
 
 const emit = () => listeners.forEach((l) => l());
@@ -42,6 +43,9 @@ export const allDrafts = () => read();
 /** Changes the whole list at once. */
 export const putDrafts = (change: (now: Draft[]) => Draft[]) => write(change(read()));
 
+/** Would everything still be here after leaving the page? */
+export const draftsKept = () => !lost;
+
 function read(): Draft[] {
   if (cache) return cache;
   cache = [];
@@ -60,7 +64,9 @@ function write(next: Draft[]) {
   cache = next;
   try {
     localStorage.setItem(KEY, JSON.stringify([...next, ...broken]));
+    lost = false;
   } catch {
+    lost = true;
     /* quota or private mode: keep the in-memory copy */
   }
   emit();

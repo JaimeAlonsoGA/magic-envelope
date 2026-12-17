@@ -5,6 +5,7 @@ import { browserHeader, forgetUploads, uploads } from "../browser-id";
 import { allDrafts, picturesHere } from "../drafts";
 import type { Lang } from "../model";
 import { isNative } from "../native";
+import { arrived, canGoogle, remember, type Back, type Trip } from "./google";
 import { activeTag, getMe, onMe, setMe, type Me } from "./here";
 
 /**
@@ -13,10 +14,14 @@ import { activeTag, getMe, onMe, setMe, type Me } from "./here";
  */
 export type Passkey = { id: string; at: number };
 type Details = { passkeys: Passkey[]; /** They showed it's them a moment ago. */ proved: boolean };
-type State = { on: boolean | null; me: Me | null; details: Details | null };
-export type EnterError = "bad" | "wrong" | "expired" | "tries" | "soon" | "limit" | "full" | "unreachable" | "failed" | "off" | "code" | "passkey";
+/** How one gets in here, besides passkeys. Not known yet: none. */
+export type Ways = { google: boolean; code: boolean };
+/** They've just come back from Google. `result` is how it went, once for everybody who asks. */
+export type Return = Back & { result: Promise<Entered> };
+type State = { on: boolean | null; me: Me | null; details: Details | null; ways: Ways; back: Return | null };
+export type EnterError = "bad" | "wrong" | "expired" | "tries" | "soon" | "limit" | "full" | "unreachable" | "failed" | "off" | "code" | "passkey" | "google" | "other";
 
-let state: State = { on: null, me: null, details: null };
+let state: State = { on: null, me: null, details: null, ways: { google: false, code: false }, back: null };
 const listeners = new Set<() => void>();
 const set = (p: Partial<State>) => { state = { ...state, ...p }; listeners.forEach((l) => l()); };
 
@@ -60,12 +65,15 @@ function start() {
   started = true;
   onMe(() => set({ me: getMe() }));
   set({ me: getMe() });
+  const ways = ask("/on").then((r) => { const w = { google: r.data.google === true && canGoogle(), code: r.data.code === true }; set({ ways: w }); return r.data.on === true && (w.google || w.code || hasPasskeys()); });
+  const trip = arrived();
+  if (trip) { set({ on: true, back: { ...trip, result: finish(trip) } }); if (getMe()) keepSaving(); return; }
   // without a connection too: it goes on as soon as there is one
   if (getMe()) void refresh().catch(() => {}).then(keepSaving);
-  else void ask("/on").then((r) => set({ on: r.data.on === true }));
+  else void ways.then((on) => set({ on }));
 }
 
-const none: State = { on: null, me: null, details: null };
+const none: State = { on: null, me: null, details: null, ways: { google: false, code: false }, back: null };
 export function useAccount() {
   useEffect(start, []);
   return useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => state, () => none);
@@ -87,14 +95,35 @@ export async function askCode(email: string, lang: Lang): Promise<EnterError | n
   const r = await ask("/code", "POST", { email, lang });
   return r.ok ? null : why(r);
 }
-type Entered = { fresh: boolean } | { error: EnterError };
+/** `email`: Google's address is somebody's already, and takes a code to it ("code"). `quiet`: they changed their mind. */
+export type Entered = { fresh: boolean } | { error: EnterError; email?: string } | { quiet: true };
 /** With the code; or without one, right after confirming this same address to send ("code": it does take one). */
-export async function enter(email: string, code: string | undefined, join: string[]): Promise<Entered> {
-  const r = await ask("/session", "POST", { email, code });
+export async function enter(email: string, code: string | undefined, join: string[], google?: string): Promise<{ fresh: boolean } | { error: EnterError }> {
+  const r = await ask("/session", "POST", { email, code, google });
   if (!r.ok) return { error: why(r) };
   await inside(join);
   return { fresh: r.data.fresh === true };
 }
+
+/* ───────────── Google ───────────── */
+
+/** Leaves for Google, if nothing would be lost by leaving. Only answers if it couldn't. */
+export async function goToGoogle(trip: Trip, lang: Lang, choose: boolean): Promise<EnterError> {
+  const r = await ask("/google", "POST", { back: location.pathname, lang, choose, again: trip.again !== undefined });
+  if (!r.ok) return why(r);
+  if (!remember(String(r.data.state), trip)) return "failed";
+  location.assign(String(r.data.url));
+  return new Promise(() => {}); // the page is going; if they come back with the browser's own button, see Enter
+}
+async function finish(trip: Back): Promise<Entered> {
+  if (trip.no) { void refresh(); return { quiet: true }; }
+  const r = await ask("/google/finish", "POST", { state: trip.state });
+  if (r.ok) { await inside(trip.join); return { fresh: r.data.fresh === true }; }
+  void refresh();
+  return { error: why(r), email: typeof r.data.email === "string" ? r.data.email : undefined };
+}
+/** What they came back to is closed. */
+export const endReturn = () => { if (state.back) set({ back: null }); };
 
 /* ───────────── Passkeys ───────────── */
 
@@ -102,13 +131,13 @@ export async function enter(email: string, code: string | undefined, join: strin
 export const hasPasskeys = () => typeof window !== "undefined" && "PublicKeyCredential" in window && !isNative();
 
 /** null: they changed their mind, and there is nothing to say. */
-export async function enterWithPasskey(join: string[]): Promise<Entered | null> {
+export async function enterWithPasskey(join: string[], google?: string): Promise<{ fresh: boolean } | { error: EnterError } | null> {
   const o = await ask("/passkey/options", "POST", { to: "open" });
   if (!o.ok) return { error: why(o) };
   const { startAuthentication } = await import("@simplewebauthn/browser");
   const signed = await startAuthentication({ optionsJSON: o.data as never }).catch(() => null);
   if (!signed) return null;
-  const r = await ask("/passkey", "POST", signed);
+  const r = await ask(google ? `/passkey?google=${google}` : "/passkey", "POST", signed);
   if (!r.ok) return { error: "passkey" };
   await inside(join);
   return { fresh: false };

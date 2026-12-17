@@ -53,7 +53,7 @@ export function NextStep({ todo, run, guests, mail, delivery: d, onStart, onOpen
   );
   else if (todo?.what === "emails") main = (
     <div>
-      <SketchButton tone="wax" seed="emails" className="w-full" disabled={mail.left === 0} onClick={() => onEmails(todo.ids)}><Mail size={18} aria-hidden /> {t.emails(todo.ids.length)}</SketchButton>
+      <SketchButton tone="wax" seed="emails" className="w-full" onClick={() => onEmails(todo.ids)}><Mail size={18} aria-hidden /> {t.emails(todo.ids.length)}</SketchButton>
       {mail.left !== null && mail.left < todo.ids.length && <p className="pt-1 text-base text-muted">{t.fit(mail.left)}</p>}
     </div>
   );
@@ -74,7 +74,7 @@ export function NextStep({ todo, run, guests, mail, delivery: d, onStart, onOpen
   return (
     <div className="space-y-1 empty:hidden">
       {main}
-      {todo?.what === "chats" && mail.on === false && viaMail(todo.ids) && <p className="text-base text-muted">{t.emailOff}</p>}
+      {todo?.what === "chats" && !mail.step && !mail.progress && viaMail(todo.ids) && <p className="text-base text-muted">{mail.on === false ? t.emailOff : t.emailFull}</p>}
       {!mail.step && !mail.progress && mail.host.pass && (todo?.what === "emails" || (todo?.what === "remind" && todo.emails.length > 0)) && (
         <p className="flex flex-wrap items-center gap-x-3 text-sm text-muted">
           <span className="min-w-0 break-words">{t.from(mail.host.name, mail.host.email)}</span>
@@ -83,7 +83,7 @@ export function NextStep({ todo, run, guests, mail, delivery: d, onStart, onOpen
       )}
       <div role="status" className="space-y-1 empty:hidden">
         {r && r.sent > 0 && <p>{t.sent(r.sent)}</p>}
-        {r && r.later > 0 && <p>{t.later(r.later)}</p>}
+        {r && r.later > 0 && !run && todo?.what !== "chats" && <p>{t.later(r.later)}</p>}
         {r?.blocked && <p className="text-wax">{t.blocked}</p>}
         {r && !r.blocked && r.failed.length > 0 && (
           <p className="flex flex-wrap items-center gap-x-3 text-wax">

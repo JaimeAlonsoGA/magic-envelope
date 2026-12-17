@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import {
   Bebas_Neue, Cinzel, Courier_Prime, Fredoka, IM_Fell_English, Inter, Kalam, MedievalSharp, Monoton, Playfair_Display, Press_Start_2P, Righteous, Space_Grotesk, VT323,
   JetBrains_Mono, Unbounded, Syne, Orbitron, Bungee, Jost, Caveat, La_Belle_Aurore, Patrick_Hand, Pinyon_Script, Cormorant_Garamond, UnifrakturCook, Pacifico, Lobster, Rye, Limelight, Creepster, Mountains_of_Christmas, Bangers, Shrikhand, Bodoni_Moda, DM_Serif_Display,
+  Google_Sans,
 } from "next/font/google";
 import { NativeShell } from "@/components/native-shell";
 import { Telemetry } from "@/components/telemetry";
@@ -24,6 +25,8 @@ const medieval = MedievalSharp({ variable: "--font-medieval", weight: "400", sub
 const fell = IM_Fell_English({ variable: "--font-fell", weight: "400", style: ["normal", "italic"], subsets: ["latin"], preload: false, display: "swap" });
 // (next/font needs literal options: no shared object spread.)
 const playfair = Playfair_Display({ variable: "--font-playfair", subsets: ["latin"], style: ["normal", "italic"], preload: false, display: "swap" });
+// only for "Continue with Google", as its brand rules ask
+const google = Google_Sans({ variable: "--font-google", weight: "500", subsets: ["latin"], preload: false, display: "swap" });
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"], style: ["normal", "italic"], preload: false, display: "swap" });
 const grotesk = Space_Grotesk({ variable: "--font-grotesk", subsets: ["latin"], preload: false, display: "swap" });
 const monoton = Monoton({ variable: "--font-monoton", weight: "400", subsets: ["latin"], preload: false, display: "swap" });
@@ -57,7 +60,7 @@ const shrikhand = Shrikhand({ variable: "--font-shrikhand", weight: "400", subse
 const bodoni = Bodoni_Moda({ variable: "--font-bodoni", subsets: ["latin"], preload: false, display: "swap" });
 const dmserif = DM_Serif_Display({ variable: "--font-dmserif", weight: "400", subsets: ["latin"], preload: false, display: "swap" });
 const fontVars = [kalam, medieval, fell, playfair, inter, grotesk, monoton, righteous, pixel, vt323, cinzel, fredoka, courier, bebas,
-  mono, unbounded, syne, orbitron, bungee, jost, caveat, aurore, patrick, pinyon, cormorant, fraktur, pacifico, lobster, rye, limelight, creepster, xmas, bangers, shrikhand, bodoni, dmserif].map((f) => f.variable).join(" ");
+  mono, unbounded, syne, orbitron, bungee, jost, caveat, aurore, patrick, pinyon, cormorant, fraktur, pacifico, lobster, rye, limelight, creepster, xmas, bangers, shrikhand, bodoni, dmserif, google].map((f) => f.variable).join(" ");
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

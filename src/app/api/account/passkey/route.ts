@@ -1,4 +1,5 @@
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
+import { linkWaiting } from "@/lib/account/google.server";
 import { add, openWith, removePasskey } from "@/lib/account/passkeys.server";
 import { answer, done, fail, json, open, signedIn } from "@/lib/account/route.server";
 import { openSession } from "@/lib/account/session.server";
@@ -7,6 +8,7 @@ import { openSession } from "@/lib/account/session.server";
 export const POST = open("passkey-enter", 60, async (req) => {
   const account = await openWith(req, (await json(req)) as AuthenticationResponseJSON);
   if (!account) return fail("passkey", 403);
+  await linkWaiting(new URL(req.url).searchParams.get("google"), account);
   await openSession(account);
   return answer({ fresh: false });
 });

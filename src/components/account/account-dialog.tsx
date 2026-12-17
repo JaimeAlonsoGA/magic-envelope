@@ -31,13 +31,14 @@ export type Step = "account" | "also" | "leave" | "erase" | "again" | "erased" |
 /** Everything about the account, in one small window: getting in, and the few things to do once inside. */
 export function AccountDialog({ start = "account", onClose }: { start?: Step; onClose: () => void }) {
   const a = ACCOUNT_TEXT[useLang()];
-  const { me } = useAccount();
-  const [step, setStep] = useState<Step>(start);
+  const { me, back: now } = useAccount();
+  const [back, setBack] = useState(now); // it opened on the way back from Google
+  const [step, setStep] = useState<Step>(back?.again ? "again" : start);
   // getting in isn't over when the account is known: what is saved has to arrive first
   const known = !!me && !me.out;
   const [inside, setInside] = useState(known);
   if (inside && !known) setInside(false);
-  const then = useRef<Step>("account"); // where they were going when we asked who they are
+  const [then, setThen] = useState<Step>((back?.again as Step | undefined) ?? "account"); // where they were going when we asked who they are
   const box = useRef<HTMLDialogElement>(null), title = useRef<HTMLHeadingElement>(null);
   const close = useEffectEvent(onClose);
   // before it leaves the page: that's what gives focus back to whatever opened it
@@ -51,18 +52,18 @@ export function AccountDialog({ start = "account", onClose }: { start?: Step; on
   const first = useRef(true);
   const shows = `${step}:${inside}`;
   useEffect(() => { if (first.current) { first.current = false; return; } title.current?.focus(); }, [shows]);
-  const again = (next: Step) => { then.current = next; setStep("again"); };
+  const again = (next: Step) => { setThen(next); setStep("again"); };
 
   const [head, body] = ((): [string, ReactNode] => {
     if (step === "erased" || step === "erasing") return [a[step], <SketchButton key="x" onClick={onClose}>{a.close}</SketchButton>];
     if (!me || !inside) return [me?.out ? a.out : a.open, (
       <div key="in" className="space-y-3">
         {!me?.out && <p className="text-muted">{a.why}</p>}
-        <Enter email={me?.email} onIn={() => { setInside(true); setStep(loose().length ? "also" : "account"); }} />
+        <Enter email={me?.email} place="dialog" back={back} onIn={() => { setBack(null); setInside(true); setStep(loose().length ? "also" : "account"); }} />
       </div>
     )];
     if (step === "also") return [a.also, <Also key="also" onDone={() => setStep("account")} />];
-    if (step === "again") return [a.again, <div key="again"><Enter email={me.email} fixed onIn={() => setStep(then.current)} /><Back onClick={() => setStep("account")} /></div>];
+    if (step === "again") return [a.again, <div key="again"><Enter email={me.email} fixed place="dialog" again={then} back={back} onIn={() => { setBack(null); setStep(then); }} /><Back onClick={() => { setBack(null); setStep("account"); }} /></div>];
     if (step === "leave") return [a.signOutHow, <Leave key="leave" onBack={() => setStep("account")} onDone={onClose} />];
     if (step === "erase") return [a.eraseTitle, <Erase key="erase" onBack={() => setStep("account")} onAgain={() => again("erase")} onDone={(left) => setStep(left ? "erasing" : "erased")} />];
     return [a.account, <Inside key="account" onStep={setStep} onAgain={() => again("account")} />];

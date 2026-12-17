@@ -20,7 +20,7 @@ export const test = base.extend({
       c.write = async (items) => { await write(items); w.copied = await (await items[0].getType("text/plain")).text(); };
     });
     // the headers above would break the map's own requests, and no test needs the outside world
-    await context.route((u) => u.hostname !== "localhost", (r) => r.abort());
+    await context.route((u) => !["localhost", "127.0.0.1"].includes(u.hostname), (r) => r.abort());
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await provide(page);
