@@ -28,6 +28,7 @@ import { SketchButton, SketchLink } from "../sketch";
 import { Behind, Suggestions } from "../suggestions";
 import { AddPanel } from "./add-panel";
 import { BlockEditor } from "./block-editor";
+import { ClosureButton } from "./closure-editor";
 import { EnvelopeCanvas, EnvelopeTargetEditor, type EnvTarget } from "./envelope-editor";
 import { StylePanel } from "./style-panel";
 import { useHistory } from "./use-history";
@@ -148,6 +149,7 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
   };
   const selectSlot = (target: EnvTarget) => {
     setPanel(null); setSelected(null); setEnvTarget(target);
+    if (target === "seal") setSide("back");
     if (inviting) go("edit");
   };
   const runUpdate = () => { setUpdate(null); pub.ensure().then(() => { setUpdate("done"); haptic("success"); }, () => setUpdate("failed")); };
@@ -173,7 +175,7 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
   );
   const editing = (
     <>
-      {envTarget && <EnvelopeTargetEditor key={envTarget} target={envTarget} card={card} setCard={(p) => setCard(p, `env:${envTarget}`)} />}
+      {envTarget && <EnvelopeTargetEditor key={envTarget} target={envTarget} card={card} setCard={(p, key = `env:${envTarget}`) => setCard(p, key)} />}
       {sel && SelIcon && (
         <>
           <div className="mb-3 flex flex-wrap items-center gap-0.5">
@@ -243,10 +245,13 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
             <div className="mx-auto grid justify-center gap-6 min-[86rem]:grid-cols-[minmax(0,24rem)_minmax(0,36rem)]" onClick={outside}>
               <div className="mx-auto w-full max-w-72 self-start text-center min-[86rem]:sticky min-[86rem]:top-20 min-[86rem]:max-w-none">
                 {envelope}
+                <div className="mt-1 flex flex-wrap items-center justify-center">
                 <button type="button" onClick={() => setSide(side === "front" ? "back" : "front")}
-                  className="mt-1 inline-flex min-h-10 items-center gap-2 rounded-md px-3 text-base text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-violet">
+                  className="inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-base text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-violet">
                   <RotateCw size={16} aria-hidden /> {ui.turnOver}
                 </button>
+                <ClosureButton card={card} on={!inviting && envTarget === "seal"} onClick={() => selectSlot("seal")} />
+                </div>
               </div>
               <div className="w-full max-w-[36rem]">{letter}</div>
             </div>
@@ -275,9 +280,9 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
               <AssistantNote draftId={id} />
               {canvas === "letter" && <Suggestions list={list} onPick={(s) => select(s.blockId, s.focus)} />}
             </div>
-            {canvas === "envelope" ? envelope : letter}
+            {canvas === "envelope" ? <>{envelope}<div className="mt-2 text-center"><ClosureButton card={card} on={envTarget === "seal"} onClick={() => selectSlot("seal")} /></div></> : letter}
           </main>
-          {open && <Sheet key={sel ? "block" : shown ?? "envelope"} onClose={close} label={editLabel} from={from} steady={shown === "theme"} title={!!shown}>{editing}</Sheet>}
+          {open && <Sheet key={sel ? "block" : shown ?? "envelope"} onClose={close} label={editLabel} from={from} steady={shown === "theme"} title={!!shown || envTarget === "seal"}>{editing}</Sheet>}
           {/* hidden, not removed, under a sheet: closing it gives the keyboard back to the tool that opened it */}
           <nav aria-label={t.tools} className={`no-print fixed inset-x-0 bottom-0 z-30 justify-center px-2 pb-[max(.5rem,env(safe-area-inset-bottom))] ${open ? "hidden" : "flex"}`}>
             <div className="grid w-full max-w-sm grid-cols-2 gap-1 rounded-2xl border border-ink/10 bg-sheet p-1.5 shadow-[0_8px_30px_-8px_rgb(0_0_0/.35)]">{tools}</div>

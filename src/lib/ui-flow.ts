@@ -4,7 +4,6 @@
  *
  * One word per thing: the invitation (what guests read), the envelope, guests, the link, a reply.
  */
-import type { SealIcon, SealShape } from "./craft";
 import type { StampId } from "./mail";
 import type { EnvSlot, Kind, Lang } from "./model";
 
@@ -127,17 +126,11 @@ const en = {
   empty: { title: "This envelope is empty", text: "The link is wrong, or the invitation was deleted." },
   names: {
     slots: { "front-center": "Recipient", "front-tl": "Sender", "front-tr": "Postage", "front-bl": "Note", "back-center": "Back" } as Record<EnvSlot, string>,
-    shapes: { scallop: "Scalloped", round: "Round", flower: "Flower", octagon: "Octagon" } as Record<SealShape, string>,
-    icons: {
-      heart: "Heart", ring: "Ring", cake: "Cake", cheers: "Cheers", balloon: "Balloon", gift: "Gift", cap: "Graduation cap", note: "Musical note",
-      star: "Star", sparkle: "Sparkle", moon: "Moon", sun: "Sun", flower: "Flower", snowflake: "Snowflake", tree: "Tree", crown: "Crown", dragon: "Dragon", code: "Code",
-    } as Record<SealIcon, string>,
     papers: { kraft: "Kraft", ivory: "Ivory", cream: "Cream", blush: "Blush", sage: "Sage", sky: "Sky", lilac: "Lilac", terracotta: "Terracotta", navy: "Navy", forest: "Forest", black: "Black", gold: "Gold" } as Record<string, string>,
     stamps: {
       love: "Love letter", rose: "Rose", dove: "Dove", castle: "Castle", moon: "Moon", cake: "Cake", sunflower: "Sunflower", shell: "Shell",
       butterfly: "Butterfly", star: "Star", key: "Key", rocket: "Rocket", disco: "Disco ball", invader: "Space invader",
     } as Record<StampId, string>,
-    initials: "Initials (up to 3)",
     hints: { phone: "With the country code: +34 600 000 000", email: "name@example.com", url: "A web address, like example.com" },
   },
 };
@@ -261,17 +254,11 @@ const es: FlowText = {
   empty: { title: "Este sobre está vacío", text: "El enlace no es correcto o la invitación se ha borrado." },
   names: {
     slots: { "front-center": "Destinatario", "front-tl": "Remitente", "front-tr": "Franqueo", "front-bl": "Nota", "back-center": "Reverso" },
-    shapes: { scallop: "Ondulado", round: "Redondo", flower: "Flor", octagon: "Octógono" },
-    icons: {
-      heart: "Corazón", ring: "Anillo", cake: "Tarta", cheers: "Brindis", balloon: "Globo", gift: "Regalo", cap: "Birrete", note: "Nota musical",
-      star: "Estrella", sparkle: "Destello", moon: "Luna", sun: "Sol", flower: "Flor", snowflake: "Copo de nieve", tree: "Árbol", crown: "Corona", dragon: "Dragón", code: "Código",
-    },
     papers: { kraft: "Kraft", ivory: "Marfil", cream: "Crema", blush: "Rosa pálido", sage: "Salvia", sky: "Cielo", lilac: "Lila", terracotta: "Terracota", navy: "Azul marino", forest: "Verde bosque", black: "Negro", gold: "Dorado" },
     stamps: {
       love: "Carta de amor", rose: "Rosa", dove: "Paloma", castle: "Castillo", moon: "Luna", cake: "Tarta", sunflower: "Girasol", shell: "Caracola",
       butterfly: "Mariposa", star: "Estrella", key: "Llave", rocket: "Cohete", disco: "Bola de discoteca", invader: "Marcianito",
     },
-    initials: "Iniciales (hasta 3)",
     hints: { phone: "Con el prefijo del país: +34 600 000 000", email: "nombre@ejemplo.com", url: "Una dirección web, como ejemplo.com" },
   },
 };
@@ -394,17 +381,11 @@ const fr: FlowText = {
   empty: { title: "Cette enveloppe est vide", text: "Le lien est incorrect, ou l'invitation a été supprimée." },
   names: {
     slots: { "front-center": "Destinataire", "front-tl": "Expéditeur", "front-tr": "Timbre", "front-bl": "Note", "back-center": "Verso" },
-    shapes: { scallop: "Festonné", round: "Rond", flower: "Fleur", octagon: "Octogone" },
-    icons: {
-      heart: "Cœur", ring: "Bague", cake: "Gâteau", cheers: "Toast", balloon: "Ballon", gift: "Cadeau", cap: "Toque de diplômé", note: "Note de musique",
-      star: "Étoile", sparkle: "Éclat", moon: "Lune", sun: "Soleil", flower: "Fleur", snowflake: "Flocon", tree: "Arbre", crown: "Couronne", dragon: "Dragon", code: "Code",
-    },
     papers: { kraft: "Kraft", ivory: "Ivoire", cream: "Crème", blush: "Rose pâle", sage: "Sauge", sky: "Ciel", lilac: "Lilas", terracotta: "Terre cuite", navy: "Bleu marine", forest: "Vert forêt", black: "Noir", gold: "Or" },
     stamps: {
       love: "Lettre d'amour", rose: "Rose", dove: "Colombe", castle: "Château", moon: "Lune", cake: "Gâteau", sunflower: "Tournesol", shell: "Coquillage",
       butterfly: "Papillon", star: "Étoile", key: "Clé", rocket: "Fusée", disco: "Boule à facettes", invader: "Envahisseur",
     },
-    initials: "Initiales (3 au maximum)",
     hints: { phone: "Avec l'indicatif du pays : +33 6 00 00 00 00", email: "nom@exemple.com", url: "Une adresse web, comme exemple.com" },
   },
 };
@@ -527,17 +508,11 @@ const pt: FlowText = {
   empty: { title: "Este envelope está vazio", text: "O link está errado ou o convite foi apagado." },
   names: {
     slots: { "front-center": "Destinatário", "front-tl": "Remetente", "front-tr": "Selo", "front-bl": "Nota", "back-center": "Verso" },
-    shapes: { scallop: "Ondulado", round: "Redondo", flower: "Flor", octagon: "Octógono" },
-    icons: {
-      heart: "Coração", ring: "Anel", cake: "Bolo", cheers: "Brinde", balloon: "Balão", gift: "Presente", cap: "Capelo", note: "Nota musical",
-      star: "Estrela", sparkle: "Brilho", moon: "Lua", sun: "Sol", flower: "Flor", snowflake: "Floco de neve", tree: "Árvore", crown: "Coroa", dragon: "Dragão", code: "Código",
-    },
     papers: { kraft: "Kraft", ivory: "Marfim", cream: "Creme", blush: "Rosa-claro", sage: "Sálvia", sky: "Céu", lilac: "Lilás", terracotta: "Terracota", navy: "Azul-marinho", forest: "Verde-floresta", black: "Preto", gold: "Dourado" },
     stamps: {
       love: "Carta de amor", rose: "Rosa", dove: "Pomba", castle: "Castelo", moon: "Lua", cake: "Bolo", sunflower: "Girassol", shell: "Concha",
       butterfly: "Borboleta", star: "Estrela", key: "Chave", rocket: "Foguete", disco: "Globo de discoteca", invader: "Alienígena",
     },
-    initials: "Iniciais (até 3)",
     hints: { phone: "Com o código do país: +55 11 90000 0000", email: "nome@exemplo.com", url: "Um endereço web, como exemplo.com" },
   },
 };
@@ -660,17 +635,11 @@ const it: FlowText = {
   empty: { title: "Questa busta è vuota", text: "Il link è sbagliato o l'invito è stato eliminato." },
   names: {
     slots: { "front-center": "Destinatario", "front-tl": "Mittente", "front-tr": "Affrancatura", "front-bl": "Nota", "back-center": "Retro" },
-    shapes: { scallop: "Ondulato", round: "Rotondo", flower: "Fiore", octagon: "Ottagono" },
-    icons: {
-      heart: "Cuore", ring: "Anello", cake: "Torta", cheers: "Brindisi", balloon: "Palloncino", gift: "Regalo", cap: "Tocco di laurea", note: "Nota musicale",
-      star: "Stella", sparkle: "Scintilla", moon: "Luna", sun: "Sole", flower: "Fiore", snowflake: "Fiocco di neve", tree: "Albero", crown: "Corona", dragon: "Drago", code: "Codice",
-    },
     papers: { kraft: "Kraft", ivory: "Avorio", cream: "Crema", blush: "Rosa pallido", sage: "Salvia", sky: "Cielo", lilac: "Lilla", terracotta: "Terracotta", navy: "Blu navy", forest: "Verde bosco", black: "Nero", gold: "Oro" },
     stamps: {
       love: "Lettera d'amore", rose: "Rosa", dove: "Colomba", castle: "Castello", moon: "Luna", cake: "Torta", sunflower: "Girasole", shell: "Conchiglia",
       butterfly: "Farfalla", star: "Stella", key: "Chiave", rocket: "Razzo", disco: "Palla da discoteca", invader: "Alieno",
     },
-    initials: "Iniziali (fino a 3)",
     hints: { phone: "Con il prefisso del paese: +39 300 000 0000", email: "nome@esempio.com", url: "Un indirizzo web, come esempio.com" },
   },
 };
@@ -793,17 +762,11 @@ const de: FlowText = {
   empty: { title: "Dieser Umschlag ist leer", text: "Der Link stimmt nicht oder die Einladung wurde gelöscht." },
   names: {
     slots: { "front-center": "Empfänger", "front-tl": "Absender", "front-tr": "Briefmarke", "front-bl": "Notiz", "back-center": "Rückseite" },
-    shapes: { scallop: "Gewellt", round: "Rund", flower: "Blume", octagon: "Achteck" },
-    icons: {
-      heart: "Herz", ring: "Ring", cake: "Torte", cheers: "Anstoßen", balloon: "Ballon", gift: "Geschenk", cap: "Doktorhut", note: "Musiknote",
-      star: "Stern", sparkle: "Funkeln", moon: "Mond", sun: "Sonne", flower: "Blume", snowflake: "Schneeflocke", tree: "Baum", crown: "Krone", dragon: "Drache", code: "Code",
-    },
     papers: { kraft: "Kraftpapier", ivory: "Elfenbein", cream: "Creme", blush: "Zartrosa", sage: "Salbei", sky: "Himmelblau", lilac: "Flieder", terracotta: "Terrakotta", navy: "Marineblau", forest: "Waldgrün", black: "Schwarz", gold: "Gold" },
     stamps: {
       love: "Liebesbrief", rose: "Rose", dove: "Taube", castle: "Schloss", moon: "Mond", cake: "Torte", sunflower: "Sonnenblume", shell: "Muschel",
       butterfly: "Schmetterling", star: "Stern", key: "Schlüssel", rocket: "Rakete", disco: "Discokugel", invader: "Space Invader",
     },
-    initials: "Initialen (bis zu 3)",
     hints: { phone: "Mit Landesvorwahl: +49 151 00000000", email: "name@beispiel.de", url: "Eine Webadresse wie beispiel.de" },
   },
 };

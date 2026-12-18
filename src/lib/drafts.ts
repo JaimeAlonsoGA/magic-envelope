@@ -6,6 +6,7 @@ import { activeTag, forget } from "./account/here";
 import { browserHeader } from "./browser-id";
 import { rsvpContact } from "./blocks";
 import { fingerprint, namesOf } from "./changes";
+import { Closure } from "./closure/model";
 import { guessLang } from "./i18n";
 import { Card, LANGS, type Draft, type Lang, type PublicGuest } from "./model";
 
@@ -13,6 +14,19 @@ import { Card, LANGS, type Draft, type Lang, type PublicGuest } from "./model";
 
 const KEY = "me:drafts";
 const LANG_KEY = "me:lang";
+/**
+ * What closes each draft's envelope, once more. A page from before closures (left open in another tab, or after going
+ * back a version) saves every draft without them: the next page that knows them puts them back.
+ */
+const CLOSURES_KEY = "me:closures";
+type Closures = Record<string, { closure: Card["closure"]; seal: string }>;
+const sealOf = (c: Card) => `${c.seal}/${c.sealShape}`; // changed there: that newer choice stands
+const closures = (): Closures => { try { return JSON.parse(localStorage.getItem(CLOSURES_KEY) ?? "{}") as Closures; } catch { return {}; } };
+function reclose(id: string, card: Card, kept: Closures): Card {
+  const k = kept[id], closure = !card.closure && k?.seal === sealOf(card) ? Closure.safeParse(k.closure) : null;
+  return closure?.success ? { ...card, closure: closure.data } : card;
+}
+
 const listeners = new Set<() => void>();
 let cache: Draft[] | null = null;
 let lost = false; // the last change is only in this page: the browser had no room for it
@@ -50,10 +64,11 @@ function read(): Draft[] {
   if (cache) return cache;
   cache = [];
   broken = [];
+  const kept = closures();
   try {
     for (const raw of JSON.parse(localStorage.getItem(KEY) ?? "[]") as Draft[]) {
       const card = Card.safeParse(raw?.card);
-      if (card.success) cache.push(adopt({ ...raw, card: card.data }));
+      if (card.success) cache.push(adopt({ ...raw, card: reclose(raw.id, card.data, kept) }));
       else broken.push(raw);
     }
   } catch {}
@@ -64,6 +79,7 @@ function write(next: Draft[]) {
   cache = next;
   try {
     localStorage.setItem(KEY, JSON.stringify([...next, ...broken]));
+    localStorage.setItem(CLOSURES_KEY, JSON.stringify(Object.fromEntries(next.flatMap((d) => (d.card.closure ? [[d.id, { closure: d.card.closure, seal: sealOf(d.card) }]] : [])))));
     lost = false;
   } catch {
     lost = true;

@@ -56,10 +56,12 @@ const en = {
   letterTooLong: "This letter is too long. Shorten it.",
   to: "To",
   seal: "Seal",
+  closure: {
+    ticket: "Ticket", emoji: "Emoji", text: "Letters", drawing: "Drawing", photo: "Photo", changePhoto: "Change photo", drawHere: "Draw here", clear: "Clear drawing",
+    vinyl: "Vinyl", holo: "Holo", metal: "Metal", wax: "Wax", material: "Material", color: "Colour", own: "The style's own", none: "No seal",
+  },
   linkOnly: "link only",
   turnOver: "Flip",
-  firstInitial: "First initial",
-  secondInitial: "Second initial",
   email: "Email",
   emojiSets: { wear: "Wear", colors: "Colors", nature: "Nature", mood: "Mood" },
   replay: "Replay",
@@ -73,12 +75,7 @@ const en = {
   auto: "auto",
   fontTitles: "Titles",
   fontText: "Text",
-  // seal
   shape: "Shape",
-  mark: "Mark",
-  noSeal: "No seal",
-  plainWax: "Plain wax",
-  initials: "Initials",
   // block editors
   size: "Size",
   alignment: "Alignment",

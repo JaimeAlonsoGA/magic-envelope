@@ -80,7 +80,7 @@ export const STYLE_MAIL: Record<StyleId, { trim: Trim; stamp: StampId }> = {
 
 /** What each slot is for (its block type comes from SLOT_TYPE in the model). */
 export const SLOT_ROLE: Record<EnvSlot, string> = {
-  "front-center": "Recipient", "front-tl": "Sender", "front-tr": "Postage", "front-bl": "Note", "back-center": "Under the seal",
+  "front-center": "Recipient", "front-tl": "Sender", "front-tr": "Postage", "front-bl": "Note", "back-center": "Under the closure",
 };
 export const FRONT_SLOTS: EnvSlot[] = ["front-tl", "front-tr", "front-center", "front-bl"];
 

@@ -14,7 +14,7 @@ test("nothing says tap: the envelope invites it, by pointer and by keyboard", as
     await expect(sealed(page)).toHaveAccessibleName(/\S/);
     expect(await page.locator("body").innerText()).not.toMatch(HINTS);
   }
-  const { id } = await publish(page, party());
+  const { id } = await publish(page, { ...party(), closure: { type: "none" } });
   await page.goto(`/c/${id}`);
   await expect(sealed(page)).toHaveCSS("cursor", "pointer");
   // after a pause it tilts up, and stays so
@@ -24,7 +24,7 @@ test("nothing says tap: the envelope invites it, by pointer and by keyboard", as
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: /^Abrir/ })).toBeFocused();
   expect(await page.locator("body").innerText()).not.toMatch(HINTS);
-  // turned over, its flap lifts
+  // turned over, with nothing to close it, its flap lifts (what a closure does is in closure.spec.ts)
   const ajar = () => page.locator("[data-env-hinge]").evaluate((e) => Math.abs(new DOMMatrix(getComputedStyle(e).transform).m23));
   await expect.poll(ajar, { timeout: 5000 }).toBeGreaterThan(0.5);
   await page.keyboard.press("Enter");

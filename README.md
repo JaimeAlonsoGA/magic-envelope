@@ -153,7 +153,7 @@ A letter without an RSVP brings a Reply button (a `reply` block: nothing to set,
 ```
 src/lib/model.ts        Zod schemas: Card, 15 Block types, kinds, themes, languages
 src/lib/blocks.ts       block registry (icons, palette, factories)
-src/lib/occasions.ts    the 44 occasions: group, icon, seal, starting blocks, styles that suit them, words people use for them
+src/lib/occasions.ts    the 44 occasions: group, icon, starting blocks, styles that suit them, words people use for them
 src/lib/presets.ts      what each occasion starts with, in six languages
 src/lib/backdrop.ts     the background behind an invitation, worked out from its paper and envelope
 src/lib/pages/          the words of each occasion's public page, per language; samples.ts has the examples
@@ -165,7 +165,8 @@ src/lib/guests.ts       reading guests as typed, pasted or picked
 src/lib/styles.ts       letter styles = design-system tokens (fonts, colors, background, frame, control shape, envelope) + per-letter overrides
 src/lib/i18n.ts         letter languages es · en · fr · pt · it · de (guest-facing copy + presets)
 src/lib/fields.ts       field kinds (phone, email, url, date…): one validator for editor + renderer
-src/lib/craft.ts        seal shapes/marks & envelope geometry/palettes (shared by app and OG image)
+src/lib/closure/        what closes the envelope: its shape in the card (model), each occasion's own (defaults), what it comes to (look), the drawing (relief: the same maths in raster.client and picture.server), the ticket
+src/lib/craft.ts        earlier seal marks & envelope geometry/palettes (shared by app and OG image)
 src/lib/color.ts        opaque shading helpers
 src/lib/actions.ts      calendar (.ics / Google), maps, RSVP deep links, music embeds
 src/lib/drafts.ts       drafts in localStorage (no account needed)
@@ -182,7 +183,8 @@ src/lib/verify.server.ts  "this address is mine": codes and passes, each for one
 src/components/sketch.tsx         Excalidraw-style rough.js frames and buttons
 src/components/actions.tsx        Buttons that go together: one height side by side, one width in a column
 src/components/card/blocks.tsx    renderer per block type
-src/components/craft.tsx          wax seal, envelope art, envelope opener
+src/components/craft.tsx          envelope art, envelope opener
+src/components/closure/           the closure on the page: at rest, peeling, breaking or tearing, and stuck on the letter afterwards
 src/components/editor/            the one screen: invitation and envelope, with the panel that edits or invites
 src/components/invite/            the panel's invite side: WhatsApp, the box for guests, the next step, replies, downloads
 src/components/account/           the offer after sending, getting in, and the account's one window
@@ -197,6 +199,7 @@ src/components/wizard.tsx         starting without AI: occasion → style
 /edit/[id]/preview  view as guest: the whole opening, nothing saved
 /edit/[id]/invite   the same screen with the panel on Invite; opening it publishes nothing
 /api/account/google  to Google, /back from it, /finish when the page asks
+/c/[id]/closure.webp  its sticker, drawn once and kept by the CDN
 /c/[id]           public envelope (+ OG image for WhatsApp/iMessage previews)
 /e/[id]#key       "edit on another device": imports the card into local drafts
 /api/publish      save/overwrite a card (id + secret edit key)
@@ -214,7 +217,7 @@ src/components/wizard.tsx         starting without AI: occasion → style
 
 src/lib/personalize.ts            {name} token: resolution and fallbacks
 src/lib/mail.ts                   envelope slots (fixed block types), stamps, per-style envelope defaults
-src/components/editor/envelope-editor.tsx  envelope canvas + slot/seal editors
+src/components/editor/envelope-editor.tsx  envelope canvas + slot editors; closure-editor.tsx is the closure's
 src/components/export-stage.tsx   flat PNG/ZIP rendering (fonts embedded per style)
 ```
 
@@ -237,14 +240,16 @@ TypeScript's exhaustive switches flag every step you missed.
 - App UI in six languages, following the reader; each letter has its own language
 - 16 blocks: title, text, image, date, place + map, countdown, RSVP (guests answer on the letter; a WhatsApp/SMS/email contact is optional), reply (answer with a letter), QR, link, schedule, dress code moodboard (colors, emojis, words, pictures), gifts (IBAN copy / registry), music (Spotify/YouTube/SoundCloud), signature, divider
 - AI images in 4 styles (storybook, medieval, sketch, photo) and photo upload
-- 42 styles, custom wax-seal glyph, an envelope that says who it is for: written on it while editing, replaced by the guest's name on their own link
+- 42 styles, an envelope that says who it is for: written on it while editing, replaced by the guest's name on their own link
 - Invite (the same screen, another side of the panel): WhatsApp with the message written (a computer also shows a code to do it from the phone), or a list of people in one box: names, emails or phones, typed, pasted, from a spreadsheet, from contacts or from an earlier invitation (`{name}` in any text addresses each one)
   - from the list, one thing to do at a time: send the emails, then the WhatsApp chats one after another (kept after a reload), then remind whoever hasn't answered
   - every guest gets their own link (`/c/<id>?g=<guest>`); only *their* name is ever sent to their browser
   - the link is created on the first send, share or copy, never by opening the page or downloading (except an image with a QR to the letter itself). After later edits it says guests don't see them yet, with one tap to update.
   - per guest: send by their channel (WhatsApp / email / share sheet), copy the link, download the image, see sent and answered
 - RSVP without a contact: the personal link says who answers, the shared one asks for a name. Guests see whether it arrived and can change it; nobody but the host sees answers. RSVP blocks stored before this (`collect` missing) stay hidden without a contact until the host updates the letter.
-- Envelope (link letters): fixed slots holding real blocks — Title (recipient), Text (sender, note, under the seal) and Stamp (postage, 14 perforated stamps) — edited with the same editor, placeholders and rules as the letter; seal in 4 shapes (scalloped, round, flower, octagon) with a vector mark (12 icons, 1–3 initials, a couple "A ♥ J", plain or none), always legible on any wax colour. Styles ship their own envelope (trim + stamp). Guests receive the front, turn it over with a tap, open it with a second; the real letter slides out.
+- Envelope (link letters): fixed slots holding real blocks — Title (recipient), Text (sender, note, on the back) and Stamp (postage, 14 perforated stamps) — edited with the same editor, placeholders and rules as the letter. Styles ship their own envelope (trim + stamp). Guests receive the front, turn it over with a tap, open it with a second; the real letter slides out.
+- What closes the envelope (`closure` in the card): a ticket with the event's own title, date, time and place, which tears; or a sticker that peels: an emoji, letters, a drawing or a photo, in vinyl, holographic, metal or wax (wax breaks). Every occasion brings its own, so nobody has to choose. A sticker stays on the letter once opened, and on its image. The editor draws it on the device; a guest downloads one small picture, and the link's preview shows it large. Letters from before this keep `seal` and `sealShape`, drawn in the new wax.
+- The emoji artwork is Microsoft's Fluent Emoji (MIT; notice in `public/closure/LICENSE.txt`).
 - There is one invitation; an image is a download of it (PNG per guest, ZIP for all), drawn on the device, without the parts that need a screen (buttons, countdown, music). A block with `interactive: false` stays flat on the link too; the API can set it, the editor no longer shows it.
 - Guests get "add to calendar", directions, a live countdown and one-tap RSVP
 - Installable PWA (iOS/Android home screen), dark-mode chrome, reduced-motion support

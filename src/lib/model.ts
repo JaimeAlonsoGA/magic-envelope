@@ -1,5 +1,6 @@
 import { nanoid } from "nanoid";
 import { z } from "zod";
+import { Closure } from "./closure/model";
 import { SEAL_SHAPES } from "./craft";
 import { STAMP_IDS, type StampId } from "./stamps";
 import { FONT_IDS, STYLE_IDS, type FontId, type StyleId } from "./styles";
@@ -210,8 +211,9 @@ export const Card = z.preprocess(
     kind: z.enum(KINDS),
     style: styleId,
     custom: Custom.optional(),
-    seal: z.string().max(16).default("icon:sparkle"), // the seal's mark, see lib/craft.ts ("" = no seal)
+    seal: z.string().max(16).default("icon:sparkle"), // the wax seal's mark, see lib/craft.ts ("" = no seal)
     sealShape: z.enum(SEAL_SHAPES).default("scallop"),
+    closure: Closure.optional(), // what closes the envelope; absent = the wax seal above (letters from before it)
     envelope: Envelope.optional(), // absent = the style's default envelope (lib/mail.ts)
     nameFallback: z.string().max(60).optional(), // replaces {name} when there is no guest (generic link/image)
     recipient: z.string().max(60).optional(), // who the envelope is for, as written on it; a guest's own link says their name instead

@@ -164,3 +164,23 @@ test("an address that looks like a path of ours but leads elsewhere is refused",
   assert.equal(safeUrl("/api/file/a.png"), "/api/file/a.png");
   for (const u of ["//evil.example", "/\\evil.example", "/\t/evil.example", "/\n\\evil.example", "javascript:alert(1)"]) assert.equal(safeUrl(u), null, JSON.stringify(u));
 });
+
+test("the photo that closes an envelope is a picture like any other: counted, and only from public addresses", async () => {
+  const shut = (src) => ({ closure: { type: "sticker", art: { type: "image", src }, finish: "vinyl" } });
+  const own = (i) => `/api/file/own${i}.png`, blocks = Array.from({ length: 50 }, (_, i) => [own(i), own(i + 50)]).flat().map((src, i) => ({ id: `i${i}`, type: "image", src })).slice(0, 59);
+  // 100 different ones fit in a gallery of pictures and boards; the closure's is one more
+  const board = Array.from({ length: 41 }, (_, i) => ({ id: `b${i}`, kind: "image", value: own(i + 100) }));
+  const { countPictures, tooManyPictures } = await import("../src/lib/pictures.ts");
+  const full = { blocks: [...blocks, { id: "d", type: "dress", board }] };
+  assert.equal(countPictures(full), 100);
+  assert.equal(tooManyPictures(full), false);
+  assert.equal(tooManyPictures({ ...full, ...shut(own(1)) }), false, "already in the letter");
+  assert.equal(tooManyPictures({ ...full, ...shut(own(999)) }), true);
+
+  for (const src of ["http://127.0.0.1/a.png", "http://169.254.169.254/latest", "http://[::1]/a.png", "file:///etc/passwd", "/api/filed/../x"]) {
+    const a = await create({ preset: "birthday", blocks: [text("x")], ...shut(src) });
+    assert.ok(a.id, JSON.stringify(a));
+    const { closure } = await store.loadCard(a.id);
+    assert.notEqual(closure.art?.type, "image", `${src}: closes as its occasion does`);
+  }
+});

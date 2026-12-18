@@ -1,78 +1,12 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 import { shade } from "@/lib/color";
-import { ENV, envelopePalette, parseSeal, sealOutline, sealPalette, type SealMark, type SealShape } from "@/lib/craft";
+import { ENV, envelopePalette } from "@/lib/craft";
 import { SLOT_LIMIT, STAMPS, type StampId, type Trim } from "@/lib/mail";
 import type { EnvSlot } from "@/lib/model";
-import { SEAL_ICON } from "./seal-icons";
-
-/* ───────────── Wax seal ─────────────
- * Symmetric, fully opaque wax in one of four shapes (lib/craft.ts). The mark is drawn from vector
- * icons on a fixed 24-grid (never font glyphs), so every mark is centred and weighted the same, and
- * engraved twice — a lit lip + the recess — in colours chosen to read on any wax.
- */
-
-/** The pressed mark, drawn once per layer (upper shadow, lit lip, recess). */
-function Mark({ mark, color, dx = 0 }: { mark: SealMark; color: string; dx?: number }) {
-  const text = (t: string, x: number, size: number) => (
-    <text x={x + dx} y={51 + dx} textAnchor="middle" dominantBaseline="central" fill={color} fontSize={size} style={{ fontFamily: "var(--font-fell)" }}>{t}</text>
-  );
-  switch (mark.kind) {
-    case "icon":
-      return <g transform={`translate(${32 + dx} ${32 + dx}) scale(1.5)`}>{SEAL_ICON[mark.icon](color)}</g>;
-    case "initials":
-      return text(mark.text, 50, [0, 34, 27, 21][[...mark.text].length] ?? 21);
-    case "couple":
-      return (
-        <>
-          {text(mark.a, 33, 24)}
-          <g transform={`translate(${44 + dx} ${45 + dx}) scale(.5)`}>{SEAL_ICON.heart(color)}</g>
-          {text(mark.b, 67, 24)}
-        </>
-      );
-    default:
-      return null;
-  }
-}
-
-/** Wax disc on a 100×100 grid. The shade is more wax, not a filter: a filter is its own layer and slips off the flap. */
-function SealGraphic({ value, shape, color, shadow = false }: { value: string; shape: SealShape; color: string; shadow?: boolean }) {
-  const gid = `seal${useId().replace(/\W/g, "")}`;
-  const p = sealPalette(color);
-  const mark = parseSeal(value);
-  return (
-    <>
-      <defs>
-        <radialGradient id={gid} cx="38%" cy="32%" r="72%">
-          <stop offset="0" stopColor={p.light} />
-          <stop offset=".55" stopColor={p.base} />
-          <stop offset="1" stopColor={p.dark} />
-        </radialGradient>
-      </defs>
-      {shadow && [1.5, 0.9, 0.4].map((dy, i) => (
-        <path key={dy} d={sealOutline(50, 50 + dy, 46, shape)} fill={`rgb(0 0 0 / ${0.05 + i * 0.04})`} />
-      ))}
-      <path d={sealOutline(50, 50, 46, shape)} fill={`url(#${gid})`} />
-      {/* pressed face: lit lower-right lip + shadowed upper-left lip read as an impression */}
-      <circle cx="50.8" cy="50.8" r="31" fill="none" stroke={p.rimLight} strokeWidth="1.6" />
-      <circle cx="50" cy="50" r="31" fill={p.face} stroke={p.rim} strokeWidth="2.2" />
-      <Mark mark={mark} color={p.markShadow} dx={-0.7} />
-      <Mark mark={mark} color={p.markEdge} dx={1} />
-      <Mark mark={mark} color={p.mark} />
-    </>
-  );
-}
-
-export function Seal({ value, shape = "scallop", color, size = 72, className = "", style }: {
-  value: string; shape?: SealShape; color: string; size?: number; className?: string; style?: CSSProperties;
-}) {
-  return (
-    <svg viewBox="0 0 100 100" width={size} height={size} className={className} style={{ filter: "drop-shadow(0 2px 2px rgb(0 0 0 / .22))", ...style }} aria-hidden>
-      <SealGraphic value={value} shape={shape} color={color} />
-    </svg>
-  );
-}
+import { ClosureStill, Ticket, type ClosureModel } from "./closure/still";
+import { ROOM } from "./closure/motion";
 
 /* ───────────── Postage stamp ───────────── */
 
@@ -130,8 +64,7 @@ export type EnvModel = {
   letter: string; // letter paper colour
   wax: string;
   ink: string; // handwriting on the envelope
-  seal: string; // seal value (lib/craft.ts); "" = no seal
-  sealShape: SealShape;
+  closure: ClosureModel; // what holds the flap shut (lib/closure)
   trim: Trim;
   hand: string; // CSS font for addresses
   slots: Partial<Record<EnvSlot, SlotView>>; // filled slots only
@@ -230,15 +163,18 @@ export function EnvelopeFront({ env, className = "" }: { env: EnvModel; classNam
  * between them: in front of the inside and the open flap, behind the pockets. Every layer covers the
  * same box, so one transform (data-env-piece) moves the whole envelope.
  */
-export const LAYER = { shadow: 30, inside: 31, flapOpen: 32, letter: 35, pockets: 37, flapClosed: 38 } as const;
+export const LAYER = { shadow: 30, inside: 31, flapOpen: 32, letter: 35, pockets: 37, flapClosed: 38, closure: 39 } as const;
 
 /** Where the letter sits in the pocket (fractions of the envelope), shared with the opening timeline. */
 export const POCKET = { x: 0.06, y: 0.05, w: 0.88, hidden: 0.9 } as const; // below `hidden` the pockets cover it
 
 /** Rounded like the SVG's rx (6 of 300×200), as a CSS radius on a box of the same proportions. */
 const ENV_RADIUS = `${(ENV.radius / ENV.w) * 100}% / ${(ENV.radius / ENV.h) * 100}%`;
-/** Seal diameter as a fraction of the envelope width, drawn in the flap's own coordinates. */
-const SEAL_SCALE = (ENV.w * 0.26) / 100;
+/** The sheets a closure comes off on (closure/motion.ts), with room around the envelope for what leaves it. */
+const OVER: CSSProperties = {
+  left: `${(-ROOM / ENV.w) * 100}%`, top: `${(-ROOM / ENV.h) * 100}%`, width: `${((ENV.w + 2 * ROOM) / ENV.w) * 100}%`, height: `${((ENV.h + 2 * ROOM) / ENV.h) * 100}%`,
+};
+const Sheet = ({ on }: { on: "flap" | "pocket" | "top" }) => <canvas data-closure={on} width={1} height={1} className="pointer-events-none absolute max-w-none" style={OVER} aria-hidden />;
 
 export function EnvelopeBack({ env, opener = false, ref, className = "" }: {
   env: EnvModel;
@@ -253,6 +189,7 @@ export function EnvelopeBack({ env, opener = false, ref, className = "" }: {
   const edge = { stroke: c.edge, strokeWidth: 0.8, strokeLinejoin: "round" as const };
   const under = env.slots["back-center"];
   const piece = "absolute inset-0 origin-top-left";
+  const { closure } = env, sheets = opener && closure.type === "sticker";
 
   return (
     <div ref={ref} className={`relative aspect-[3/2] w-full ${opener ? "" : "isolate"} ${className}`}>
@@ -280,37 +217,45 @@ export function EnvelopeBack({ env, opener = false, ref, className = "" }: {
           </g>
         </svg>
         {under && <SlotItem slot="back-center" item={under} env={env} />}
+        {sheets && <Sheet on="pocket" />}
       </div>
 
-      {/* top flap, hinged on the top edge: outer face (with the seal pressed on it) + the inside on its back */}
+      {/* top flap, hinged on the top edge: outer face (with what closes it) + the inside on its back */}
       <div data-env-piece data-env-flap className={piece} style={{ zIndex: LAYER.flapClosed, perspective: opener ? 1400 : undefined }}>
         {/* preserve-3d only while this back can open. During a turn-over the inside face's rotateX
             would be its own plane and the wax would settle a frame late. */}
         <div data-env-hinge className={`absolute inset-0 origin-top ${opener ? "[transform-style:preserve-3d]" : ""}`}>
-          <div className="absolute inset-0 [backface-visibility:hidden]">
-            {/* The seal is paths in this same SVG. Its own element, translate, or filter would be
+          {/* the opening also hides each face by name (reveal.tsx): not every engine honours backface-visibility */}
+          <div data-env-outside className="absolute inset-0 [backface-visibility:hidden]">
+            {/* The closure is drawn in this same SVG. Its own element, translate, or filter would be
                 composited apart from the paper and slide for a frame at the end of the turn. */}
-            <svg viewBox="0 0 300 200" className="absolute inset-0 h-full w-full" aria-hidden>
+            <svg viewBox="0 0 300 200" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden={closure.type !== "ticket"}>
               <path d={ENV.flap} fill={c.flap} {...edge} />
-              {env.seal && (
-                <g data-seal transform={`translate(${ENV.seal.x} ${ENV.seal.y}) scale(${SEAL_SCALE}) translate(-50 -50)`}>
-                  <SealGraphic value={env.seal} shape={env.sealShape} color={env.wax} shadow />
-                </g>
-              )}
+              <ClosureStill closure={closure} body={opener} />
             </svg>
+            {sheets && <Sheet on="flap" />}
           </div>
-          {/* The back face is turned around its own centre, so its flap is drawn pre-mirrored
-              (y → h − y); both flips then compose into a flap hinged on the top edge. */}
-          <svg viewBox="0 0 300 200" className="absolute inset-0 h-full w-full [backface-visibility:hidden]" style={{ transform: "rotateX(180deg)" }} aria-hidden>
+          {opener && (/* The back face is turned around its own centre, so its flap is drawn pre-mirrored
+              (y → h − y); both flips then compose into a flap hinged on the top edge. */
+          <svg data-env-inside viewBox="0 0 300 200" className="absolute inset-0 h-full w-full [backface-visibility:hidden]" style={{ transform: "rotateX(180deg)", visibility: "hidden" }} aria-hidden>
             <defs>
               <linearGradient id={`${clip}fl`} x1="0" y1="1" x2="0" y2="0">
                 <stop offset="0" stopColor={shade(c.inside, -0.12)} /><stop offset="1" stopColor={shade(c.inside, 0.08)} />
               </linearGradient>
             </defs>
             <path d={ENV.flap} transform={`translate(0 ${ENV.h}) scale(1 -1)`} fill={`url(#${clip}fl)`} {...edge} />
-          </svg>
+          </svg>)}
         </div>
       </div>
+
+      {/* what comes off when it's opened, over everything */}
+      {opener && closure.type !== "none" && (
+        <div data-env-piece data-env-closure className={`pointer-events-none ${piece}`} style={{ zIndex: LAYER.closure }}>
+          {closure.type === "ticket"
+            ? <svg viewBox="0 0 300 200" className="absolute inset-0 h-full w-full overflow-visible"><Ticket view={{ ...closure.text, color: closure.color }} half="stub" /></svg>
+            : <Sheet on="top" />}
+        </div>
+      )}
     </div>
   );
 }
@@ -318,17 +263,19 @@ export function EnvelopeBack({ env, opener = false, ref, className = "" }: {
 /* ───────────── Both faces ───────────── */
 
 /** The envelope with both faces; `side` turns it over with a 3D flip. */
+const FACE = "absolute inset-0 [backface-visibility:hidden] transition-[visibility] duration-0 delay-[228ms] motion-reduce:delay-0";
 export function EnvelopeFlip({ env, side, className = "", overlay }: { env: EnvModel; side: "front" | "back"; className?: string; overlay?: { front?: ReactNode; back?: ReactNode } }) {
   return (
     <div className={`relative aspect-[3/2] w-full ${className}`} style={{ perspective: 1600 }}>
       <div className="absolute inset-0 transition-transform duration-[650ms] ease-[cubic-bezier(.4,0,.2,1)]"
         style={{ transformStyle: "preserve-3d", transform: side === "back" ? "rotateY(180deg)" : "none" }}>
-        {/* a turned-away face is hidden *and* inert: backface-visibility alone still lets it catch taps */}
-        <div className="absolute inset-0 [backface-visibility:hidden]" inert={side === "back"}>
+        {/* a turned-away face is hidden *and* inert: backface-visibility alone still lets it catch taps, and not every engine
+            honours it, so each face also goes by name as the envelope is edge-on */}
+        <div className={FACE} style={{ visibility: side === "back" ? "hidden" : "visible" }} inert={side === "back"}>
           <EnvelopeFront env={env} />
           {overlay?.front}
         </div>
-        <div className="absolute inset-0 [backface-visibility:hidden]" style={{ transform: "rotateY(180deg)" }} inert={side === "front"}>
+        <div className={FACE} style={{ transform: "rotateY(180deg)", visibility: side === "front" ? "hidden" : "visible" }} inert={side === "front"}>
           <EnvelopeBack env={env} />
           {overlay?.back}
         </div>
@@ -346,16 +293,18 @@ const ENV_SHADOW = "0 14px 32px rgb(0 0 0 / .42)";
  * addressed front over; the second opens it. The opening itself is played by the caller (reveal.tsx):
  * `onReady` hands it the layered back as soon as it shows (so the letter can be slipped into the pocket
  * ahead of time), `onOpen` says go. No words say "tap": after a pause the envelope tilts up and stays a little
- * askew, and once turned over its flap lifts (reveal.tsx), like something about to be opened.
+ * askew, and once turned over its closure starts to give (a corner, a crack, the stub), like something about to be opened.
  */
 /** The sealed envelope's name on each side, for whoever can't see it. */
 export type OpenerWords = { turn: string; open: string };
 
 const TILT = "translateY(-6px) rotate(-1.6deg)";
 
-export function EnvelopeOpener({ env, startFront, words, onReady, onOpen, onHint }: {
+export function EnvelopeOpener({ env, startFront, words, onReady, onOpen, onHint, grip, pulled }: {
   env: EnvModel; startFront: boolean; words: OpenerWords; onReady: (envelope: HTMLDivElement) => void; onOpen: () => void;
-  /** The pointer or the keyboard reached the back: the caller, who owns the flap, lifts it. */
+  /** The closure under a finger (closure/use-closure.ts), once the back shows. */
+  grip?: HTMLAttributes<HTMLElement>; pulled?: () => boolean;
+  /** The pointer or the keyboard reached the back: the caller, who owns what opens, makes it ask. */
   onHint: () => void;
 }) {
   const [phase, setPhase] = useState<"front" | "flipping" | "back" | "open">(startFront ? "front" : "back");
@@ -407,11 +356,11 @@ export function EnvelopeOpener({ env, startFront, words, onReady, onOpen, onHint
     // no transform / opacity / filter around this box: any of those would trap the flap's layers,
     // and the letter (a higher layer on the page) would paint on top of the sealed envelope.
     <div className="flex h-full flex-col items-center justify-center px-6" style={{ "--env-shadow": ENV_SHADOW } as React.CSSProperties}>
-      <div role="button" tabIndex={0} onClick={go} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), go())}
+      <div role="button" tabIndex={0} {...(phase === "back" ? grip : undefined)} onClick={() => !pulled?.() && go()} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), go())}
         onPointerEnter={lift} onFocus={lift}
         // named by what to do, then what it says (the guest's name on it), so the name matches what's seen
         aria-labelledby={`${uid}-do ${uid}-env`} aria-disabled={phase === "flipping" || phase === "open"}
-        className={`group/env w-[min(100%,32rem,56dvh)] rounded-md focus-visible:outline-2 focus-visible:outline-offset-[14px] focus-visible:outline-dashed focus-visible:outline-[var(--over,var(--violet))] ${phase === "open" ? "" : "cursor-pointer"}`}>
+        className={`group/env w-[min(100%,32rem,56dvh)] rounded-md focus-visible:outline-2 focus-visible:outline-offset-[14px] focus-visible:outline-dashed focus-visible:outline-[var(--over,var(--violet))] ${phase === "open" ? "" : phase === "back" && grip ? "cursor-grab touch-none select-none active:cursor-grabbing" : "cursor-pointer"}`}>
         {/* polite: a screen reader hears the second step after the first */}
         <span id={`${uid}-do`} aria-live="polite" className="sr-only">{phase === "front" || phase === "flipping" ? words.turn : words.open}</span>
         <div id={`${uid}-env`}>

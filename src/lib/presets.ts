@@ -2,6 +2,7 @@
  * Starting points: the words each occasion begins with, written in the letter's own language. Kept apart from
  * lib/blocks.ts because a guest's page never needs them.
  */
+import { DEFAULT } from "./closure/defaults";
 import { newBlock } from "./blocks";
 import type { Card, Kind, Lang } from "./model";
 import { OCCASION } from "./occasions";
@@ -330,7 +331,7 @@ export function fromPreset(kind: Kind, style: StyleId, lang: Lang): Card {
     if (b.type === "signature") b.text = sign;
     return b;
   });
-  return { v: 1, lang, kind, style, seal: OCCASION[kind].seal, sealShape: "scallop", recipient: toLine(kind, lang), blocks };
+  return { v: 1, lang, kind, style, seal: OCCASION[kind].seal, sealShape: "scallop", closure: structuredClone(DEFAULT[kind].closure), recipient: toLine(kind, lang), blocks };
 }
 
 /** Still the closing words a letter starts with, not somebody's name. */

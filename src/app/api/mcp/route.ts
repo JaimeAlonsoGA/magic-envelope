@@ -45,7 +45,7 @@ const described = <T extends z.ZodType>(schema: T) =>
 const transport = createMcpHandler((server) => {
   server.registerTool("get_catalog", {
     title: "Magic Envelope catalog",
-    description: "Styles, occasion presets, block types (with examples), envelope slots, stamps and seal options. Call this first. Each preset has a for list: match the person's words to it (conference, talk, networking → the event family; beta, release → launch; carta → letter; house party, fiesta, quedada → party) and use that preset.",
+    description: "Styles, occasion presets, block types (with examples), envelope slots, stamps and what can close the envelope. Call this first. Each preset has a for list: match the person's words to it (conference, talk, networking → the event family; beta, release → launch; carta → letter; house party, fiesta, quedada → party) and use that preset.",
     inputSchema: z.object({}),
   }, () => run("api-read", async () => catalog()));
 

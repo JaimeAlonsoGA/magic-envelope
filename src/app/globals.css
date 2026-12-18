@@ -94,6 +94,8 @@
 .pop { animation: pop .22s ease-out both; }
 @keyframes rise { from { transform: translateY(24px); opacity: 0 } to { transform: none; opacity: 1 } }
 .rise { animation: rise .5s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes keepsake { from { transform: scale(1.35) rotate(-12deg); opacity: 0 } to { transform: none; opacity: 1 } }
+.keepsake-land { animation: keepsake .28s ease-out .08s both; }
 @keyframes sheet { from { transform: translateY(100%) } to { transform: none } }
 .sheet-in { animation: sheet .26s cubic-bezier(.2,.8,.2,1) both; }
 

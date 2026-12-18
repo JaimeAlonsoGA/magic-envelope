@@ -77,6 +77,15 @@ const tool = async (name, args) => {
   return { error: !!(json.error || json.result?.isError), text: json.result?.content?.[0]?.text ?? JSON.stringify(json.error) };
 };
 
+test("the photo that closes an envelope is the letter's: it stays while a letter uses it, and goes with the last", async () => {
+  const src = await picture(), shut = (src) => ({ ...card("x"), closure: { type: "sticker", art: { type: "image", src }, finish: "vinyl" } });
+  const a = await pub(shut(src)), b = await pub(shut(src));
+  assert.equal((await remove(a.id, a.key)).status, 204);
+  assert.equal(await there(src), true);
+  assert.equal((await remove(b.id, b.key)).status, 204);
+  assert.equal(await there(src), false);
+});
+
 test("publishing to a deleted letter's id, with any key, gives a new letter and leaves the id closed", async () => {
   const a = await pub(card("real"));
   assert.equal((await remove(a.id, a.key)).status, 204);
