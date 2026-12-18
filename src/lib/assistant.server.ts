@@ -92,7 +92,7 @@ const Plan = z.object({
   dressCode: nullable(z.string()),
   gifts: nullable(z.string()),
   signature: nullable(z.string().describe("The host's name, if known")),
-  initials: nullable(z.string().describe("1-3 letters for the wax seal, from the host's name")),
+  initials: nullable(z.string().describe("1-3 letters for the envelope's closure, from the host's name")),
   illustration: nullable(z.string()).describe("If the person describes a setting, theme or mood worth picturing, a short English prompt for an illustration of it (scene only, no text or lettering). Otherwise null."),
   guests: z.array(z.string()).describe("Guest names mentioned (empty if none were given)"),
   notes: z.string().describe("One or two short sentences to the person, in their language: what you prepared, and the answer to anything they asked. Don't list what is missing: the app shows that itself. Empty if there is nothing useful to add."),
@@ -151,11 +151,13 @@ export function letterFrom(p: Plan): { card: Card; guests: { id: string; name: s
   if (p.rsvp || gathering) blocks.push(block("rsvp", p.rsvp ? { channel: p.rsvp.channel, contacts: { whatsapp: "", sms: "", email: "", [p.rsvp.channel]: p.rsvp.contact.slice(0, 200) } } : {}));
   // always signed: an unknown host leaves an empty signature to fill (guests never see empty blocks)
   blocks.push(block("signature", { text: (p.signature ?? "").slice(0, 200) }));
-  // a couple's two initials go on the paired seal (E♥N); anyone else's on the initials seal
+  // a couple's two initials go on the wax with a heart between them (E♥N); anyone else's are stamped in metal.
+  // What people come to keeps its ticket.
   const ini = p.initials?.replace(/[^\p{L}]/gu, "").slice(0, 3).toUpperCase();
   const couple = ini?.length === 2 && /[&+]| y | and | et | e | und /i.test(p.signature ?? "");
-  const seal = ini ? (couple ? `duo:${ini[0]}|${ini[1]}` : `ini:${ini}`) : undefined;
-  const card = Card.parse({ ...base, lang, kind: p.kind, style: p.style, blocks, ...(seal ? { seal } : {}) });
+  const closed: Partial<Card> = !ini || base.closure?.type === "ticket" ? {}
+    : couple ? { seal: `duo:${ini[0]}|${ini[1]}`, closure: undefined } : { closure: { type: "sticker", art: { type: "text", text: ini }, finish: "metal" } };
+  const card = Card.parse({ ...base, lang, kind: p.kind, style: p.style, blocks, ...closed });
   const guests = p.guests.map((n) => n.trim()).filter(Boolean).slice(0, 200).map((name) => ({ id: nanoid(6), name: name.slice(0, 80) }));
   return { card, guests, notes: p.notes.slice(0, 600), imagePrompts };
 }

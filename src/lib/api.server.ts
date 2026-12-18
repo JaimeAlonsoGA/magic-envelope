@@ -3,6 +3,7 @@ import { nanoid } from "nanoid";
 import { z } from "zod";
 import { blankCard, newBlock } from "./blocks";
 import { copyCardImages } from "./media.server";
+import { Closure, EMOJIS, FINISHES, TEXT_MAX } from "./closure/model";
 import { SEAL_ICONS, SEAL_SHAPES } from "./craft";
 import { t } from "./i18n";
 import { MAX_LETTER, letterSize, refusal } from "./letter-size";
@@ -58,7 +59,8 @@ const LetterFields = z.object({
   preset: z.enum(KINDS).describe("Start from an occasion preset (pre-filled blocks). On update it only changes the occasion."),
   blocks: z.array(PartialBlock).min(1).max(60).describe("Letter blocks, top to bottom. Replaces all blocks. Use {name} in text to address each guest."),
   custom: Custom.describe("Overrides on top of the style: accent/paper/ink/envelope colours, head/body fonts"),
-  seal: z.string().max(16).describe('Wax seal mark: "" none, "_" plain, "icon:<id>", "ini:ABC", "duo:A|J"'),
+  closure: Closure.describe('What closes the envelope, and peels or tears off to open it. Omit it: each preset brings one that fits. { type: "ticket" } prints the letter\'s own title, date, time and place. { type: "sticker", art: { type: "emoji", emoji: "🚀" }, finish: "holo" }; art can also be text, image or drawing. See catalog.closure.'),
+  seal: z.string().max(16).describe('The earlier wax seal, instead of closure. Mark: "" none, "_" plain, "icon:<id>", "ini:ABC", "duo:A|J"'),
   sealShape: z.enum(SEAL_SHAPES),
   envelope: EnvelopeInput.describe("Envelope. blocks is an object of slot → block (front-center, front-tl, front-tr, front-bl, back-center), not an array. See catalog.envelope."),
   nameFallback: z.string().max(60).describe('What {name} reads as without a guest (default: "Dear Guest" in the letter language)'),
@@ -133,6 +135,8 @@ function build(f: Fields, base?: Card): Card {
     ...(base && f.preset ? { kind: f.preset } : {}),
     ...(f.blocks ? { blocks: f.blocks } : {}),
     ...(f.custom ? { custom: f.custom } : {}),
+    // asking for a wax seal in the earlier way gets one, whatever the preset or the letter had
+    ...(f.closure ? { closure: f.closure } : f.seal !== undefined || f.sealShape ? { closure: undefined } : {}),
     ...(f.seal !== undefined ? { seal: f.seal } : {}),
     ...(f.sealShape ? { sealShape: f.sealShape } : {}),
     ...(f.envelope ? { envelope: f.envelope } : {}),
@@ -197,7 +201,7 @@ export async function getLetter(id: string, key: string) {
   return { card, ...links(id, key, guests, (await letterVersion(id)) ?? 0, card), rsvps: await rsvpSummary(id, guests) };
 }
 
-const PATCH_KEYS = ["lang", "style", "preset", "blocks", "custom", "seal", "sealShape", "envelope", "nameFallback", "recipient", "guests", "addGuests"] as const;
+const PATCH_KEYS = ["lang", "style", "preset", "blocks", "custom", "closure", "seal", "sealShape", "envelope", "nameFallback", "recipient", "guests", "addGuests"] as const;
 
 /**
  * GET returns `{ card, guests, url, … }`. Sending that object back used to parse as an empty patch
@@ -294,7 +298,18 @@ export function catalog() {
       slots: ENV_SLOTS.map((s) => ({ slot: s, role: SLOT_ROLE[s], block: SLOT_TYPE[s], maxChars: SLOT_LIMIT[s].chars, maxLines: SLOT_LIMIT[s].lines })),
       stamps: STAMP_IDS,
     },
-    seal: { icons: SEAL_ICONS, shapes: SEAL_SHAPES, formats: ['"" none', '"_" plain', '"icon:<icon>"', '"ini:ABC"', '"duo:A|J"'] },
+    closure: {
+      use: "Leave it out and the preset's own is used: a ticket for events, a fitting sticker for the rest. color is optional.",
+      examples: [
+        { type: "ticket" },
+        { type: "sticker", art: { type: "emoji", emoji: "🪩" }, finish: "holo" },
+        { type: "sticker", art: { type: "text", text: "L&T" }, finish: "metal" },
+        { type: "sticker", art: { type: "image", src: "https://…/dog.jpg" }, finish: "vinyl" },
+        { type: "none" },
+      ],
+      finishes: FINISHES, emoji: EMOJIS.join(" "), textMax: TEXT_MAX,
+    },
+    seal: { note: "Earlier way to ask for a wax seal. Still works; closure wins if both are sent.", icons: SEAL_ICONS, shapes: SEAL_SHAPES, formats: ['"" none', '"_" plain', '"icon:<icon>"', '"ini:ABC"', '"duo:A|J"'] },
     personalization: "Write {name} in heading, text, signature or envelope text: each guest's link shows their name.",
     rsvp: "A guest answers an rsvp block on the letter with one tap; a contact is optional (it adds a button to message the host). Read answers with GET /api/v1/letters/:id (rsvps): personal links carry guestId and name, the shared link has guestId null and the name that person typed (null on older answers). collect: true is the default for new blocks. A letter created before this existed has collect: false: with no contact its RSVP stays hidden until you send the block with collect: true.",
     images: "Up to 100 different pictures in a letter. Give an image block an https src. A public file, a Google Drive or Dropbox share link, or a Wikimedia thumbnail is copied here at full size — no external proxy. A Drive preview URL is replaced with the original file. Or POST /api/v1/media { url } first and use the returned src. Uploading a file: POST /api/upload as multipart field \"file\".",

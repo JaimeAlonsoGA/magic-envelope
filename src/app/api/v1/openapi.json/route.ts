@@ -48,7 +48,7 @@ export function GET() {
       schemas: { LetterInput: s.letterInput, LetterPatch: s.letterPatch, Block: s.block, Card: s.card, LetterLinks: links, Rsvps: rsvps, Error: error },
     },
     paths: {
-      "/api/v1/catalog": { get: { operationId: "getCatalog", summary: "Styles, presets, block types, envelope slots, stamps, seals", responses: { 200: { description: "Catalog" } } } },
+      "/api/v1/catalog": { get: { operationId: "getCatalog", summary: "Styles, presets, block types, envelope slots, stamps, closures", responses: { 200: { description: "Catalog" } } } },
       "/api/v1/letters": {
         post: {
           operationId: "createLetter", summary: "Create and publish a letter",

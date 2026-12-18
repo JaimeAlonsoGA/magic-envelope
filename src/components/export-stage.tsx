@@ -3,16 +3,25 @@
 import { getFontEmbedCSS, toSvg } from "html-to-image";
 import JSZip from "jszip";
 import { useEffect, useRef, useState } from "react";
+import { closing } from "@/lib/closure/look";
 import { cardStyle } from "@/lib/envelope";
 import type { Card } from "@/lib/model";
 import { exportMat, FONTS, type FontId } from "@/lib/styles";
 import { CardView } from "./card/card-view";
+import { Keepsake, keeps } from "./closure/keepsake";
 
 /** JPG: light, for phones and chats (textured paper makes PNGs heavy). PNG: lossless, for print. */
 export type ImageFormat = "jpeg" | "png";
 export const EXT: Record<ImageFormat, string> = { jpeg: "jpg", png: "png" };
 
-type Job = { card: Card; guestName?: string; shareUrl: string; format: ImageFormat; resolve: (b: Blob) => void; reject: (e: unknown) => void };
+type Job = { card: Card; guestName?: string; shareUrl: string; format: ImageFormat; /** The closure's sticker, if the letter keeps it (components/closure/keepsake.tsx). */ sticker: string | null; resolve: (b: Blob) => void; reject: (e: unknown) => void };
+
+/** Drawn here, as in the editor: a draft has no picture on the server. Without it the letter still downloads. */
+async function stickerOf(card: Card) {
+  const c = closing(card, cardStyle(card));
+  if (c.type !== "sticker" || !keeps(card)) return null;
+  return (await import("@/lib/closure/raster.client")).drawn(c.look).catch(() => null);
+}
 
 const frame = () => new Promise((r) => requestAnimationFrame(() => r(null)));
 
@@ -71,13 +80,15 @@ async function photosOf(svg: string, el: HTMLElement) {
     const src = embedded[n]?.getAttribute("src");
     const r = i.getBoundingClientRect();
     const img = src?.startsWith("data:image/") && !src.startsWith("data:image/svg") && r.width && r.height ? await load(src).catch(() => null) : null;
-    return img && { img, x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height, cover: getComputedStyle(i).objectFit === "cover" };
+    // a sticker lies at an angle: only its middle, upright enough to compare, is looked at
+    const [w, h] = i.dataset.keepsake === undefined ? [r.width, r.height] : [i.offsetWidth, i.offsetHeight];
+    return img && { img, x: r.left + (r.width - w) / 2 - box.left, y: r.top + (r.height - h) / 2 - box.top, w, h, cover: getComputedStyle(i).objectFit === "cover", loose: w !== r.width };
   }));
   return all.filter((p) => !!p);
 }
 
 /** Is this photo on the canvas? Compares its place with the photo itself. null: too see-through to tell. */
-function shows(canvas: HTMLCanvasElement, scale: number, { img, x, y, w, h, cover }: Awaited<ReturnType<typeof photosOf>>[number]) {
+function shows(canvas: HTMLCanvasElement, scale: number, { img, x, y, w, h, cover, loose }: Awaited<ReturnType<typeof photosOf>>[number]) {
   const before = board(w * scale, h * scale);
   const { width: W, height: H } = before.canvas;
   before.drawImage(canvas, x * scale, y * scale, w * scale, h * scale, 0, 0, W, H);
@@ -102,7 +113,7 @@ function shows(canvas: HTMLCanvasElement, scale: number, { img, x, y, w, h, cove
     }
     if (solid <= want.length / 40) continue;
     seen = true;
-    if (off.some((v) => Math.abs(v / solid) > 12)) return false;
+    if (off.some((v) => Math.abs(v / solid) > (loose ? 45 : 12))) return false;
   }
   return seen || null;
 }
@@ -195,7 +206,7 @@ export function useLetterImages() {
 
   /** One image. Calls are serialized by awaiting them. */
   const render = (card: Card, shareUrl: string, guestName: string | undefined, format: ImageFormat) =>
-    new Promise<Blob>((resolve, reject) => setJob({ card, guestName, shareUrl, format, resolve, reject }));
+    stickerOf(card).then((sticker) => new Promise<Blob>((resolve, reject) => setJob({ card, guestName, shareUrl, format, sticker, resolve, reject })));
 
   /** Many images (one per guest) in a ZIP. */
   const renderZip = async (card: Card, items: { name?: string; shareUrl: string }[], format: ImageFormat, onProgress?: (done: number) => void) => {
@@ -213,8 +224,9 @@ export function useLetterImages() {
 
   const stageEl = job && (
     <div aria-hidden className="pointer-events-none fixed left-[-12000px] top-0 w-[600px]" ref={stage}>
-      <div data-export className="w-[36rem]" style={{ background: exportMat(cardStyle(job.card)) }}>
+      <div data-export className="relative w-[36rem]" style={{ background: exportMat(cardStyle(job.card)) }}>
         <CardView card={job.card} shareUrl={job.shareUrl} guestName={job.guestName} flat className="!shadow-none" />
+        <Keepsake card={job.card} src={job.sticker} inside />
         <div data-strip className="relative overflow-hidden" style={{ height: STRIP.height, background: "#fff", color: "#000" }}>
           {facesOf(job.card).map((f, i) => (
             <span key={f} className="absolute top-0 whitespace-nowrap" style={{ left: i * STRIP.step, fontFamily: FONTS[f].css, fontSize: STRIP.size, lineHeight: `${STRIP.height}px` }}>{STRIP.word}</span>
