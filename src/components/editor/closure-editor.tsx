@@ -1,24 +1,29 @@
 "use client";
 
-import { ImageIcon, Loader2, PencilLine, Trash2, Undo2 } from "lucide-react";
+import { Eraser, ImageIcon, Loader2, PartyPopper, PencilLine, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useState, type PointerEvent } from "react";
 import { DEFAULT } from "@/lib/closure/defaults";
 import { GOLD, SILVER, closing, lookKey, type Look } from "@/lib/closure/look";
-import { EMOJI, EMOJIS, FINISHES, POINTS_MAX, STROKES_MAX, TEXT_MAX, type Art, type Closure, type Emoji, type Finish, type Stroke } from "@/lib/closure/model";
+import { CLOTHS, EMOJI, EMOJIS, FINISHES, POINTS_MAX, STROKES_MAX, TEXT_MAX, ZIP_METALS, type Art, type Closure, type Emoji, type Finish, type Stroke } from "@/lib/closure/model";
 import { ticketText } from "@/lib/closure/ticket";
-import { cardStyle } from "@/lib/envelope";
+import { cardStyle, envelopeOf } from "@/lib/envelope";
+import { CLOTH_COLORS, dressOf, FOIL_COLORS, METAL_TINT } from "@/lib/extras/dress";
+import type { Pattern } from "@/lib/extras/model";
 import { uploadImage } from "@/lib/image.client";
 import { useUI } from "@/lib/locale";
 import { isOwnImage } from "@/lib/media";
 import type { Card } from "@/lib/model";
 import { haptic, pickPhoto } from "@/lib/native";
 import { ClosureStill, Ticket } from "../closure/still";
+import { useDrawn } from "../closure/use-drawn";
+import { EnvelopeBack } from "../craft";
 import { Expand } from "../expand";
 import { SketchButton } from "../sketch";
 
 type Sticker = Extract<Closure, { type: "sticker" }>;
-type Way = "ticket" | "emoji" | "text" | "drawing" | "photo";
+type Way = "ticket" | "emoji" | "text" | "drawing" | "photo" | "zip" | "ribbon";
 type Set = (closure: Closure, key?: string) => void;
+type Change = (patch: Partial<Card>, key?: string) => void;
 
 const ring = (on: boolean) => (on ? "ring-2 ring-violet" : "ring-1 ring-ink/12 hover:ring-ink/40");
 const focusRing = "focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-2 focus-visible:outline-violet";
@@ -50,7 +55,14 @@ function Thumb({ look, size = 168, className = "" }: { look: Look; size?: number
   return <span className={`block aspect-square ${className}`}>{made && <img src={made} alt="" className="h-full w-full" />}</span>;
 }
 
+/** The back of the envelope, small, as it would be: for what is seen on all of it (a zip, a ribbon, the lining). */
+export function MiniBack({ card, open = false }: { card: Card; open?: boolean }) {
+  const env = useDrawn(envelopeOf(card));
+  return <span className="block w-full" aria-hidden><EnvelopeBack env={{ ...env, slots: {} }} open={open} /></span>;
+}
+
 function ClosureThumb({ card, closure, size }: { card: Card; closure: Closure; size?: number }) {
+  if (closure.type === "zip" || closure.type === "ribbon") return <span className="grid aspect-square w-full place-items-center"><MiniBack card={{ ...card, closure, scratch: undefined, confetti: undefined }} /></span>;
   const c = closing({ ...card, closure }, cardStyle(card));
   if (c.type === "ticket") return <svg viewBox="84 18 132 146" className="block aspect-square w-full" aria-hidden><Ticket view={{ ...ticketText(card), color: c.color }} /></svg>;
   return c.type === "sticker" ? <Thumb look={c.look} size={size} /> : null;
@@ -62,7 +74,8 @@ export function ClosureButton({ card, on, onClick }: { card: Card; on: boolean; 
   return (
     <button type="button" aria-pressed={on} onClick={onClick} className={`inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 text-base text-muted hover:text-ink ${focusRing}`}>
       <span className="block h-8 w-8 shrink-0" aria-hidden>
-        {c.type === "sticker" ? <Thumb look={c.look} size={96} className="scale-125" /> : c.type === "ticket" ? <svg viewBox="84 18 132 146" className="h-full w-full"><ClosureStill closure={{ type: "ticket", color: c.color, text: ticketText(card) }} /></svg>
+        {c.type === "zip" || c.type === "ribbon" || c.type === "scratch" ? <span className="grid h-full place-items-center"><MiniBack card={{ ...card, confetti: undefined }} /></span>
+          : c.type === "sticker" ? <Thumb look={c.look} size={96} className="scale-125" /> : c.type === "ticket" ? <svg viewBox="84 18 132 146" className="h-full w-full"><ClosureStill closure={{ type: "ticket", color: c.color, text: ticketText(card) }} /></svg>
           : <span className="block h-full w-full rounded-full border-2 border-dashed border-ink/30" />}
       </span>
       {ui.seal}
@@ -113,19 +126,37 @@ function Emojis({ list, value, pick }: { list: readonly Emoji[]; value?: Emoji; 
   );
 }
 
+const tile = (on: boolean) => `flex min-w-0 flex-col items-center rounded-xl bg-bg px-0.5 pb-1.5 pt-0.5 text-sm leading-tight ${ring(on)} ${focusRing}`;
+
+/** Colours to pick from: the first one is the letter's own. */
+function Swatches({ label, list, auto, value, pick }: { label: string; list: string[]; auto: string; value?: string; pick: (c?: string) => void }) {
+  const ui = useUI(), t = ui.closure;
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-2.5 px-1">
+      {[undefined, ...list.filter((c) => c !== auto)].map((c, i) => (
+        <button key={c ?? "own"} type="button" aria-label={c ? `${label} ${i + 1}` : t.own} title={c ? undefined : t.own} aria-pressed={value === c} onClick={() => { haptic(); pick(c); }}
+          className={`h-9 w-9 rounded-full ring-offset-2 ring-offset-sheet ${ring(value === c)} ${focusRing}`} style={{ background: c ?? auto }} />
+      ))}
+    </div>
+  );
+}
+
+/** A small heading over a row of choices. */
+const Label = ({ children }: { children: string }) => <p className="px-1 font-hand text-lg text-muted">{children}</p>;
+
 /** One row of ready-made closures, each already good. How it's made and everything else is under More. */
-export function ClosureEditor({ card, set }: { card: Card; set: Set }) {
-  const ui = useUI(), t = ui.closure, style = cardStyle(card);
+export function ClosureEditor({ card, set, change }: { card: Card; set: Set; change: Change }) {
+  const ui = useUI(), t = ui.closure, style = cardStyle(card), dress = dressOf(card, style);
   const now = card.closure, own = DEFAULT[card.kind];
-  const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null), [err, setErr] = useState<string | null>(null);
   // what each way had, so going back to one finds it as it was
   const [kept, keep] = useState<Partial<Record<Way, Closure>>>({});
-  const wayOf = (c?: Closure): Way | null => (!c || c.type === "none" ? null : c.type === "ticket" ? "ticket" : c.art.type === "image" ? "photo" : c.art.type);
-  const way = wayOf(now), sticker = now?.type === "sticker" ? now : null;
+  const wayOf = (c?: Closure): Way | null => (!c || c.type === "none" ? null : c.type === "ticket" || c.type === "zip" || c.type === "ribbon" ? c.type : c.art.type === "image" ? "photo" : c.art.type);
+  const way = wayOf(now), sticker = now?.type === "sticker" ? now : null, zip = now?.type === "zip" ? now : null, ribbon = now?.type === "ribbon" ? now : null;
 
   const put = (c: Closure, key?: string) => { const w = wayOf(c); if (w) keep((k) => ({ ...k, [w]: c })); set(c, key); };
-  const change = (patch: Partial<Sticker>, key?: string) => { if (sticker) put({ ...sticker, ...patch }, key); };
-  const art = (a: Art, key?: string) => change({ art: a }, key);
+  const patch = (p: Partial<Sticker>, key?: string) => { if (sticker) put({ ...sticker, ...p }, key); };
+  const art = (a: Art, key?: string) => patch({ art: a }, key);
 
   const photo = card.blocks.find((b) => b.type === "image" && isOwnImage(b.src));
   const start: Record<Way, Closure | null> = {
@@ -134,23 +165,27 @@ export function ClosureEditor({ card, set }: { card: Card; set: Set }) {
     text: { type: "sticker", art: { type: "text", text: initials(card) }, finish: "metal" },
     drawing: { type: "sticker", art: { type: "drawing", strokes: DOODLE }, finish: "vinyl" },
     photo: photo?.type === "image" ? { type: "sticker", art: { type: "image", src: photo.src }, finish: "vinyl" } : null,
+    zip: { type: "zip" },
+    ribbon: { type: "ribbon" },
   };
   const ready = (w: Way) => (way === w ? now! : kept[w] ?? start[w]);
   const dated = card.blocks.some((b) => b.type === "date" || b.type === "place" || b.type === "countdown");
-  const ways: Way[] = [...(dated || way === "ticket" ? ["ticket" as const] : []), "emoji", "text", "drawing", "photo"];
+  const ways: Way[] = [...(dated || way === "ticket" ? ["ticket" as const] : []), "emoji", "text", "drawing", "photo", "zip", "ribbon"];
 
-  const upload = async () => {
+  /** A picture of the person's, sized like the closure's photo, and counted like any other. */
+  const upload = async (what: string, done: (src: string) => void) => {
     const f = await pickPhoto("gallery");
     if (!f) return;
-    setBusy(true); setErr(null);
-    try { put({ type: "sticker", finish: "vinyl", ...(way === "photo" ? sticker : {}), art: { type: "image", src: await uploadImage(f, 1000, true) } }); }
+    setBusy(what); setErr(null);
+    try { done(await uploadImage(f, 1000, true)); }
     catch (e) { setErr((e as Error).message === "429" ? ui.limitReached : ui.error); }
-    finally { setBusy(false); }
+    finally { setBusy(null); }
   };
+  const uploadSticker = () => upload("photo", (src) => put({ type: "sticker", finish: "vinyl", ...(way === "photo" ? sticker : {}), art: { type: "image", src } }));
   const pick = (w: Way) => {
     haptic();
     const c = ready(w);
-    if (!c) return void upload();
+    if (!c) return void uploadSticker();
     if (way !== w) put(c);
   };
 
@@ -158,19 +193,32 @@ export function ClosureEditor({ card, set }: { card: Card; set: Set }) {
   // a printed emoji or photo has its own colours: only what takes one offers them
   const tinted = now?.type === "ticket" || !!sticker && (finish === "metal" || finish === "wax" || sticker.art.type === "text" || sticker.art.type === "drawing");
   const color = now && now.type !== "none" ? now.color : undefined;
-  const resolved = closing(card, style), mine = resolved.type === "ticket" ? resolved.color : resolved.type === "sticker" ? resolved.look.tint : GOLD;
-  const plain = closing({ ...card, closure: now && now.type !== "none" ? { ...now, color: undefined } : now }, style);
-  const auto = plain.type === "ticket" ? plain.color : plain.type === "sticker" ? plain.look.tint : GOLD;
+  const resolved = closing({ ...card, scratch: undefined }, style), mine = resolved.type === "ticket" ? resolved.color : resolved.type === "sticker" ? resolved.look.tint : GOLD;
+  const plain = closing({ ...card, scratch: undefined, closure: now && now.type !== "none" ? { ...now, color: undefined } : now }, style);
+  const auto = plain.type === "ticket" ? plain.color : plain.type === "sticker" ? plain.look.tint : plain.type === "zip" ? plain.tape : plain.type === "ribbon" ? plain.color : GOLD;
+
+  // the zip's charm: the occasion's drawing, whoever signs, or a photo
+  const charmWay = !zip?.charm ? "art" : zip.charm.type === "image" ? "photo" : zip.charm.type === "text" ? "text" : "art";
+  const charms: { way: string; charm?: Art }[] = [{ way: "art" }, { way: "text", charm: { type: "text", text: initials(card) } }, { way: "photo", charm: zip?.charm?.type === "image" ? zip.charm : photo?.type === "image" ? { type: "image", src: photo.src } : undefined }];
+
+  // the lining: none, the style's own, the occasion's drawings, or a photo
+  const lining = card.lining, liningWay = !lining ? "plain" : "image" in lining ? "photo" : lining.pattern;
+  const second: Pattern = dress.lining.pattern === "art" ? "marble" : "art";
+  const linings: { way: string; set?: Card["lining"] | null }[] = [
+    { way: "plain", set: null }, { way: dress.lining.pattern, set: { pattern: dress.lining.pattern } }, { way: second, set: { pattern: second } },
+    { way: "photo", set: lining && "image" in lining ? lining : photo?.type === "image" ? { image: photo.src } : undefined },
+  ];
+  const scratch = card.scratch;
 
   return (
     <div className="space-y-4">
-      <div role="group" aria-label={ui.seal} className="grid auto-cols-fr grid-flow-col gap-1.5">
+      <div role="group" aria-label={ui.seal} className="grid grid-cols-4 gap-1.5">
         {ways.map((w) => {
           const c = ready(w);
           return (
-            <button key={w} type="button" aria-pressed={way === w} disabled={busy} onClick={() => pick(w)} className={`flex min-w-0 flex-col items-center rounded-xl bg-bg px-0.5 pb-1.5 pt-0.5 text-sm leading-tight ${ring(way === w)} ${focusRing}`}>
+            <button key={w} type="button" aria-pressed={way === w} disabled={!!busy} onClick={() => pick(w)} className={tile(way === w)}>
               <span className="block aspect-square w-full max-w-20" aria-hidden>
-                {c ? <ClosureThumb card={card} closure={c} /> : <span className="grid h-full place-items-center text-muted">{busy ? <Loader2 size={24} className="animate-spin" /> : <ImageIcon size={26} />}</span>}
+                {c ? <ClosureThumb card={card} closure={c} /> : <span className="grid h-full place-items-center text-muted">{busy === "photo" ? <Loader2 size={24} className="animate-spin" /> : <ImageIcon size={26} />}</span>}
               </span>
               <span className="max-w-full truncate">{t[w]}</span>
             </button>
@@ -181,29 +229,106 @@ export function ClosureEditor({ card, set }: { card: Card; set: Set }) {
       {sticker?.art.type === "emoji" && <Emojis list={own.pick} value={sticker.art.emoji} pick={(emoji) => art({ type: "emoji", emoji })} />}
       {sticker?.art.type === "text" && <Letters value={sticker.art.text} set={(text) => art({ type: "text", text }, "closure:text")} />}
       {sticker?.art.type === "drawing" && <Pad strokes={sticker.art.strokes} color={mine} set={(strokes) => art({ type: "drawing", strokes })} />}
-      {way === "photo" && <SketchButton disabled={busy} onClick={upload} className="w-full">{busy ? <Loader2 size={18} className="animate-spin" /> : <ImageIcon size={18} />} {t.changePhoto}</SketchButton>}
+      {way === "photo" && <SketchButton disabled={!!busy} onClick={uploadSticker} className="w-full">{busy ? <Loader2 size={18} className="animate-spin" /> : <ImageIcon size={18} />} {t.changePhoto}</SketchButton>}
+      {zip && (
+        <div role="group" aria-label={t.zip} className="grid grid-cols-3 gap-1.5">
+          {charms.map((c) => {
+            const look = closing({ ...card, scratch: undefined, closure: { ...zip, charm: c.charm ?? (c.way === "art" ? undefined : zip.charm) } }, style);
+            const on = charmWay === c.way;
+            return (
+              <button key={c.way} type="button" aria-pressed={on} disabled={!!busy} className={tile(on)}
+                onClick={() => { haptic(); if (c.way === "photo" && (!c.charm || on)) return void upload("charm", (src) => put({ ...zip, charm: { type: "image", src } })); put({ ...zip, charm: c.charm }); }}>
+                <span className="block aspect-square w-full max-w-16" aria-hidden>
+                  {c.way === "photo" && !c.charm ? <span className="grid h-full place-items-center text-muted">{busy === "charm" ? <Loader2 size={22} className="animate-spin" /> : <ImageIcon size={24} />}</span>
+                    : look.type === "zip" && <Thumb look={look.charms[0]} size={120} />}
+                </span>
+                <span className="max-w-full truncate">{c.way === "art" ? t.emoji : c.way === "text" ? t.text : t.photo}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {ribbon && (
+        <div role="group" aria-label={t.ribbon} className="grid grid-cols-5 gap-1.5">
+          {CLOTHS.map((cloth) => {
+            const on = (ribbon.cloth ?? dress.ribbon.cloth) === cloth;
+            return (
+              <button key={cloth} type="button" aria-pressed={on} onClick={() => { haptic(); put({ ...ribbon, cloth }); }} className={tile(on)}>
+                <span className="grid aspect-square w-full place-items-center" aria-hidden><MiniBack card={{ ...card, closure: { ...ribbon, cloth }, scratch: undefined, confetti: undefined }} /></span>
+                <span className="max-w-full truncate">{t[cloth]}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
       {err && <p role="alert" className="text-base text-wax">{err}</p>}
 
       <Expand bodyClass="space-y-5 pt-2" buttonClass="w-full">
         {sticker && (
           <div role="group" aria-label={t.material} className="grid grid-cols-4 gap-1.5">
             {FINISHES.map((f: Finish) => (
-              <button key={f} type="button" aria-pressed={finish === f} onClick={() => { haptic(); change({ finish: f, color: undefined }); }} className={`flex min-w-0 flex-col items-center rounded-xl bg-bg px-0.5 pb-1.5 pt-0.5 text-sm leading-tight ${ring(finish === f)} ${focusRing}`}>
+              <button key={f} type="button" aria-pressed={finish === f} onClick={() => { haptic(); patch({ finish: f, color: undefined }); }} className={tile(finish === f)}>
                 <span className="block aspect-square w-full max-w-20" aria-hidden><ClosureThumb card={card} closure={{ ...sticker, finish: f, color: f === finish ? color : undefined }} /></span>
                 <span className="max-w-full truncate">{t[f]}</span>
               </button>
             ))}
           </div>
         )}
-        {tinted && (
-          <div role="group" aria-label={t.color} className="flex flex-wrap gap-2.5 px-1">
-            {[undefined, ...(finish === "metal" ? METALS.slice(1) : TINTS)].map((c, i) => (
-              <button key={c ?? "own"} type="button" aria-label={c ? `${t.color} ${i + 1}` : t.own} title={c ? undefined : t.own} aria-pressed={color === c} onClick={() => { haptic(); put({ ...now, color: c } as Closure); }}
-                className={`h-9 w-9 rounded-full ring-offset-2 ring-offset-sheet ${ring(color === c)} ${focusRing}`} style={{ background: c ?? auto }} />
-            ))}
+        {zip && (
+          <div role="group" aria-label={t.material} className="flex flex-wrap gap-2.5 px-1">
+            {ZIP_METALS.map((m) => {
+              const on = (zip.metal ?? dress.zip.metal) === m;
+              return <button key={m} type="button" aria-label={`${t.metal} ${ZIP_METALS.indexOf(m) + 1}`} aria-pressed={on} onClick={() => { haptic(); put({ ...zip, metal: m }); }}
+                className={`h-9 w-9 rounded-full ring-offset-2 ring-offset-sheet ${ring(on)} ${focusRing}`} style={{ background: `linear-gradient(135deg, ${METAL_TINT[m]}, #fff8e6 55%, ${METAL_TINT[m]})` }} />;
+            })}
           </div>
         )}
+        {tinted && <Swatches label={t.color} list={finish === "metal" ? METALS.slice(1) : TINTS} auto={auto} value={color} pick={(c) => put({ ...now, color: c } as Closure)} />}
+        {(zip || ribbon) && <Swatches label={t.color} list={CLOTH_COLORS} auto={auto} value={color} pick={(c) => put({ ...(zip ?? ribbon)!, color: c })} />}
         {sticker?.art.type === "emoji" && <Emojis list={EMOJIS.filter((e) => !own.pick.includes(e))} value={sticker.art.emoji} pick={(emoji) => art({ type: "emoji", emoji })} />}
+
+        <Label>{t.lining}</Label>
+        <div role="group" aria-label={t.lining} className="grid grid-cols-4 gap-1.5">
+          {linings.map((l) => {
+            const on = liningWay === l.way;
+            return (
+              <button key={l.way} type="button" aria-pressed={on} disabled={!!busy} className={tile(on)}
+                onClick={() => { haptic(); if (l.way === "photo" && (!l.set || on)) return void upload("lining", (src) => change({ lining: { image: src } })); change({ lining: l.set ?? undefined }); }}>
+                <span className="grid aspect-square w-full place-items-center" aria-hidden>
+                  {l.way === "photo" && !l.set ? <span className="grid h-full place-items-center text-muted">{busy === "lining" ? <Loader2 size={22} className="animate-spin" /> : <ImageIcon size={24} />}</span>
+                    : <MiniBack open card={{ ...card, lining: l.set ?? undefined, confetti: undefined }} />}
+                </span>
+                <span className="max-w-full truncate">{l.way === "plain" ? t.plain : l.way === "photo" ? t.photo : l.way === "art" ? t.drawing : t.pattern}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <Label>{t.opening}</Label>
+        <div role="group" aria-label={t.opening} className="grid grid-cols-2 gap-1.5">
+          <button type="button" aria-pressed={!!card.confetti} onClick={() => { haptic(); change({ confetti: card.confetti ? undefined : true }); }} className={`${tile(!!card.confetti)} min-h-16 justify-center gap-1 pt-2`}>
+            <PartyPopper size={24} aria-hidden /><span className="max-w-full truncate">{t.confetti}</span>
+          </button>
+          <button type="button" aria-pressed={!!scratch} onClick={() => { haptic(); change({ scratch: scratch ? undefined : {} }); }} className={`${tile(!!scratch)} min-h-16 justify-center gap-1 pt-2`}>
+            <Eraser size={24} aria-hidden /><span className="max-w-full truncate">{t.scratch}</span>
+          </button>
+        </div>
+        {scratch && (
+          <>
+            <div role="group" aria-label={t.scratch} className="grid grid-cols-3 gap-1.5">
+              {(["date", "art", "photo"] as const).filter((u) => u !== "date" || dated).map((u) => {
+                const cur = !scratch.under ? (dated ? "date" : "art") : typeof scratch.under === "object" ? "photo" : scratch.under, on = cur === u;
+                return (
+                  <button key={u} type="button" aria-pressed={on} disabled={!!busy} className={`${tile(on)} min-h-11 justify-center`}
+                    onClick={() => { haptic(); if (u === "photo") return void upload("scratch", (src) => change({ scratch: { ...scratch, under: { image: src } } })); change({ scratch: { ...scratch, under: u } }); }}>
+                    {busy === "scratch" && u === "photo" ? <Loader2 size={18} className="animate-spin" /> : <span className="max-w-full truncate">{u === "date" ? ui.blocks.date : u === "art" ? t.drawing : t.photo}</span>}
+                  </button>
+                );
+              })}
+            </div>
+            <Swatches label={t.color} list={FOIL_COLORS} auto={dress.foil} value={scratch.color} pick={(c) => change({ scratch: { ...scratch, color: c } })} />
+          </>
+        )}
         <button type="button" aria-pressed={now?.type === "none" || (!now && !card.seal)} onClick={() => { haptic(); set({ type: "none" }); }} className={`flex min-h-11 w-full items-center rounded-md px-1 text-base text-muted hover:text-ink aria-pressed:text-violet ${focusRing}`}>{t.none}</button>
       </Expand>
     </div>

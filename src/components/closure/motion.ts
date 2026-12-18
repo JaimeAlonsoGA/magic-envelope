@@ -18,6 +18,8 @@ export type Motion = {
   lead: number;
   /** `glint`: where the light falls across it, 0 to 1. */
   show: (p: number, glint?: number) => void;
+  /** For what is rubbed instead of pulled: a finger at (x, y) in envelope units, coming from `from`. True once it has given. */
+  rub?: (x: number, y: number, from: [number, number] | null) => boolean;
 };
 
 type X = CanvasRenderingContext2D;
@@ -187,6 +189,11 @@ export async function inHand(envelope: HTMLElement, closure: ClosureModel): Prom
   if (closure.type === "ticket") {
     const stub = envelope.querySelector<SVGGElement>("[data-stub]");
     return stub && ticket(stub);
+  }
+  if (closure.type === "zip" || closure.type === "ribbon" || closure.type === "scratch") {
+    const m = await (await import("../extras/hand")).drawnInHand(envelope, closure);
+    if (m) envelope.querySelector("[data-closure-still]")?.setAttribute("visibility", "hidden"); // the canvases have it now
+    return m;
   }
   if (closure.type !== "sticker" || !closure.src) return null;
   const pic = new Image();

@@ -48,7 +48,7 @@ test("the closure is changed on the envelope: one row, the rest under More, and 
   if (!isWide(page)) await page.getByRole("button", { name: "Sobre", exact: true }).click();
   await page.getByRole("button", { name: "Cierre", exact: true }).filter({ hasText: "Cierre" }).click();
   await expect(panel(page)).toHaveAccessibleName("Cierre");
-  await expect(panel(page).getByRole("group", { name: "Cierre" }).getByRole("button")).toHaveText([/Entrada$/, "Emoji", "Letras", "Dibujo", "Foto"]);
+  await expect(panel(page).getByRole("group", { name: "Cierre" }).getByRole("button")).toHaveText([/Entrada$/, "Emoji", "Letras", "Dibujo", "Foto", "Cremallera", "Lazo"]);
   await expect(panel(page).getByRole("button", { name: "Metal" })).toBeHidden();
   expect((await shut(page)).closure).toBeUndefined(); // looking changes nothing
 

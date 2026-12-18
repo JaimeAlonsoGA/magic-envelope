@@ -222,11 +222,23 @@ export async function copyCardImages(card: Card): Promise<{ card: Card; warnings
       blocks.push({ ...b, board });
     } else blocks.push(b);
   }
-  let { closure } = card;
+  let { closure, lining, scratch, envelope } = card;
   if (closure?.type === "sticker" && closure.art.type === "image") {
     const src = await copy(closure.art.src, "The closure's photo");
     // the envelope can only carry a photo we hold: without one it closes as its occasion does
     closure = isOwnImage(src) ? { ...closure, art: { type: "image", src } } : DEFAULT[card.kind].closure;
   }
-  return { card: { ...card, blocks, ...(closure ? { closure } : {}) }, warnings };
+  if (closure?.type === "zip" && closure.charm?.type === "image") {
+    const src = await copy(closure.charm.src, "The zip's charm");
+    closure = isOwnImage(src) ? { ...closure, charm: { type: "image", src } } : { ...closure, charm: undefined };
+  }
+  // the same for the envelope's other pictures: one we can't hold gives way to the occasion's own
+  if (lining && "image" in lining) { const src = await copy(lining.image, "The lining's picture"); lining = isOwnImage(src) ? { image: src } : { pattern: "art" }; }
+  if (scratch?.under && typeof scratch.under === "object") { const src = await copy(scratch.under.image, "The picture under the foil"); scratch = { ...scratch, under: isOwnImage(src) ? { image: src } : "art" }; }
+  const stamp = envelope?.blocks["front-tr"];
+  if (envelope && stamp?.type === "stamp" && stamp.image) {
+    const src = await copy(stamp.image, "The stamp's picture");
+    envelope = { blocks: { ...envelope.blocks, "front-tr": isOwnImage(src) ? { ...stamp, image: src } : { ...stamp, image: undefined, art: true } } };
+  }
+  return { card: { ...card, blocks, ...(closure ? { closure } : {}), ...(lining ? { lining } : {}), ...(scratch ? { scratch } : {}), ...(envelope ? { envelope } : {}) }, warnings };
 }

@@ -2,10 +2,22 @@
 
 import { useEffect, useState } from "react";
 import { lookKey, placeOf, type Look } from "@/lib/closure/look";
+import type { Cloth, ZipMetal } from "@/lib/closure/model";
+import { ROOM } from "./motion";
 import { BARS_H, BARS_Y, TICKET, TICKET_BARS, TICKET_BODY, TICKET_STUB, ticketLayout, type Line, type TicketText, type TicketView } from "@/lib/closure/ticket";
 
-/** What closes an envelope, ready to draw. The ticket is drawn here; a sticker is a picture made elsewhere (`src`, usePicture). */
-export type ClosureModel = { type: "none" } | { type: "ticket"; color: string; text: TicketText } | { type: "sticker"; look: Look; src?: string | null };
+/** What a foil hides: the day, the occasion's drawing (a file in public/closure) or a picture. */
+export type Under = { kind: "date"; day: number; month: string; year: number } | { kind: "art"; file: string } | { kind: "image"; src: string };
+/**
+ * What closes an envelope, ready to draw. The ticket is drawn here; a sticker is a picture made elsewhere (`src`, usePicture).
+ * A zip, a ribbon and a foil are drawn by components/extras: `src` is their still picture over the envelope and its ROOM.
+ */
+export type ClosureModel = { type: "none" } | { type: "ticket"; color: string; text: TicketText } | { type: "sticker"; look: Look; src?: string | null }
+  | { type: "zip"; tape: string; metal: ZipMetal; charms: Look[]; srcs?: (string | null)[]; src?: string | null }
+  | { type: "ribbon"; cloth: Cloth; color: string; text: string; src?: string | null }
+  | { type: "scratch"; color: string; under: Under; src?: string | null };
+/** Drawn by components/extras, over the envelope and the room round it. */
+export const isDrawn = (c: ClosureModel): c is Extract<ClosureModel, { type: "zip" | "ribbon" | "scratch" }> => c.type === "zip" || c.type === "ribbon" || c.type === "scratch";
 
 const Text = ({ lines, ink }: { lines: Line[]; ink: string }) => lines.map((l, i) => (
   <text key={i} x={TICKET.w / 2} y={l.y} textAnchor="middle" fontSize={l.size} fill={ink}>{l.text}</text>
@@ -43,24 +55,30 @@ export function Ticket({ view, half }: { view: TicketView; half?: "body" | "stub
 /** The closure lying still, as part of the flap's own drawing. `body`: the stub is drawn apart, over everything. */
 export function ClosureStill({ closure, body = false }: { closure: ClosureModel; body?: boolean }) {
   if (closure.type === "ticket") return <Ticket view={{ ...closure.text, color: closure.color }} half={body ? "body" : undefined} />;
+  if (isDrawn(closure)) return closure.src ? <image data-closure-still href={closure.src} x={-ROOM} y={-ROOM} width={300 + 2 * ROOM} height={200 + 2 * ROOM} /> : null;
   if (closure.type !== "sticker" || !closure.src) return null;
   const { x, y, size } = placeOf(closure.look);
   return <image data-closure-still href={closure.src} x={x - size / 2} y={y - size / 2} width={size} height={size} />;
 }
 
 /**
- * The sticker's picture. On a letter that has been sent, the server's (small, and kept for good under its own name);
- * on a draft, drawn here by the same engine, which is only loaded then.
+ * The sticker's picture, or a zip's charms. On a letter that has been sent, the server's (small, and kept for good under
+ * its own name); on a draft, drawn here by the same engine, which is only loaded then.
  */
-export function usePicture(closure: ClosureModel, letterId?: string): string | null {
-  const look = closure.type === "sticker" ? closure.look : null, key = look ? lookKey(look) : "";
-  const [made, setMade] = useState<{ key: string; src: string } | null>(null);
+function useLooks(looks: Look[], letterId?: string): (string | null)[] {
+  const key = looks.map(lookKey).join(",");
+  const [made, setMade] = useState<{ key: string; src: (string | null)[] } | null>(null);
   useEffect(() => {
-    if (!look || letterId) return;
+    if (!looks.length || letterId) return;
     let live = true;
-    import("@/lib/closure/raster.client").then((m) => m.drawn(look)).then((src) => live && setMade({ key, src }), () => live && setMade(null));
+    import("@/lib/closure/raster.client").then((m) => Promise.all(looks.map((l) => m.drawn(l).catch(() => null)))).then((src) => live && setMade({ key, src }), () => live && setMade(null));
     return () => { live = false; };
-  }, [key, letterId]); // eslint-disable-line react-hooks/exhaustive-deps -- the key is the look
-  if (!look) return null;
-  return letterId ? `/c/${letterId}/closure.webp?v=${key}` : made?.src ?? null; // until the next one is drawn, the last one stays
+  }, [key, letterId]); // eslint-disable-line react-hooks/exhaustive-deps -- the key is the looks
+  if (letterId) return looks.map((l, i) => `/c/${letterId}/closure.webp?v=${lookKey(l)}${i ? `&i=${i}` : ""}`);
+  return looks.map((_, i) => made?.src[i] ?? null); // until the next ones are drawn, the last ones stay
 }
+
+export function usePicture(closure: ClosureModel, letterId?: string): string | null {
+  return useLooks(closure.type === "sticker" ? [closure.look] : [], letterId)[0] ?? null;
+}
+export const useCharms = (closure: ClosureModel, letterId?: string) => useLooks(closure.type === "zip" ? closure.charms : [], letterId);

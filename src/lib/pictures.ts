@@ -15,6 +15,8 @@ function addresses(letter: unknown): string[] {
     const o = v as Record<string, unknown>;
     const address = o.type === "image" ? o.src : o.kind === "image" ? o.value : null;
     if (typeof address === "string" && address.trim()) found.push(address.trim());
+    // a stamp's, a lining's or what a foil hides: { image }
+    if (typeof o.image === "string" && o.image.trim()) found.push(o.image.trim());
     for (const inside of Object.values(o)) look(inside);
   };
   look(letter);
