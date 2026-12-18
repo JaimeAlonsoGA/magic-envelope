@@ -1,6 +1,7 @@
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { Closure } from "./closure/model";
+import { Confetti, Lining, Scratch } from "./extras/model";
 import { SEAL_SHAPES } from "./craft";
 import { STAMP_IDS, type StampId } from "./stamps";
 import { FONT_IDS, STYLE_IDS, type FontId, type StyleId } from "./styles";
@@ -115,8 +116,14 @@ export const GiftBlock = z.object({ id, type: z.literal("gift"), text: short, ib
 export const SignatureBlock = z.object({ id, type: z.literal("signature"), text: short });
 export const DividerBlock = z.object({ id, type: z.literal("divider"), style: z.enum(["flourish", "stars", "line"]).default("flourish") });
 export const MusicBlock = z.object({ id, type: z.literal("music"), href: url });
-/** Postage stamp ("" = not chosen yet). Lives on the envelope. */
-export const StampBlock = z.object({ id, type: z.literal("stamp"), stamp: z.union([z.enum(STAMP_IDS as [StampId, ...StampId[]]), z.literal("")]) });
+/**
+ * Postage stamp ("" = not chosen yet). Lives on the envelope. `art`: the occasion's drawing, `image`: a picture, each
+ * with a postmark of the letter's own day and town; `stamp` is then what an earlier version of the app shows instead.
+ */
+export const StampBlock = z.object({
+  id, type: z.literal("stamp"), stamp: z.union([z.enum(STAMP_IDS as [StampId, ...StampId[]]), z.literal("")]),
+  art: z.boolean().optional(), image: url.optional(),
+});
 
 export const Block = z.discriminatedUnion("type", [
   HeadingBlock, TextBlock, ImageBlock, DateBlock, PlaceBlock, CountdownBlock,
@@ -214,6 +221,9 @@ export const Card = z.preprocess(
     seal: z.string().max(16).default("icon:sparkle"), // the wax seal's mark, see lib/craft.ts ("" = no seal)
     sealShape: z.enum(SEAL_SHAPES).default("scallop"),
     closure: Closure.optional(), // what closes the envelope; absent = the wax seal above (letters from before it)
+    lining: Lining.optional(), // inside the envelope (lib/extras); absent = plain paper
+    confetti: Confetti.optional(), // bursts out as it opens; absent = none
+    scratch: Scratch.optional(), // a foil to rub off before it opens, where the closure would be; absent = none
     envelope: Envelope.optional(), // absent = the style's default envelope (lib/mail.ts)
     nameFallback: z.string().max(60).optional(), // replaces {name} when there is no guest (generic link/image)
     recipient: z.string().max(60).optional(), // who the envelope is for, as written on it; a guest's own link says their name instead

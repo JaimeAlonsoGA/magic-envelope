@@ -5,8 +5,11 @@ import { shade } from "@/lib/color";
 import { ENV, envelopePalette } from "@/lib/craft";
 import { SLOT_LIMIT, STAMPS, type StampId, type Trim } from "@/lib/mail";
 import type { EnvSlot } from "@/lib/model";
-import { ClosureStill, Ticket, type ClosureModel } from "./closure/still";
+import { ClosureStill, isDrawn, Ticket, type ClosureModel } from "./closure/still";
 import { ROOM } from "./closure/motion";
+import type { Bits } from "./extras/confetti";
+import type { LiningLook } from "./extras/lining";
+import type { Face, Postal } from "./extras/stamp";
 
 /* ───────────── Postage stamp ───────────── */
 
@@ -50,13 +53,42 @@ function Postmark({ ink, className = "" }: { ink: string; className?: string }) 
   );
 }
 
+/** Where the drawn stamp and its postmark lie on the front (components/extras/stamp.ts STAMP_BOX), in percent. */
+const STAMP_BOX = { x: 178, y: 4, w: 118, h: 100 };
+const STAMP_STYLE: CSSProperties = { left: `${(STAMP_BOX.x / 300) * 100}%`, top: `${(STAMP_BOX.y / 200) * 100}%`, width: `${(STAMP_BOX.w / 300) * 100}%`, height: `${(STAMP_BOX.h / 200) * 100}%` };
+
+/** A picture drawn in the browser by components/extras, once it is ready. */
+export function useMade(key: string, make: (() => Promise<string>) | null): string | null {
+  const [made, setMade] = useState<{ key: string; src: string } | null>(null);
+  useEffect(() => {
+    if (!make) return;
+    let live = true;
+    make().then((src) => live && setMade({ key, src }), (e) => console.error("not drawn", e));
+    return () => { live = false; };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps -- the key says what it draws
+  return make && made?.key === key ? made.src : null;
+}
+
+/** The drawn or photo stamp alone, for the corner of the letter once it's open. Null for a classic stamp. */
+export function useStampPicture(env: EnvModel) {
+  const s = env.slots["front-tr"], it = s?.kind === "stamp" && s.face && s.postal ? s : null;
+  return useMade(JSON.stringify(it ? [it.face, it.postal] : null), it ? () => import("./extras/stamp").then((m) => m.stampPicture(it.face!, it.postal!)) : null);
+}
+
+/** The occasion's drawing or a picture as a stamp, with a postmark of the letter's day and town. */
+function DrawnStamp({ face, postal, ink }: { face: Face; postal: Postal; ink: string }) {
+  const src = useMade(JSON.stringify([face, postal, ink]), () => import("./extras/stamp").then((m) => m.stamped(face, postal, ink)));
+  // eslint-disable-next-line @next/next/no-img-element -- drawn here, a data URL
+  return src ? <img data-stamp src={src} alt="" className="pointer-events-none absolute max-w-none" style={STAMP_STYLE} /> : null;
+}
+
 /* ───────────── Envelope model ───────────── */
 
 /** A filled slot, resolved for drawing (same properties as the letter's block of that type). */
 export type SlotView =
   | { kind: "heading"; text: string; size: "md" | "lg" | "xl" }
   | { kind: "text"; text: string; align: "left" | "center" }
-  | { kind: "stamp"; id: StampId };
+  | { kind: "stamp"; id: StampId; face?: Face; postal?: Postal };
 
 /** Everything needed to draw an envelope (built by envelopeOf() from a letter + guest). */
 export type EnvModel = {
@@ -68,6 +100,8 @@ export type EnvModel = {
   trim: Trim;
   hand: string; // CSS font for addresses
   slots: Partial<Record<EnvSlot, SlotView>>; // filled slots only
+  lining?: LiningLook; // inside, seen as the flap lifts (components/extras/lining.ts)
+  confetti?: Bits; // a few peek out under the flap; the rest burst out as it opens
 };
 
 /** Where each slot sits (percent of the envelope). Shared by rendering and the editor's tap targets. */
@@ -106,7 +140,7 @@ function SlotItem({ slot, item, env }: { slot: EnvSlot; item: SlotView; env: Env
           {item.text}
         </span>
       )}
-      {item.kind === "stamp" && <Stamp id={item.id} className="h-full max-h-full w-auto" />}
+      {item.kind === "stamp" && !item.face && <Stamp id={item.id} className="h-full max-h-full w-auto" />}
     </div>
   );
 }
@@ -142,7 +176,7 @@ const AROUND = "0 0 0 1px var(--rim-envelope, transparent), var(--env-shadow, 0 
 
 export function EnvelopeFront({ env, className = "" }: { env: EnvModel; className?: string }) {
   const c = envelopePalette(env.paper);
-  const stamp = env.slots["front-tr"]?.kind === "stamp";
+  const slot = env.slots["front-tr"], stamp = slot?.kind === "stamp" && !slot.face, drawn = slot?.kind === "stamp" && slot.face && slot.postal ? slot : null;
   return (
     <div data-face className={`relative aspect-[3/2] w-full overflow-hidden rounded-[6px] ${className}`} style={{ background: env.paper, boxShadow: `inset 0 0 0 .8px ${c.edge}, ${AROUND}` }}>
       <TrimLayer trim={env.trim} paper={env.paper} ink={env.ink} />
@@ -151,6 +185,7 @@ export function EnvelopeFront({ env, className = "" }: { env: EnvModel; classNam
       ))}
       {/* the postmark is inked like the handwriting, so it reads on any paper */}
       {stamp && <Postmark ink={env.ink} className="absolute right-[15%] top-[20%] w-[24%] opacity-80" />}
+      {drawn && <DrawnStamp face={drawn.face!} postal={drawn.postal!} ink={env.ink} />}
     </div>
   );
 }
@@ -174,13 +209,60 @@ const ENV_RADIUS = `${(ENV.radius / ENV.w) * 100}% / ${(ENV.radius / ENV.h) * 10
 const OVER: CSSProperties = {
   left: `${(-ROOM / ENV.w) * 100}%`, top: `${(-ROOM / ENV.h) * 100}%`, width: `${((ENV.w + 2 * ROOM) / ENV.w) * 100}%`, height: `${((ENV.h + 2 * ROOM) / ENV.h) * 100}%`,
 };
-const Sheet = ({ on }: { on: "flap" | "pocket" | "top" }) => <canvas data-closure={on} width={1} height={1} className="pointer-events-none absolute max-w-none" style={OVER} aria-hidden />;
+const Sheet = ({ on }: { on: "flap" | "pocket" | "top" | "inside" | "peek" }) => <canvas data-closure={on} width={1} height={1} className="pointer-events-none absolute max-w-none" style={OVER} aria-hidden />;
 
-export function EnvelopeBack({ env, opener = false, ref, className = "" }: {
+/** The lining's sheet, glued in a finger short of the edges: on the pocket's inside, and on the back of the flap. */
+const LINING_H = 324, LINING_TOP = 124;
+const TIP = "M15 0 L285 0 L160.5 101.5 Q150 109.5 139.5 101.5 Z";
+function Lined({ href, id, part, edge }: { href: string; id: string; part: "pocket" | "flap"; edge: string }) {
+  const img = (t?: string) => <image href={href} x={0} y={-LINING_TOP} width={300} height={LINING_H} preserveAspectRatio="none" transform={t} />;
+  if (part === "pocket") return (
+    <g data-lining>
+      <defs>
+        <clipPath id={`${id}la`}><rect x={7} y={-2} width={286} height={204} /></clipPath>
+        <linearGradient id={`${id}ls`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#000" stopOpacity=".3" /><stop offset=".1" stopColor="#000" stopOpacity=".08" /><stop offset=".6" stopColor="#000" stopOpacity=".26" /></linearGradient>
+      </defs>
+      <g clipPath={`url(#${id}la)`}>{img()}<rect width="300" height="200" fill={`url(#${id}ls)`} /></g>
+    </g>
+  );
+  // the flap is drawn upside down there: its tip is up once it is open
+  return (
+    <g data-lining transform="translate(0 200) scale(1 -1)">
+      <defs>
+        <clipPath id={`${id}lb`}><path d={TIP} /></clipPath>
+        <linearGradient id={`${id}lf`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#000" stopOpacity=".34" /><stop offset=".09" stopColor="#000" stopOpacity=".04" /><stop offset=".55" stopColor="#fff" stopOpacity=".14" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
+      </defs>
+      <path d={TIP} fill="none" stroke={edge} strokeOpacity=".5" strokeWidth="1.6" transform="translate(0 -.5)" />
+      <g clipPath={`url(#${id}lb)`}>{img("scale(1 -1)")}<rect width="300" height="120" fill={`url(#${id}lf)`} /></g>
+      <path d={TIP} fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth=".5" />
+    </g>
+  );
+}
+
+/** Confetti caught under the flap's edge: the envelope looks full before it's opened. */
+function usePeek(host: React.RefObject<HTMLDivElement | null>, bits?: Bits) {
+  const key = JSON.stringify(bits ?? null);
+  useEffect(() => {
+    const c = host.current?.querySelector<HTMLCanvasElement>("[data-closure=peek]");
+    if (!bits || !c) return;
+    let live = true, draw = () => {};
+    const size = new ResizeObserver(() => draw());
+    Promise.all([import("./extras/confetti"), import("./extras/kit")]).then(async ([m, k]) => {
+      const peek = await m.peeking(bits, k.board(c));
+      if (!live) return;
+      draw = peek; peek(); size.observe(c);
+    }).catch((e) => console.error("confetti", e));
+    return () => { live = false; size.disconnect(); };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps -- the key is what it draws
+}
+
+export function EnvelopeBack({ env, opener = false, open = false, ref, className = "" }: {
   env: EnvModel;
   /** For the opener: the layers join the page's stacking context (elsewhere they're isolated) and the
    *  envelope draws its own shadow as a layer (a filter around it would trap the layers). */
   opener?: boolean;
+  /** Shown already open, lying still: for a picture of the inside. */
+  open?: boolean;
   ref?: React.Ref<HTMLDivElement>;
   className?: string;
 }) {
@@ -189,10 +271,14 @@ export function EnvelopeBack({ env, opener = false, ref, className = "" }: {
   const edge = { stroke: c.edge, strokeWidth: 0.8, strokeLinejoin: "round" as const };
   const under = env.slots["back-center"];
   const piece = "absolute inset-0 origin-top-left";
-  const { closure } = env, sheets = opener && closure.type === "sticker";
+  const { closure } = env, sheets = opener && (closure.type === "sticker" || isDrawn(closure)), inside = opener || open;
+  const lining = useMade(JSON.stringify(env.lining ?? null), env.lining && inside ? () => import("./extras/lining").then((m) => m.liningPicture(env.lining!)) : null);
+  const host = useRef<HTMLDivElement>(null);
+  usePeek(host, env.confetti);
+  const setRef = (el: HTMLDivElement | null) => { host.current = el; if (typeof ref === "function") ref(el); else if (ref) (ref as React.RefObject<HTMLDivElement | null>).current = el; };
 
   return (
-    <div ref={ref} className={`relative aspect-[3/2] w-full ${opener ? "" : "isolate"} ${className}`}>
+    <div ref={setRef} data-open={open || undefined} className={`relative aspect-[3/2] w-full ${opener ? "" : "isolate"} ${className}`}>
       {opener && <div data-env-piece className={piece} style={{ zIndex: LAYER.shadow, borderRadius: ENV_RADIUS, boxShadow: AROUND }} aria-hidden />}
       {!opener && <div className={piece} style={{ borderRadius: ENV_RADIUS, boxShadow: AROUND }} aria-hidden />}
 
@@ -204,6 +290,7 @@ export function EnvelopeBack({ env, opener = false, ref, className = "" }: {
           </linearGradient>
         </defs>
         <rect x=".4" y=".4" width="299.2" height="199.2" rx={ENV.radius} fill={`url(#${clip}in)`} stroke={c.edge} strokeWidth=".8" />
+        {lining && <Lined href={lining} id={clip} part="pocket" edge={shade(c.inside, -0.35)} />}
       </svg>
 
       {/* front pockets (+ what's written on them) */}
@@ -216,17 +303,19 @@ export function EnvelopeBack({ env, opener = false, ref, className = "" }: {
             <path d={ENV.bottom} fill={c.bottom} {...edge} />
           </g>
         </svg>
+        {/* drawn on the room around the envelope like the rest, but they lie within it: never wider than the page */}
+        {env.confetti && !open && <div className="absolute inset-0 overflow-clip"><Sheet on="peek" /></div>}
         {under && <SlotItem slot="back-center" item={under} env={env} />}
         {sheets && <Sheet on="pocket" />}
       </div>
 
       {/* top flap, hinged on the top edge: outer face (with what closes it) + the inside on its back */}
-      <div data-env-piece data-env-flap className={piece} style={{ zIndex: LAYER.flapClosed, perspective: opener ? 1400 : undefined }}>
+      <div data-env-piece data-env-flap className={piece} style={{ zIndex: open ? LAYER.flapOpen : LAYER.flapClosed, perspective: opener ? 1400 : undefined }}>
         {/* preserve-3d only while this back can open. During a turn-over the inside face's rotateX
             would be its own plane and the wax would settle a frame late. */}
-        <div data-env-hinge className={`absolute inset-0 origin-top ${opener ? "[transform-style:preserve-3d]" : ""}`}>
+        <div data-env-hinge className={`absolute inset-0 origin-top ${inside ? "[transform-style:preserve-3d]" : ""}`} style={open ? { transform: "rotateX(180deg)" } : undefined}>
           {/* the opening also hides each face by name (reveal.tsx): not every engine honours backface-visibility */}
-          <div data-env-outside className="absolute inset-0 [backface-visibility:hidden]">
+          <div data-env-outside className="absolute inset-0 [backface-visibility:hidden]" style={open ? { visibility: "hidden" } : undefined}>
             {/* The closure is drawn in this same SVG. Its own element, translate, or filter would be
                 composited apart from the paper and slide for a frame at the end of the turn. */}
             <svg viewBox="0 0 300 200" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden={closure.type !== "ticket"}>
@@ -235,16 +324,20 @@ export function EnvelopeBack({ env, opener = false, ref, className = "" }: {
             </svg>
             {sheets && <Sheet on="flap" />}
           </div>
-          {opener && (/* The back face is turned around its own centre, so its flap is drawn pre-mirrored
+          {inside && (/* The back face is turned around its own centre, so its flap is drawn pre-mirrored
               (y → h − y); both flips then compose into a flap hinged on the top edge. */
-          <svg data-env-inside viewBox="0 0 300 200" className="absolute inset-0 h-full w-full [backface-visibility:hidden]" style={{ transform: "rotateX(180deg)", visibility: "hidden" }} aria-hidden>
-            <defs>
-              <linearGradient id={`${clip}fl`} x1="0" y1="1" x2="0" y2="0">
-                <stop offset="0" stopColor={shade(c.inside, -0.12)} /><stop offset="1" stopColor={shade(c.inside, 0.08)} />
-              </linearGradient>
-            </defs>
-            <path d={ENV.flap} transform={`translate(0 ${ENV.h}) scale(1 -1)`} fill={`url(#${clip}fl)`} {...edge} />
-          </svg>)}
+          <div data-env-inside className="absolute inset-0 [backface-visibility:hidden]" style={{ transform: "rotateX(180deg)", visibility: open ? "visible" : "hidden" }} aria-hidden>
+            <svg viewBox="0 0 300 200" className="absolute inset-0 h-full w-full">
+              <defs>
+                <linearGradient id={`${clip}fl`} x1="0" y1="1" x2="0" y2="0">
+                  <stop offset="0" stopColor={shade(c.inside, -0.12)} /><stop offset="1" stopColor={shade(c.inside, 0.08)} />
+                </linearGradient>
+              </defs>
+              <path d={ENV.flap} transform={`translate(0 ${ENV.h}) scale(1 -1)`} fill={`url(#${clip}fl)`} {...edge} />
+              {lining && <Lined href={lining} id={clip} part="flap" edge={shade(c.inside, -0.35)} />}
+            </svg>
+            {sheets && closure.type === "zip" && <Sheet on="inside" />}
+          </div>)}
         </div>
       </div>
 

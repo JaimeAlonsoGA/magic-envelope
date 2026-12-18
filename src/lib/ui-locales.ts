@@ -48,6 +48,7 @@ export const es: BaseText = {
   closure: {
     ticket: "Entrada", emoji: "Emoji", text: "Letras", drawing: "Dibujo", photo: "Foto", changePhoto: "Cambiar foto", drawHere: "Dibuja aquí", clear: "Borrar dibujo",
     vinyl: "Vinilo", holo: "Holo", metal: "Metal", wax: "Lacre", material: "Material", color: "Color", own: "El del estilo", none: "Sin cierre",
+    zip: "Cremallera", ribbon: "Lazo", satin: "Raso", velvet: "Terciopelo", ribbed: "Canalé", twine: "Cordel", lining: "Forro", plain: "Liso", pattern: "Estampado", opening: "Al abrir", confetti: "Confeti", scratch: "Rasca", classic: "Clásico",
   },
   linkOnly: "solo en el enlace",
   turnOver: "Girar",
@@ -174,6 +175,7 @@ export const fr: BaseText = {
   closure: {
     ticket: "Billet", emoji: "Emoji", text: "Lettres", drawing: "Dessin", photo: "Photo", changePhoto: "Changer la photo", drawHere: "Dessinez ici", clear: "Effacer le dessin",
     vinyl: "Vinyle", holo: "Holo", metal: "Métal", wax: "Cire", material: "Matière", color: "Couleur", own: "Celle du style", none: "Sans cachet",
+    zip: "Fermeture éclair", ribbon: "Ruban", satin: "Satin", velvet: "Velours", ribbed: "Côtelé", twine: "Ficelle", lining: "Doublure", plain: "Unie", pattern: "Motif", opening: "À l'ouverture", confetti: "Confettis", scratch: "À gratter", classic: "Classique",
   },
   linkOnly: "lien uniquement",
   turnOver: "Retourner",
@@ -300,6 +302,7 @@ export const pt: BaseText = {
   closure: {
     ticket: "Ingresso", emoji: "Emoji", text: "Letras", drawing: "Desenho", photo: "Foto", changePhoto: "Trocar foto", drawHere: "Desenhe aqui", clear: "Apagar desenho",
     vinyl: "Vinil", holo: "Holo", metal: "Metal", wax: "Lacre", material: "Material", color: "Cor", own: "A do estilo", none: "Sem fecho",
+    zip: "Zíper", ribbon: "Laço", satin: "Cetim", velvet: "Veludo", ribbed: "Canelado", twine: "Barbante", lining: "Forro", plain: "Liso", pattern: "Estampa", opening: "Ao abrir", confetti: "Confete", scratch: "Raspadinha", classic: "Clássico",
   },
   linkOnly: "só no link",
   turnOver: "Virar",
@@ -426,6 +429,7 @@ export const it: BaseText = {
   closure: {
     ticket: "Biglietto", emoji: "Emoji", text: "Lettere", drawing: "Disegno", photo: "Foto", changePhoto: "Cambia foto", drawHere: "Disegna qui", clear: "Cancella disegno",
     vinyl: "Vinile", holo: "Holo", metal: "Metallo", wax: "Ceralacca", material: "Materiale", color: "Colore", own: "Quello dello stile", none: "Senza chiusura",
+    zip: "Cerniera", ribbon: "Fiocco", satin: "Raso", velvet: "Velluto", ribbed: "A coste", twine: "Spago", lining: "Fodera", plain: "Liscia", pattern: "Motivo", opening: "All'apertura", confetti: "Coriandoli", scratch: "Gratta e vinci", classic: "Classico",
   },
   linkOnly: "solo nel link",
   turnOver: "Gira",
@@ -552,6 +556,7 @@ export const de: BaseText = {
   closure: {
     ticket: "Ticket", emoji: "Emoji", text: "Text", drawing: "Skizze", photo: "Foto", changePhoto: "Foto ändern", drawHere: "Hier zeichnen", clear: "Zeichnung löschen",
     vinyl: "Vinyl", holo: "Holo", metal: "Metall", wax: "Wachs", material: "Material", color: "Farbe", own: "Wie im Stil", none: "Ohne Siegel",
+    zip: "Reißverschluss", ribbon: "Schleife", satin: "Satin", velvet: "Samt", ribbed: "Rips", twine: "Kordel", lining: "Futter", plain: "Schlicht", pattern: "Muster", opening: "Beim Öffnen", confetti: "Konfetti", scratch: "Rubbeln", classic: "Klassisch",
   },
   linkOnly: "nur im Link",
   turnOver: "Umdrehen",

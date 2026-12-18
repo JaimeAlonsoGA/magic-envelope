@@ -4,7 +4,8 @@ import { z } from "zod";
 import { blankCard, newBlock } from "./blocks";
 import { newKey as newKeyFor } from "./account/access.server";
 import { copyCardImages } from "./media.server";
-import { Closure, EMOJIS, FINISHES, TEXT_MAX } from "./closure/model";
+import { CLOTHS, Closure, EMOJIS, FINISHES, RIBBON_TEXT_MAX, TEXT_MAX, ZIP_METALS } from "./closure/model";
+import { Confetti, Lining, PATTERNS, SCRATCH_UNDER, Scratch } from "./extras/model";
 import { SEAL_ICONS, SEAL_SHAPES } from "./craft";
 import { t } from "./i18n";
 import { MAX_LETTER, letterSize, refusal } from "./letter-size";
@@ -61,7 +62,10 @@ const LetterFields = z.object({
   preset: z.enum(KINDS).describe("Start from an occasion preset (pre-filled blocks). On update it only changes the occasion."),
   blocks: z.array(PartialBlock).min(1).max(60).describe("Letter blocks, top to bottom. Replaces all blocks. Use {name} in text to address each guest."),
   custom: Custom.describe("Overrides on top of the style: accent/paper/ink/envelope colours, head/body fonts"),
-  closure: Closure.describe('What closes the envelope, and peels or tears off to open it. Omit it: each preset brings one that fits. { type: "ticket" } prints the letter\'s own title, date, time and place. { type: "sticker", art: { type: "emoji", emoji: "🚀" }, finish: "holo" }; art can also be text, image or drawing. See catalog.closure.'),
+  closure: Closure.describe('What closes the envelope, and peels, tears, unzips or unties to open it. Omit it: each preset brings one that fits. { type: "ticket" } prints the letter\'s own title, date, time and place. { type: "sticker", art: { type: "emoji", emoji: "🚀" }, finish: "holo" }; art can also be text, image or drawing. { type: "zip", charm?: art, metal?, color? } and { type: "ribbon", cloth?: "satin" | "velvet" | "ribbed" | "holo" | "twine", color?, text? }. See catalog.closure.'),
+  lining: Lining.nullable().describe('Inside the envelope, seen as the flap lifts: { pattern: "marble" | "comb" | "waves" | "deco" | "aurora" | "dots" | "art" } in the style\'s colours, or { image: "https://…" }. null removes it. Presets line what is kept or celebrated at home.'),
+  confetti: Confetti.nullable().describe('Confetti bursts out as the envelope opens: true in the occasion\'s colours and shapes, "art" with its own drawings among them, false or null for none.'),
+  scratch: Scratch.nullable().describe('A foil to rub off before it opens, where the closure would be (the closure is kept for when it is removed): { under?: "date" | "art" | { image }, color? }. Without under it shows the day, or the occasion\'s drawing for a letter without one. null removes it.'),
   seal: z.string().max(16).describe('The earlier wax seal, instead of closure. Mark: "" none, "_" plain, "icon:<id>", "ini:ABC", "duo:A|J"'),
   sealShape: z.enum(SEAL_SHAPES),
   envelope: EnvelopeInput.describe("Envelope. blocks is an object of slot → block (front-center, front-tl, front-tr, front-bl, back-center), not an array. See catalog.envelope."),
@@ -143,6 +147,9 @@ function build(f: Fields, base?: Card): Card {
     ...(f.seal !== undefined ? { seal: f.seal } : {}),
     ...(f.sealShape ? { sealShape: f.sealShape } : {}),
     ...(f.envelope ? { envelope: f.envelope } : {}),
+    ...(f.lining !== undefined ? { lining: f.lining ?? undefined } : {}),
+    ...(f.confetti !== undefined ? { confetti: f.confetti || undefined } : {}),
+    ...(f.scratch !== undefined ? { scratch: f.scratch ?? undefined } : {}),
     ...(f.nameFallback !== undefined ? { nameFallback: f.nameFallback } : {}),
     // who it's for, said in either of the older ways, wins over the preset's line
     ...((f.nameFallback !== undefined && !base) || f.envelope?.blocks["front-center"] ? { recipient: undefined } : {}),
@@ -250,7 +257,7 @@ export async function getReplies(id: string, key: string) {
   };
 }
 
-const PATCH_KEYS = ["lang", "style", "preset", "blocks", "custom", "closure", "seal", "sealShape", "envelope", "nameFallback", "recipient", "guests", "addGuests"] as const;
+const PATCH_KEYS = ["lang", "style", "preset", "blocks", "custom", "closure", "lining", "confetti", "scratch", "seal", "sealShape", "envelope", "nameFallback", "recipient", "guests", "addGuests"] as const;
 
 /**
  * GET returns `{ card, guests, url, … }`. Sending that object back used to parse as an empty patch
@@ -340,13 +347,14 @@ export function catalog() {
         blocks: {
           "front-center": { type: "heading", text: "Para {name}" },
           "front-tl": { type: "text", text: "Ana" },
-          "front-tr": { type: "stamp", stamp: "rocket" },
+          "front-tr": { type: "stamp", stamp: "rocket", art: true },
           "front-bl": { type: "text", text: "Solo VIP" },
           "back-center": { type: "text", text: "Ábreme" },
         },
       },
       slots: ENV_SLOTS.map((s) => ({ slot: s, role: SLOT_ROLE[s], block: SLOT_TYPE[s], maxChars: SLOT_LIMIT[s].chars, maxLines: SLOT_LIMIT[s].lines })),
       stamps: STAMP_IDS,
+      stamp: 'A front-tr stamp block with art: true shows the occasion\'s own drawing, and with image: "https://…" a picture; both get a postmark with the letter\'s day and town. stamp is then what earlier versions show. Presets use art: true.',
     },
     closure: {
       use: "Leave it out and the preset's own is used: a ticket for events, a fitting sticker for the rest. color is optional.",
@@ -355,9 +363,21 @@ export function catalog() {
         { type: "sticker", art: { type: "emoji", emoji: "🪩" }, finish: "holo" },
         { type: "sticker", art: { type: "text", text: "L&T" }, finish: "metal" },
         { type: "sticker", art: { type: "image", src: "https://…/dog.jpg" }, finish: "vinyl" },
+        { type: "zip" },
+        { type: "zip", charm: { type: "text", text: "LT" }, metal: "gold", color: "#c98792" },
+        { type: "ribbon", cloth: "satin", color: "#b4536b" },
+        { type: "ribbon", cloth: "twine", text: "" },
         { type: "none" },
       ],
       finishes: FINISHES, emoji: EMOJIS.join(" "), textMax: TEXT_MAX,
+      zip: { use: "A charm hangs from its slider: the occasion's drawing when none is given, or any art. Two letters hang two charms, one from each slider.", metals: ZIP_METALS },
+      ribbon: { use: "It prints the letter's title and date when text is left out; \"\" prints nothing.", cloths: CLOTHS, textMax: RIBBON_TEXT_MAX },
+    },
+    opening: {
+      use: "Work with any closure. Each is optional: leave them out and the preset decides.",
+      lining: { patterns: PATTERNS, examples: [{ pattern: "marble" }, { image: "https://…/flowers.jpg" }] },
+      confetti: { values: [true, "art", false] },
+      scratch: { under: [...SCRATCH_UNDER, { image: "https://…" }], examples: [{}, { under: "art", color: "#d9a68f" }] },
     },
     seal: { note: "Earlier way to ask for a wax seal. Still works; closure wins if both are sent.", icons: SEAL_ICONS, shapes: SEAL_SHAPES, formats: ['"" none', '"_" plain', '"icon:<icon>"', '"ini:ABC"', '"duo:A|J"'] },
     personalization: "Write {name} in heading, text, signature or envelope text: each guest's link shows their name.",

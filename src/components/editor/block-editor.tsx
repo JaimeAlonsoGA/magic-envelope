@@ -12,13 +12,12 @@ import { imagine, uploadImage } from "@/lib/image.client";
 import { useLang, useUI } from "@/lib/locale";
 import { RSVP_CHANNELS, type Block, type BlockOf, type BoardItem, type Card } from "@/lib/model";
 import { pickPhoto } from "@/lib/native";
-import { STAMP_IDS } from "@/lib/mail";
 import type { Focus } from "@/lib/suggest";
 import type { UIText } from "@/lib/ui";
 import { REPLY_TEXT } from "@/lib/ui-reply";
 import { parseWhen, whenTime } from "@/lib/when";
 import { imagePromptKey } from "../assistant";
-import { Stamp } from "../craft";
+import { StampEditor } from "./stamp-editor";
 import { SketchButton } from "../sketch";
 import { Actions } from "../actions";
 import { Choice, Field, Switch } from "./field";
@@ -140,16 +139,7 @@ function BlockFields({ b, set, card, limit, focus, looks }: Looks & { b: Block; 
     case "divider":
       return <Choice label={ui.dividerStyle} value={b.style} onChange={(style) => set({ style })} options={[["flourish", ui.dividers.flourish], ["stars", ui.dividers.stars], ["line", ui.dividers.line]]} />;
     case "stamp":
-      return (
-        <div className="grid grid-cols-5 gap-2 @md:grid-cols-7" role="radiogroup" aria-label={ui.stamp}>
-          {STAMP_IDS.map((id) => (
-            <button key={id} type="button" role="radio" aria-checked={b.stamp === id} aria-label={ui.names.stamps[id]} title={ui.names.stamps[id]} onClick={() => set({ stamp: id })}
-              className={`rounded-md p-1 transition ${b.stamp === id ? "bg-violet-soft/50 ring-2 ring-violet" : "hover:bg-ink/5"}`}>
-              <Stamp id={id} className="mx-auto h-14 w-auto" />
-            </button>
-          ))}
-        </div>
-      );
+      return <StampEditor b={b} card={card} set={set} />;
     case "music":
       return (
         <Field kind="url" label={ui.musicUrl} value={b.href} onChange={(href) => set({ href })} autoFocus

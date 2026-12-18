@@ -8,6 +8,7 @@ import { draw } from "@/lib/closure/picture.server";
 import { BARS_H, BARS_Y, TICKET, TICKET_BARS, TICKET_BODY, TICKET_STUB, ticketLayout, type TicketView } from "@/lib/closure/ticket";
 import { ENV, envelopePalette } from "@/lib/craft";
 import { cardStyle, envelopeOf } from "@/lib/envelope";
+import { FlatBits, FlatFoil, FlatRibbon, FlatZip } from "@/lib/extras/flat";
 import { ogFont } from "@/lib/og-fonts.server";
 import { SHORT } from "@/lib/cache";
 import { ogImage } from "@/lib/seo";
@@ -70,10 +71,11 @@ export async function GET(req: Request, ctx: RouteContext<"/c/[id]/preview.png">
   const { closure } = env;
   const ticket: TicketView | null = closure.type === "ticket" ? { ...closure.text, color: closure.color } : null;
   const t = ticket && ticketLayout(ticket);
-  const [font, bebas, pic] = await Promise.all([
+  const [font, bebas, pic, charms] = await Promise.all([
     ogFont(style.sign, name),
     t ? ogFont("bebas", [...t.body, ...t.stub].map((l) => l.text).join("")) : null,
     closure.type === "sticker" ? picture(closure.look) : null,
+    closure.type === "zip" ? Promise.all(closure.charms.map((l) => picture(l).then((p) => p?.src ?? null))) : [],
   ]);
   const at = closure.type === "sticker" ? placeOf(closure.look) : null;
   const side = at ? at.size * (at.size > 100 ? 1.5 : 1.36) * K : 0, middle = (at ? 88 : 80) * K;
@@ -92,7 +94,11 @@ export async function GET(req: Request, ctx: RouteContext<"/c/[id]/preview.png">
             <path d={ENV.left} fill={c.side} {...edge} />
             <path d={ENV.right} fill={c.side} {...edge} />
             <path d={ENV.bottom} fill={c.bottom} {...edge} />
+            {env.confetti && FlatBits({ bits: env.confetti.bits, tints: env.confetti.tints })}
             <path d={ENV.flap} fill={c.flap} {...edge} />
+            {closure.type === "zip" && FlatZip({ tape: closure.tape, metal: closure.metal, charms })}
+            {closure.type === "ribbon" && FlatRibbon({ cloth: closure.cloth, color: closure.color })}
+            {closure.type === "scratch" && FlatFoil({ color: closure.color })}
           </svg>
           {name && (
             <div style={{ position: "absolute", left: EW * 0.05, width: EW * 0.9, bottom: 8 * K, height: 34 * K, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>

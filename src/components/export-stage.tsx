@@ -4,7 +4,7 @@ import { getFontEmbedCSS, toSvg } from "html-to-image";
 import JSZip from "jszip";
 import { useEffect, useRef, useState } from "react";
 import { closing } from "@/lib/closure/look";
-import { cardStyle } from "@/lib/envelope";
+import { cardStyle, envelopeOf } from "@/lib/envelope";
 import type { Card } from "@/lib/model";
 import { exportMat, FONTS, type FontId } from "@/lib/styles";
 import { CardView } from "./card/card-view";
@@ -14,13 +14,20 @@ import { Keepsake, keeps } from "./closure/keepsake";
 export type ImageFormat = "jpeg" | "png";
 export const EXT: Record<ImageFormat, string> = { jpeg: "jpg", png: "png" };
 
-type Job = { card: Card; guestName?: string; shareUrl: string; format: ImageFormat; /** The closure's sticker, if the letter keeps it (components/closure/keepsake.tsx). */ sticker: string | null; resolve: (b: Blob) => void; reject: (e: unknown) => void };
+type Job = { card: Card; guestName?: string; shareUrl: string; format: ImageFormat; /** The closure's sticker, if the letter keeps it (components/closure/keepsake.tsx), and its drawn stamp. */ sticker: string | null; stamp: string | null; resolve: (b: Blob) => void; reject: (e: unknown) => void };
 
 /** Drawn here, as in the editor: a draft has no picture on the server. Without it the letter still downloads. */
 async function stickerOf(card: Card) {
   const c = closing(card, cardStyle(card));
   if (c.type !== "sticker" || !keeps(card)) return null;
   return (await import("@/lib/closure/raster.client")).drawn(c.look).catch(() => null);
+}
+
+/** The drawn or photo stamp, kept on the other corner. */
+async function stampOf(card: Card) {
+  const s = envelopeOf(card).slots["front-tr"];
+  if (s?.kind !== "stamp" || !s.face || !s.postal) return null;
+  return (await import("./extras/stamp")).stampPicture(s.face, s.postal).catch(() => null);
 }
 
 const frame = () => new Promise((r) => requestAnimationFrame(() => r(null)));
@@ -206,7 +213,7 @@ export function useLetterImages() {
 
   /** One image. Calls are serialized by awaiting them. */
   const render = (card: Card, shareUrl: string, guestName: string | undefined, format: ImageFormat) =>
-    stickerOf(card).then((sticker) => new Promise<Blob>((resolve, reject) => setJob({ card, guestName, shareUrl, format, sticker, resolve, reject })));
+    Promise.all([stickerOf(card), stampOf(card)]).then(([sticker, stamp]) => new Promise<Blob>((resolve, reject) => setJob({ card, guestName, shareUrl, format, sticker, stamp, resolve, reject })));
 
   /** Many images (one per guest) in a ZIP. */
   const renderZip = async (card: Card, items: { name?: string; shareUrl: string }[], format: ImageFormat, onProgress?: (done: number) => void) => {
@@ -226,7 +233,7 @@ export function useLetterImages() {
     <div aria-hidden className="pointer-events-none fixed left-[-12000px] top-0 w-[600px]" ref={stage}>
       <div data-export className="relative w-[36rem]" style={{ background: exportMat(cardStyle(job.card)) }}>
         <CardView card={job.card} shareUrl={job.shareUrl} guestName={job.guestName} flat className="!shadow-none" />
-        <Keepsake card={job.card} src={job.sticker} inside />
+        <Keepsake card={job.card} src={job.sticker} stamp={job.stamp} inside />
         <div data-strip className="relative overflow-hidden" style={{ height: STRIP.height, background: "#fff", color: "#000" }}>
           {facesOf(job.card).map((f, i) => (
             <span key={f} className="absolute top-0 whitespace-nowrap" style={{ left: i * STRIP.step, fontFamily: FONTS[f].css, fontSize: STRIP.size, lineHeight: `${STRIP.height}px` }}>{STRIP.word}</span>

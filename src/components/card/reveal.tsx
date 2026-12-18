@@ -14,9 +14,10 @@ import { hasFront } from "@/lib/mail";
 import { share } from "@/lib/native";
 import { tellOpened } from "@/lib/replying";
 import { Keepsake } from "../closure/keepsake";
-import { usePicture } from "../closure/still";
 import { useClosure } from "../closure/use-closure";
-import { EnvelopeOpener, LAYER, POCKET } from "../craft";
+import { useDrawn } from "../closure/use-drawn";
+import { Confetti } from "../extras/burst";
+import { EnvelopeOpener, LAYER, POCKET, useStampPicture } from "../craft";
 import { SketchButton, SketchLink } from "../sketch";
 import { CardView } from "./card-view";
 import type { RsvpKey } from "./rsvp";
@@ -59,7 +60,8 @@ const settle = bezier(0.42, 0, 0.12, 1); // the letter to its place: leaves gent
 const fall = bezier(0.5, 0, 0.85, 0.55); // the envelope going away: gathers speed and is gone
 const span = (t: number, a: number, b: number, e: (x: number) => number) => e(Math.min(1, Math.max(0, (t - a) / (b - a))));
 
-export function playOpening(envelope: HTMLElement, sheet: HTMLElement): Animation[] {
+/** `wait`: the flap stays open this long before the letter moves, for a lining worth seeing. */
+export function playOpening(envelope: HTMLElement, sheet: HTMLElement, wait = 0): Animation[] {
   const pieces = [...envelope.querySelectorAll<HTMLElement>("[data-env-piece]")];
   const flap = envelope.querySelector<HTMLElement>("[data-env-flap]")!;
   const hinge = envelope.querySelector<HTMLElement>("[data-env-hinge]")!;
@@ -78,8 +80,9 @@ export function playOpening(envelope: HTMLElement, sheet: HTMLElement): Animatio
   const lift = 0.5 * E.height; // how far it rises before it moves to its place
   const fallTo = vh + (0.6 * E.height) / k0 + 24; // the envelope ends below the screen, open flap included
 
+  const all = TOTAL + wait;
   const at = (t: number) => {
-    const u1 = span(t, 340, 1000, rise), u2 = span(t, 800, TOTAL, settle), u3 = span(t, 800, 1560, fall);
+    const l = Math.max(0, t - wait), u1 = span(l, 340, 1000, rise), u2 = span(l, 800, TOTAL, settle), u3 = span(l, 800, 1560, fall);
     const k = k0 + (1 - k0) * u2;
     const c = k / k0; // the envelope keeps its size relative to the letter, so the pockets always cover the cut
     const x = x0 + (L.left - x0) * u2;
@@ -96,15 +99,15 @@ export function playOpening(envelope: HTMLElement, sheet: HTMLElement): Animatio
     };
   };
 
-  const N = Math.ceil(TOTAL / 12);
-  const frames = Array.from({ length: N + 1 }, (_, i) => ({ offset: i / N, ...at((i / N) * TOTAL) }));
+  const N = Math.ceil(all / 12);
+  const frames = Array.from({ length: N + 1 }, (_, i) => ({ offset: i / N, ...at((i / N) * all) }));
   frames[N].sheet = { transform: "none", clipPath: `inset(-${ROOM}px)` };
-  const o = { duration: TOTAL, easing: "linear", fill: "both" } as const;
+  const o = { duration: all, easing: "linear", fill: "both" } as const;
 
   // the flap changes layer when it's edge-on (90°), where the switch can't be seen
   let lo = 0, hi = 620;
   for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (at(m).angle < 90) lo = m; else hi = m; }
-  const edgeOn = hi / TOTAL;
+  const edgeOn = hi / all;
 
   // the shadow: the paper's in the envelope, the letter's own once it's out
   const own = getComputedStyle(sheet).boxShadow;
@@ -113,7 +116,7 @@ export function playOpening(envelope: HTMLElement, sheet: HTMLElement): Animatio
   sheet.style.transformOrigin = "0 0";
   return [
     sheet.animate(frames.map((f) => ({ offset: f.offset, ...f.sheet })), o),
-    sheet.animate([{ boxShadow: small }, { boxShadow: small, offset: 800 / TOTAL }, { boxShadow: own }], { ...o, easing: "ease-in-out" }),
+    sheet.animate([{ boxShadow: small }, { boxShadow: small, offset: (800 + wait) / all }, { boxShadow: own }], { ...o, easing: "ease-in-out" }),
     ...pieces.map((p) => p.animate(frames.map((f) => ({ offset: f.offset, transform: f.envelope })), o)),
     hinge.animate(frames.map((f) => ({ offset: f.offset, transform: `rotateX(${f.angle}deg)` })), o),
     flap.animate([
@@ -208,9 +211,11 @@ export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, ba
   const s = cardStyle(card);
   const behind = backdrop(s);
   const flap = useRef<Animation>(undefined);
-  const drawn = envelopeOf(card, guestName);
-  const src = usePicture(drawn.closure, rsvpKey?.id);
-  const env = drawn.closure.type === "sticker" ? { ...drawn, closure: { ...drawn.closure, src } } : drawn;
+  const env = useDrawn(envelopeOf(card, guestName), rsvpKey?.id);
+  const src = env.closure.type === "sticker" ? env.closure.src ?? null : null;
+  const burst = useRef<{ go: () => void } | null>(null);
+  const stamp = useStampPicture(env);
+  const wait = env.lining ? 900 : 0; // a lining is worth a look before the letter comes out
   const openRef = useRef(() => {});
   const closure = useClosure(envelope, env.closure, useCallback(() => openRef.current(), []));
   const { held, redraw } = closure;
@@ -223,7 +228,7 @@ export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, ba
     const build = () => {
       if (anims.current.some((a) => a.playState !== "paused")) return; // already opening
       anims.current.forEach((a) => a.cancel());
-      anims.current = playOpening(envelope, sheet);
+      anims.current = playOpening(envelope, sheet, wait);
       anims.current.forEach((a) => a.pause());
       redraw();
       const was = flap.current?.currentTime;
@@ -237,7 +242,7 @@ export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, ba
     setPhase("ready");
     addEventListener("resize", build);
     return () => removeEventListener("resize", build);
-  }, [envelope, held, redraw]);
+  }, [envelope, held, redraw, wait]);
 
   const open = () => {
     if (phase !== "ready") return;
@@ -247,6 +252,7 @@ export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, ba
       const list = anims.current;
       if (envelope && flap.current) letGo(envelope, flap.current);
       list.forEach((a) => a.play());
+      burst.current?.go();
       Promise.all(list.map((a) => a.finished)).then(() => setPhase("open"), () => {});
     });
   };
@@ -292,13 +298,14 @@ export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, ba
             onReady={setEnvelope} onOpen={open} onHint={hint} grip={closure.grip} pulled={closure.pulled} />
         </div>
       )}
+      {env.confetti && envelope && <Confetti ref={burst} bits={env.confetti} envelope={envelope} letter={letterRef} />}
       {/* The letter is laid out in its final place from the start (centred if shorter than the screen,
           from the top if longer): sealed, it's hidden and the page doesn't scroll. */}
       <div aria-hidden={phase !== "open" || undefined} inert={phase !== "open"}
         className={`flex flex-col [justify-content:safe_center] px-3 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-[max(2rem,env(safe-area-inset-top))] sm:px-6 sm:py-16 ${phase === "open" ? "min-h-dvh" : "h-dvh overflow-hidden"} ${phase === "sealed" ? "invisible" : ""}`}>
         <div ref={letterRef} className="relative" style={{ zIndex: LAYER.letter }}>
           <CardView card={card} shareUrl={shareUrl} style={s} guestName={guestName} flat={print} rsvpKey={rsvpKey} isPage={!bare} />
-          {phase === "open" && <Keepsake card={card} src={src} land={!print} inside={print} />}
+          {phase === "open" && <Keepsake card={card} src={src} stamp={stamp} land={!print} inside={print} />}
         </div>
         {!bare && <footer inert={phase !== "open"} className={`no-print mx-auto mt-10 flex max-w-[36rem] flex-wrap items-center justify-center gap-2 transition-opacity duration-300 ${phase === "open" ? "" : "opacity-0"}`}
           style={{ color: behind.ink, "--ink": behind.ink, "--violet": behind.ink, "--violet-soft": `color-mix(in srgb, ${behind.ink} 24%, transparent)` } as React.CSSProperties}>
