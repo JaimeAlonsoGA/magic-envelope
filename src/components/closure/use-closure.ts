@@ -6,6 +6,8 @@ import { inHand, type Motion } from "./motion";
 import type { ClosureModel } from "./still";
 
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Where a finger is on the envelope, in its own units (300×200). */
+const unit = (e: PointerEvent<HTMLElement>): [number, number] => { const r = e.currentTarget.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 300, ((e.clientY - r.top) / r.height) * 200]; };
 const WAIT = 700; // before it asks to be opened, as long as the flap of an envelope with nothing on it
 
 /**
@@ -16,7 +18,7 @@ export function useClosure(envelope: HTMLElement | null, closure: ClosureModel, 
   /** undefined: not known yet · null: nothing on this envelope to take off. */
   const [motion, setMotion] = useState<Motion | null | undefined>(undefined);
   const at = useRef({ p: 0, glint: 0, raf: 0, timer: 0, asked: false, off: false });
-  const drag = useRef<{ x: number; y: number; p: number; k: number; moved: boolean } | null>(null);
+  const drag = useRef<{ x: number; y: number; p: number; k: number; moved: boolean; last: [number, number] } | null>(null);
 
   useEffect(() => {
     if (!envelope) return;
@@ -44,7 +46,7 @@ export function useClosure(envelope: HTMLElement | null, closure: ClosureModel, 
     now.asked = true;
     if (still()) return show(m, m.rest);
     // lifts a little more than it stays, while the light crosses it once
-    tween(900, (t) => show(m, m.rest * (t < 0.5 ? 1.5 * (1 - (1 - 2 * t) ** 3) : 1.5 - 0.5 * (1 - (2 - 2 * t) ** 3)), t));
+    tween(900, (t) => show(m, m.rest * (m.rub ? t : t < 0.5 ? 1.5 * (1 - (1 - 2 * t) ** 3) : 1.5 - 0.5 * (1 - (2 - 2 * t) ** 3)), t));
   }, [show, tween]);
 
   useEffect(() => {
@@ -77,7 +79,7 @@ export function useClosure(envelope: HTMLElement | null, closure: ClosureModel, 
     grip: {
       onPointerDown: (e: PointerEvent<HTMLElement>) => {
         if (!motion || at.current.off || e.button) return;
-        drag.current = { x: e.clientX, y: e.clientY, p: at.current.p, k: e.currentTarget.getBoundingClientRect().width / 300, moved: false };
+        drag.current = { x: e.clientX, y: e.clientY, p: at.current.p, k: e.currentTarget.getBoundingClientRect().width / 300, moved: false, last: unit(e) };
         e.currentTarget.setPointerCapture(e.pointerId);
       },
       onPointerMove: (e: PointerEvent<HTMLElement>) => {
@@ -90,6 +92,8 @@ export function useClosure(envelope: HTMLElement | null, closure: ClosureModel, 
         }
         const [dx, dy] = [e.clientX - d.x, e.clientY - d.y], [a, b] = motion.pull;
         if (!d.moved) { if (Math.hypot(dx, dy) < 6) return; d.moved = true; clearTimeout(at.current.timer); cancelAnimationFrame(at.current.raf); at.current.asked = true; d.p = at.current.p; }
+        // a foil is rubbed where the finger goes, and gives once half of it is off
+        if (motion.rub) { const to = unit(e), done = motion.rub(to[0], to[1], d.last); d.last = to; show(motion, at.current.p); if (done) { drag.current = null; onPull(); } return; }
         // it comes off its own way, and whichever way it is pulled: nobody has to find out which
         const l = Math.hypot(a, b), by = Math.max((dx * a + dy * b) / l, Math.hypot(dx, dy) * 0.75) / d.k / l;
         if (!still()) show(motion, Math.min(motion.lead - 0.01, d.p + by * 0.8));
@@ -98,7 +102,7 @@ export function useClosure(envelope: HTMLElement | null, closure: ClosureModel, 
         const d = drag.current;
         if (!d) return;
         setTimeout(() => { drag.current = null; }, 0); // after the click this press may still send
-        if (!d.moved || !motion) return;
+        if (!d.moved || !motion || motion.rub) return;
         const p = at.current.p;
         if (still() || p > Math.min(0.42, motion.lead * 0.62)) onPull();
         else tween(260, (t) => show(motion, motion.rest + (p - motion.rest) * (1 - t) ** 3));

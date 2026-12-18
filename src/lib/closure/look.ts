@@ -1,24 +1,45 @@
 /** From what a letter stores to what is drawn: its own colours where it says none, and the old wax seals. */
 import { contrast, luminance, shade } from "../color";
 import { parseSeal, type SealIcon, type SealShape } from "../craft";
-import { EMOJI, type Art as Stored, type Closure, type Emoji, type Finish } from "./model";
+import { dressOf, METAL_TINT } from "../extras/dress";
+import type { Scratch } from "../extras/model";
+import type { Kind } from "../model";
+import type { Resolved } from "../styles";
+import { EMOJI, type Art as Stored, type Cloth, type Closure, type Emoji, type Finish, type ZipMetal } from "./model";
 
 /** What can be pressed or printed. The last three only come from the first seals. */
 export type Art = Exclude<Stored, { type: "emoji" }> | { type: "emoji"; emoji: (typeof EMOJI)[Emoji] }
   | { type: "mark"; icon: SealIcon } | { type: "couple"; a: string; b: string } | { type: "blank" };
 export type Look = { art: Art; finish: Finish; tint: string; shape?: SealShape };
 
-/** What closes an envelope, resolved. */
-export type Closing = { type: "none" } | { type: "ticket"; color: string } | { type: "sticker"; look: Look };
+/** What closes an envelope, resolved. A zip's charms are stickers, drawn like one. */
+export type Closing = { type: "none" } | { type: "ticket"; color: string } | { type: "sticker"; look: Look }
+  | { type: "zip"; tape: string; metal: ZipMetal; charms: Look[] }
+  | { type: "ribbon"; cloth: Cloth; color: string; text?: string }
+  | { type: "scratch"; under: NonNullable<Scratch["under"]> | null; color: string };
 
-type Colours = { accent: string; wax: string; ink: string; envelope: string };
+type Colours = Pick<Resolved, "accent" | "wax" | "ink" | "envelope"> & Partial<Resolved>;
+type Shut = { closure?: Closure; seal: string; sealShape: SealShape; kind?: Kind; scratch?: Scratch };
 export const GOLD = "#c9a13b", SILVER = "#b9bcc4";
 
 /** The first of these that stands out on `on`, or the one that does most. */
 const clear = (on: string, enough: number, ...from: string[]) => from.find((c) => contrast(c, on) >= enough) ?? from.reduce((a, b) => (contrast(b, on) > contrast(a, on) ? b : a));
 
-export function closing(card: { closure?: Closure; seal: string; sealShape: SealShape }, s: Colours): Closing {
+/** The charms a zip hangs: two letters hang one each, anything else hangs alone. */
+function charmsOf(c: Extract<Closure, { type: "zip" }>, art: string, tint: string): Look[] {
+  const a = c.charm;
+  if (a?.type === "text" && [...a.text.replace(/\s/g, "")].length === 2) return [...a.text.replace(/\s/g, "")].map((t) => ({ art: { type: "text", text: t }, finish: "metal", tint }));
+  if (a?.type === "text") return [{ art: a, finish: "metal", tint }];
+  if (a) return [{ art: a.type === "emoji" ? { type: "emoji", emoji: EMOJI[a.emoji] } : a, finish: "vinyl", tint: "#ffffff" }];
+  return [{ art: { type: "emoji", emoji: art as (typeof EMOJI)[Emoji] }, finish: "vinyl", tint: "#ffffff" }];
+}
+
+export function closing(card: Shut, s: Colours): Closing {
   const c = card.closure;
+  const dress = () => dressOf({ kind: card.kind ?? "letter", closure: c }, { id: "parchment", paper: "#fbf8f1", ...s } as Resolved);
+  if (card.scratch) return { type: "scratch", under: card.scratch.under ?? null, color: card.scratch.color ?? dress().foil };
+  if (c?.type === "zip") { const d = dress(), metal = c.metal ?? d.zip.metal; return { type: "zip", tape: c.color ?? d.zip.tape, metal, charms: charmsOf(c, d.art, metal === "black" ? METAL_TINT.silver : METAL_TINT[metal]) }; }
+  if (c?.type === "ribbon") { const d = dress(); return { type: "ribbon", cloth: c.cloth ?? d.ribbon.cloth, color: c.color ?? d.ribbon.color, ...(c.text !== undefined ? { text: c.text } : {}) }; }
   if (!c) {
     const mark = parseSeal(card.seal);
     if (mark.kind === "none") return { type: "none" };

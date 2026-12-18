@@ -207,7 +207,7 @@ export function isEmpty(b: Block, card: Card, flat = false) {
     case "music": return !musicEmbed(b.href);
     case "date": return !val("datetime", b.start);
     case "countdown": return !val("datetime", countdownTarget(card, b.to));
-    case "stamp": return !b.stamp;
+    case "stamp": return !b.stamp && !b.art && !b.image;
     default: return false;
   }
 }

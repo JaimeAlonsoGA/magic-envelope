@@ -59,3 +59,9 @@ export function fromLch({ l, c, h }: Lch): string {
   const [r, g, bl] = out.map((v) => { const s = Math.max(0, v); return 255 * (s <= 0.0031308 ? 12.92 * s : 1.055 * s ** (1 / 2.4) - 0.055); });
   return toHex(r, g, bl);
 }
+
+/** `a` moved towards `b` by `t` (0 … 1), in plain RGB. */
+export function mixHex(a: string, b: string, t: number) {
+  const [r1, g1, b1] = rgb(a), [r2, g2, b2] = rgb(b);
+  return toHex(r1 + (r2 - r1) * t, g1 + (g2 - g1) * t, b1 + (b2 - b1) * t);
+}

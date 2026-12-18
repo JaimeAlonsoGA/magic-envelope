@@ -6,7 +6,7 @@ import { envelopeOf } from "@/lib/envelope";
 import { useUI } from "@/lib/locale";
 import { SLOT_LIMIT, envelopeBlocks, slotText } from "@/lib/mail";
 import { ENV_SLOTS, SLOT_TYPE, type Block, type Card, type EnvSlot } from "@/lib/model";
-import { usePicture } from "../closure/still";
+import { useDrawn } from "../closure/use-drawn";
 import { EnvelopeFlip, SLOT_BOX, TITLE_SIZE, type EnvModel } from "../craft";
 import { Placeholder, selectableClass, selectableStyle } from "../selectable";
 import { BlockEditor } from "./block-editor";
@@ -59,8 +59,7 @@ export function EnvelopeCanvas({ card, guestName, side, selected, onSelect, onWr
   onWrite?: (recipient: string) => void;
 }) {
   const ui = useUI();
-  const plain = envelopeOf(card, onWrite ? undefined : guestName), src = usePicture(plain.closure);
-  const drawn = plain.closure.type === "sticker" ? { ...plain, closure: { ...plain.closure, src } } : plain;
+  const drawn = useDrawn(envelopeOf(card, onWrite ? undefined : guestName));
   const { "front-center": line, ...others } = drawn.slots;
   const env = onWrite && line ? { ...drawn, slots: others } : drawn; // its line is the one being written
   return (
@@ -99,7 +98,7 @@ export function EnvelopeTargetEditor({ target, card, setCard }: { target: EnvTar
     return (
       <>
         <p className="mb-3 font-hand text-lg text-muted [[role=dialog]_&]:hidden">{ui.seal}</p>
-        <ClosureEditor card={card} set={(closure, key = "") => setCard({ closure }, key)} />
+        <ClosureEditor card={card} set={(closure, key = "") => setCard({ closure }, key)} change={(p, key = "") => setCard(p, key)} />
       </>
     );
   }

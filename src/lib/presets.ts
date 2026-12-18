@@ -2,11 +2,12 @@
  * Starting points: the words each occasion begins with, written in the letter's own language. Kept apart from
  * lib/blocks.ts because a guest's page never needs them.
  */
-import { DEFAULT } from "./closure/defaults";
 import { newBlock } from "./blocks";
+import { startsWith } from "./extras/dress";
+import { STYLE_MAIL } from "./mail";
 import type { Card, Kind, Lang } from "./model";
 import { OCCASION } from "./occasions";
-import type { StyleId } from "./styles";
+import { resolveStyle, type StyleId } from "./styles";
 
 /** Title, text, signature. */
 type Words = [title: string, text: string, sign: string];
@@ -331,5 +332,7 @@ export function fromPreset(kind: Kind, style: StyleId, lang: Lang): Card {
     if (b.type === "signature") b.text = sign;
     return b;
   });
-  return { v: 1, lang, kind, style, seal: OCCASION[kind].seal, sealShape: "scallop", closure: structuredClone(DEFAULT[kind].closure), recipient: toLine(kind, lang), blocks };
+  // the stamp is the occasion's own drawing, postmarked with its day and town; an earlier version shows the style's
+  const stamp = { id: "front-tr", type: "stamp" as const, stamp: STYLE_MAIL[style].stamp, art: true };
+  return { v: 1, lang, kind, style, seal: OCCASION[kind].seal, sealShape: "scallop", ...startsWith(kind, resolveStyle(style)), envelope: { blocks: { "front-tr": stamp } }, recipient: toLine(kind, lang), blocks };
 }
