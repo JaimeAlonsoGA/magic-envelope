@@ -16,10 +16,11 @@ export const selectableClass = (on: boolean) =>
 export const selectableStyle = (on: boolean): CSSProperties =>
   on ? { outlineColor: "var(--violet)", background: "color-mix(in srgb, var(--violet) 9%, transparent)" } : {};
 
-/** Empty spot: dashed box with the thing's icon and name, in `color` (defaults to the letter's accent). */
+/** Empty spot: dashed box with the thing's icon and name, in `color` (defaults to the letter's accent). Small ones are
+ * less faded: on an envelope their 12px label needs 4.5:1 against its paper. */
 export function Placeholder({ icon: I, label, color = "var(--c-accent)", note, compact }: { icon: LucideIcon; label: string; color?: string; note?: string; compact?: boolean }) {
   return (
-    <div className={`flex h-full w-full items-center justify-center gap-1.5 rounded-md border border-dashed font-hand opacity-75 ${compact ? "px-1 text-xs" : "py-3.5"}`}
+    <div className={`flex h-full w-full items-center justify-center gap-1.5 rounded-md border border-dashed font-hand ${compact ? "px-1 text-xs opacity-90" : "py-3.5 opacity-75"}`}
       style={{ borderColor: color, color }}>
       <I size={compact ? 13 : 17} strokeWidth={1.75} className="shrink-0" /> <span className="truncate">{label}</span>{note && <span className="opacity-80">· {note}</span>}
     </div>
