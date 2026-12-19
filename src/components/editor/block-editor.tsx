@@ -9,15 +9,17 @@ import { musicEmbed } from "@/lib/actions";
 import { countdownTarget, soon } from "@/lib/blocks";
 import { val } from "@/lib/fields";
 import { imagine, uploadImage } from "@/lib/image.client";
-import { useUI } from "@/lib/locale";
+import { useLang, useUI } from "@/lib/locale";
 import { RSVP_CHANNELS, type Block, type BlockOf, type BoardItem, type Card } from "@/lib/model";
 import { pickPhoto } from "@/lib/native";
 import type { Focus } from "@/lib/suggest";
 import type { UIText } from "@/lib/ui";
+import { REPLY_TEXT } from "@/lib/ui-reply";
 import { parseWhen, whenTime } from "@/lib/when";
 import { imagePromptKey } from "../assistant";
 import { StampEditor } from "./stamp-editor";
 import { SketchButton } from "../sketch";
+import { Actions } from "../actions";
 import { Choice, Field, Switch } from "./field";
 
 type Setter<T extends Block["type"]> = (patch: Partial<BlockOf<T>>) => void;
@@ -38,7 +40,7 @@ export function BlockEditor({ b, set, card, limit, focus, looks }: Looks & { b: 
 }
 
 function BlockFields({ b, set, card, limit, focus, looks }: Looks & { b: Block; set: (patch: Partial<Block>) => void; card: Card; limit?: { chars: number; lines: number }; focus?: Focus }) {
-  const ui = useUI();
+  const ui = useUI(), lang = useLang();
   switch (b.type) {
     case "heading":
       return (
@@ -120,6 +122,8 @@ function BlockFields({ b, set, card, limit, focus, looks }: Looks & { b: Block; 
         </div>
       );
     }
+    case "reply":
+      return <p className="text-lg">{REPLY_TEXT[lang].block}</p>;
     case "agenda":
       return <AgendaEditor b={b} set={set} />;
     case "dress":
@@ -295,7 +299,7 @@ function DressEditor({ b, set }: { b: BlockOf<"dress">; set: Setter<"dress"> }) 
           ))}
         </ul>
       )}
-      <div className="flex flex-wrap gap-1.5">
+      <div className="grid grid-cols-2 gap-1.5">
         <SketchButton size="sm" disabled={full} onClick={() => add({ kind: "color", value: "#c9a26b" })}><Palette size={16} /> {ui.board.color}</SketchButton>
         <SketchButton size="sm" disabled={full} active={picking === "new"} onClick={() => setPicking(picking === "new" ? null : "new")}><Smile size={16} /> {ui.board.emoji}</SketchButton>
         <SketchButton size="sm" disabled={full} onClick={() => add({ kind: "text", value: "" })}><Type size={16} /> {ui.board.text}</SketchButton>
@@ -325,7 +329,8 @@ function ImageEditor({ b, set }: { b: BlockOf<"image">; set: Setter<"image"> }) 
       const src = await fn();
       if (src) set({ src });
     } catch (e) {
-      setErr((e as Error).message === "429" ? ui.limitReached : ui.error);
+      const why = (e as Error).message;
+      setErr(why === "today" ? ui.picturesToday : why === "429" ? ui.limitReached : ui.error);
     } finally {
       setBusy(null);
     }
@@ -348,17 +353,17 @@ function ImageEditor({ b, set }: { b: BlockOf<"image">; set: Setter<"image"> }) 
 
       <Field kind="url" label={ui.linkUrl} value={b.src} onChange={(src) => set({ src })} />
 
-      <div className="flex flex-wrap gap-2">
+      <Actions fill>
         <SketchButton disabled={!!busy} onClick={() => photo("camera")}><Camera size={18} /> {ui.camera}</SketchButton>
         <SketchButton disabled={!!busy} onClick={() => photo("gallery")}>
           {busy === "photo" ? <Loader2 className="animate-spin" size={18} /> : <ImageIcon size={18} />} {ui.gallery}
         </SketchButton>
-      </div>
+      </Actions>
 
       <div className="space-y-3 border-t border-dashed border-ink/15 pt-4">
         <Field kind="long" name={ui.describeLabel} value={prompt} onChange={setPrompt} placeholder={ui.describe} maxLength={400} />
         {prompt.trim() && <Choice label={ui.illustrationStyle} value={style} onChange={setStyle} options={STYLES.map((s) => [s, ui.styles[s]])} />}
-        <SketchButton tone="primary" disabled={!!busy || prompt.trim().length < 3} onClick={() => run("ai", () => imagine(prompt, style, b.shape))}>
+        <SketchButton tone="primary" className="w-full" disabled={!!busy || prompt.trim().length < 3} onClick={() => run("ai", () => imagine(prompt, style, b.shape))}>
           {busy === "ai" ? <Loader2 className="animate-spin" size={18} /> : <Wand2 size={18} />} {busy === "ai" ? ui.imagining : ui.imagine}
         </SketchButton>
       </div>

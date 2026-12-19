@@ -1,4 +1,5 @@
 import "server-only";
+import { picturesOf } from "./pictures";
 import { createHash } from "crypto";
 import { lookup } from "dns";
 import { isIP, type LookupFunction } from "net";
@@ -190,16 +191,16 @@ export async function ingestRemoteImage(raw: string): Promise<{ src: string; wid
   const size = imageSize(got.buf);
   if (best && size && Math.max(size.width, size.height) <= best.edge) return { src: `/api/file/${best.name}`, width: best.width, height: best.height };
   const name = `remote-${hash}.${EXT[got.type]}`;
-  const src = await saveImage(name, got.buf, got.type, copies.some((c) => c.name === name));
+  const src = await saveImage(name, got.buf, got.type, { replaces: copies.some((c) => c.name === name) });
   return { src, width: size?.width ?? 0, height: size?.height ?? 0 };
 }
 
 /**
  * Replace every remote picture on a letter with a copy we host, so guests and exports never depend
  * on another site's CORS or thumbnail size. A picture we can't copy is left as-is (the page still
- * tries it through /api/media) and reported.
+ * tries it through /api/media) and reported. `brought`: the names of the copies.
  */
-export async function copyCardImages(card: Card): Promise<{ card: Card; warnings: string[] }> {
+export async function copyCardImages(card: Card): Promise<{ card: Card; warnings: string[]; brought: string[] }> {
   const warnings: string[] = [];
   const copy = async (src: string, label: string) => {
     if (!/^https?:\/\//i.test(src) || isOwnImage(src)) return src;
@@ -240,5 +241,6 @@ export async function copyCardImages(card: Card): Promise<{ card: Card; warnings
     const src = await copy(stamp.image, "The stamp's picture");
     envelope = { blocks: { ...envelope.blocks, "front-tr": isOwnImage(src) ? { ...stamp, image: src } : { ...stamp, image: undefined, art: true } } };
   }
-  return { card: { ...card, blocks, ...(closure ? { closure } : {}), ...(lining ? { lining } : {}), ...(scratch ? { scratch } : {}), ...(envelope ? { envelope } : {}) }, warnings };
+  const had = new Set(picturesOf(card)), done = { ...card, blocks, ...(closure ? { closure } : {}), ...(lining ? { lining } : {}), ...(scratch ? { scratch } : {}), ...(envelope ? { envelope } : {}) };
+  return { card: done, warnings, brought: picturesOf(done).filter((n) => !had.has(n)) };
 }

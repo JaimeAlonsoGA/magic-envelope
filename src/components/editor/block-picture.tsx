@@ -1,4 +1,4 @@
-import { Gift, Link2, MapPin, Music, Shirt } from "lucide-react";
+import { Gift, Link2, Mail, MapPin, Music, Shirt } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { contrast, shade } from "@/lib/color";
 import type { BlockType } from "@/lib/model";
@@ -53,6 +53,7 @@ function Drawing({ type, s }: { type: BlockType; s: Resolved }) {
           ))}
         </span>
       );
+    case "reply": return <Stack><Mail size={24} strokeWidth={1.6} color={accent} /><Line w="40%" strong /></Stack>;
     case "dress": return <Stack><Shirt size={20} strokeWidth={1.75} color={accent} /><span className="flex gap-1">{[100, 60, 28].map((n) => <span key={n} className="h-2.5 w-2.5 rounded-[2px]" style={{ background: tint(n) }} />)}</span></Stack>;
     case "gift": return <Gift size={26} strokeWidth={1.6} color={accent} />;
     case "image":

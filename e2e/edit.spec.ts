@@ -25,12 +25,12 @@ test("edit by tapping, and undo it", async ({ page }) => {
 const GROUPS: [string, string[]][] = [
   ["Qué decir", ["Título", "Texto", "Firma", "Separador"]],
   ["Cuándo y dónde", ["Fecha", "Lugar", "Cuenta atrás", "Programa"]],
-  ["Invitados", ["Confirmación", "Vestimenta", "Regalos"]],
+  ["Invitados", ["Confirmación", "Responder", "Vestimenta", "Regalos"]],
   ["Imágenes y más", ["Imagen", "Música", "Enlace", "QR"]],
 ];
 
 for (const [kind, first] of [
-  ["letter", ["Firma", "Imagen", "Música", "Enlace"]],
+  ["letter", ["Firma", "Responder", "Imagen", "Música"]],
   ["event", ["Fecha", "Lugar", "Programa", "Enlace"]],
   ["launch", ["Firma", "Cuenta atrás", "Imagen", "Enlace"]],
   ["party", ["Fecha", "Lugar", "Vestimenta", "Imagen"]],

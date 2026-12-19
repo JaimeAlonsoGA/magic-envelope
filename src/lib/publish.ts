@@ -1,12 +1,17 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { changes, fingerprint, named, namesOf } from "./changes";
-import { getDraft, patchDraft } from "./drafts";
+import { activeTag } from "./account/here";
+import { browserHeader } from "./browser-id";
+import { changes, fingerprint, linked, namesOf } from "./changes";
+import { getDraft, patchDraft, picturesHere } from "./drafts";
+import { renewKey } from "./edit-key";
 import { haptic } from "./native";
 import type { Card } from "./model";
 
-export type PublishError = "offline" | "limit" | "pictures" | "long" | "failed";
+/** old: a new edit link was made somewhere else. signin: only its account opens it, and nobody is signed in. changed: another device changed it too; look first. */
+/** pictures, long: the letter doesn't fit (lib/letter-size.ts). */
+export type PublishError = "offline" | "limit" | "failed" | "signin" | "old" | "changed" | "pictures" | "long";
 class PublishFailure extends Error {
   constructor(readonly why: PublishError) { super(why); }
 }
@@ -15,25 +20,30 @@ class PublishFailure extends Error {
 const running = new Map<string, Promise<string>>();
 
 async function send(draftId: string): Promise<string> {
+  const as = getDraft(draftId)?.saved?.as;
+  if (as && as === activeTag() && navigator.onLine && (await (await import("./account/sync")).freshen(draftId)) === "changed") throw new PublishFailure("changed");
   const d = getDraft(draftId);
   if (!d) throw new PublishFailure("failed");
   if (!navigator.onLine) throw new PublishFailure("offline");
-  const guests = named(d.guests).map(({ id, name }) => ({ id, name: name.trim() }));
+  const guests = linked(d.guests, d.publishedGuests).map(({ id, name }) => ({ id, name: name.trim() }));
   const r = await fetch("/api/publish", {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ card: d.card, id: d.publishedId, key: d.editKey, guests }),
+    headers: { "content-type": "application/json", ...browserHeader() },
+    // a picture this letter stops showing stays if another draft here has it
+    body: JSON.stringify({ card: d.card, id: d.publishedId, key: d.editKey, guests, ...(d.publishedId ? { keep: [...picturesHere((x) => x.id !== draftId)].slice(0, 500) } : {}) }),
   }).catch(() => { throw new PublishFailure(navigator.onLine ? "failed" : "offline"); });
   if (!r.ok) {
-    const why = (await r.json().catch(() => null))?.error; // what doesn't fit, so it can be put right
-    throw new PublishFailure(r.status === 429 ? "limit" : why === "pictures" || why === "long" ? why : "failed");
+    const why = r.status === 400 || r.status === 403 ? ((await r.json().catch(() => null)) as { error?: string } | null)?.error : "";
+    // it was this device that asked for the new one, and never heard back
+    if (why === "old" && d.nextKey && (await renewKey(draftId)) === true) return send(draftId);
+    throw new PublishFailure(r.status === 429 ? "limit" : r.status === 401 ? "signin" : why === "pictures" || why === "long" || why === "old" ? why : "failed");
   }
-  const { id, key, card } = (await r.json()) as { id: string; key: string; card?: Card };
+  const { id, key, card } = (await r.json()) as { id: string; key?: string; card?: Card };
   // the server may have stored its own copy of the pictures; take it unless the host kept editing meanwhile
   const same = getDraft(draftId)?.card === d.card;
   const now = same && card ? card : d.card;
   patchDraft(draftId, {
-    publishedId: id, editKey: key, publishedAt: Date.now(), publishedCard: fingerprint(now), publishedGuests: namesOf(d.guests), rsvpNew: undefined,
+    publishedId: id, ...(key ? { editKey: key } : {}), publishedAt: Date.now(), publishedCard: fingerprint(now), publishedGuests: namesOf(d.guests, d.publishedGuests), rsvpNew: undefined,
     ...(same && card ? { card } : {}),
   }, false);
   return id;

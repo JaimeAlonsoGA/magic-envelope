@@ -10,7 +10,7 @@ type Guest = {
   /** The sealed envelope: its label on the front (one tap turns it over), and the hint under it on each side. */
   turn: string; admit: string; share: string; copied: string; print: string;
   calendar: string; map: string; attending: string; notAttending: string; maybe: string; deadline: string;
-  days: string; hours: string; minutes: string; seconds: string; scan: string; makeYourOwn: string; today: string;
+  days: string; hours: string; minutes: string; seconds: string; scan: string; makeYourOwn: string; report: string; today: string;
   /** One tap after the letter is open. Stars rate the app, not the host. */
   rate: string; rated: string; stars: (n: number) => string;
   friend: string; // default {name} when there's no guest
@@ -29,7 +29,7 @@ type Guest = {
   /** Answering on the letter: who it is (shared link only), how it went, and messaging the host as an extra. */
   rsvp: {
     ask: string; name: string; needName: string; saving: string; saved: string; change: string;
-    failed: string; retry: string; message: (via: string) => string; email: string; demo: string;
+    failed: string; full: string; retry: string; message: (via: string) => string; email: string; demo: string;
   };
 };
 export type Dict = {
@@ -48,10 +48,10 @@ const es: Dict = {
     to: "Para", open: "Abrir", turn: "Dar la vuelta al sobre", admit: "Entrada", share: "Compartir", copied: "¡Copiado!", print: "Descargar",
     calendar: "Añadir al calendario", map: "Cómo llegar", attending: "Allí estaré", notAttending: "No podré", maybe: "Quizás",
     deadline: "Responde antes del", days: "días", hours: "horas", minutes: "min", seconds: "seg", scan: "Escanéame",
-    makeYourOwn: "Crea la tuya", today: "¡Es hoy!",
+    makeYourOwn: "Crea la tuya", report: "Denunciar", today: "¡Es hoy!",
     rate: "¿Te gusta?", rated: "Gracias.", stars: (n) => `${n} de 5`,
     friend: "Querido Invitado", mapFrame: "Mapa", musicFrame: "Reproductor de música", rsvpFlat: "Confirma tu asistencia",
-    rsvp: { ask: "¿Vienes?", name: "Tu nombre", needName: "Escribe tu nombre.", saving: "Enviando…", saved: "¡Gracias! Ha llegado.", change: "Cambiar respuesta", failed: "No ha llegado. Revisa tu conexión.", retry: "Intentar otra vez", message: (via) => `Escribir también por ${via}`, email: "email", demo: "Vista previa: no se guarda nada." },
+    rsvp: { ask: "¿Vienes?", name: "Tu nombre", needName: "Escribe tu nombre.", saving: "Enviando…", saved: "¡Gracias! Ha llegado.", change: "Cambiar respuesta", failed: "No ha llegado. Revisa tu conexión.", full: "Este enlace ya no admite más respuestas. Pide el tuyo a quien te invita.", retry: "Intentar otra vez", message: (via) => `Escribir también por ${via}`, email: "email", demo: "Vista previa: no se guarda nada." },
     reply: { thanks: (h?: string) => (h ? `¡Gracias por la invitación, ${h}!` : "¡Gracias por la invitación!"), yes: "Allí estaré.", maybe: "Puede que vaya; te lo confirmo pronto.", no: "Por desgracia, no podré ir." },
     mail: {
       forYou: "Una carta para ti",
@@ -73,10 +73,10 @@ const en: Dict = {
     to: "To", open: "Open", turn: "Turn the envelope over", admit: "Admit one", share: "Share", copied: "Copied!", print: "Download",
     calendar: "Add to calendar", map: "Directions", attending: "I'll be there", notAttending: "Can't make it", maybe: "Maybe",
     deadline: "Please reply by", days: "days", hours: "hours", minutes: "min", seconds: "sec", scan: "Scan me",
-    makeYourOwn: "Make your own", today: "It's today!",
+    makeYourOwn: "Make your own", report: "Report", today: "It's today!",
     rate: "Like it?", rated: "Thank you.", stars: (n) => `${n} of 5`,
     friend: "Dear Guest", mapFrame: "Map", musicFrame: "Music player", rsvpFlat: "Please RSVP",
-    rsvp: { ask: "Are you coming?", name: "Your name", needName: "Write your name.", saving: "Sending…", saved: "Thank you! It arrived.", change: "Change reply", failed: "It didn't arrive. Check your connection.", retry: "Try again", message: (via) => `Send a message by ${via} too`, email: "email", demo: "Preview: nothing was saved." },
+    rsvp: { ask: "Are you coming?", name: "Your name", needName: "Write your name.", saving: "Sending…", saved: "Thank you! It arrived.", change: "Change reply", failed: "It didn't arrive. Check your connection.", full: "This link can't take any more replies. Ask your host for one of your own.", retry: "Try again", message: (via) => `Send a message by ${via} too`, email: "email", demo: "Preview: nothing was saved." },
     reply: { thanks: (h?: string) => (h ? `Thanks for inviting me, ${h}!` : "Thanks for the invitation!"), yes: "I'll be there.", maybe: "I might make it — I'll let you know soon.", no: "Sadly, I can't make it." },
     mail: {
       forYou: "A letter for you",
@@ -98,10 +98,10 @@ const fr: Dict = {
     to: "Pour", open: "Ouvrir", turn: "Retourner l'enveloppe", admit: "Entrée", share: "Partager", copied: "Copié !", print: "Télécharger",
     calendar: "Ajouter au calendrier", map: "Itinéraire", attending: "J'y serai", notAttending: "Je ne pourrai pas", maybe: "Peut-être",
     deadline: "Répondez avant le", days: "jours", hours: "heures", minutes: "min", seconds: "s", scan: "Scannez-moi",
-    makeYourOwn: "Créez la vôtre", today: "C'est aujourd'hui !",
+    makeYourOwn: "Créez la vôtre", report: "Signaler", today: "C'est aujourd'hui !",
     rate: "Ça vous plaît ?", rated: "Merci.", stars: (n) => `${n} sur 5`,
     friend: "Cher Invité", mapFrame: "Carte", musicFrame: "Lecteur de musique", rsvpFlat: "Merci de confirmer",
-    rsvp: { ask: "Tu viens ?", name: "Ton nom", needName: "Écrivez votre nom.", saving: "Envoi…", saved: "Merci ! C'est bien arrivé.", change: "Changer de réponse", failed: "Ce n'est pas arrivé. Vérifiez votre connexion.", retry: "Réessayer", message: (via) => `Écrire aussi par ${via}`, email: "e-mail", demo: "Aperçu : rien n'est enregistré." },
+    rsvp: { ask: "Tu viens ?", name: "Ton nom", needName: "Écrivez votre nom.", saving: "Envoi…", saved: "Merci ! C'est bien arrivé.", change: "Changer de réponse", failed: "Ce n'est pas arrivé. Vérifiez votre connexion.", full: "Ce lien n'accepte plus de réponses. Demandez le vôtre à la personne qui vous invite.", retry: "Réessayer", message: (via) => `Écrire aussi par ${via}`, email: "e-mail", demo: "Aperçu : rien n'est enregistré." },
     reply: { thanks: (h?: string) => (h ? `Merci pour l’invitation, ${h} !` : "Merci pour l’invitation !"), yes: "Je serai là.", maybe: "Je viendrai peut-être, je te confirme bientôt.", no: "Malheureusement, je ne pourrai pas venir." },
     mail: {
       forYou: "Une lettre pour toi",
@@ -123,10 +123,10 @@ const pt: Dict = {
     to: "Para", open: "Abrir", turn: "Virar o envelope", admit: "Ingresso", share: "Compartilhar", copied: "Copiado!", print: "Baixar",
     calendar: "Adicionar à agenda", map: "Como chegar", attending: "Estarei lá", notAttending: "Não poderei", maybe: "Talvez",
     deadline: "Responda até", days: "dias", hours: "horas", minutes: "min", seconds: "seg", scan: "Escaneie",
-    makeYourOwn: "Crie o seu", today: "É hoje!",
+    makeYourOwn: "Crie o seu", report: "Denunciar", today: "É hoje!",
     rate: "Gostou?", rated: "Obrigado.", stars: (n) => `${n} de 5`,
     friend: "Querido Convidado", mapFrame: "Mapa", musicFrame: "Player de música", rsvpFlat: "Confirme presença",
-    rsvp: { ask: "Você vem?", name: "Seu nome", needName: "Escreva seu nome.", saving: "Enviando…", saved: "Obrigado! Chegou.", change: "Mudar resposta", failed: "Não chegou. Confira sua conexão.", retry: "Tentar de novo", message: (via) => `Escrever também por ${via}`, email: "e-mail", demo: "Prévia: nada foi salvo." },
+    rsvp: { ask: "Você vem?", name: "Seu nome", needName: "Escreva seu nome.", saving: "Enviando…", saved: "Obrigado! Chegou.", change: "Mudar resposta", failed: "Não chegou. Confira sua conexão.", full: "Este link não aceita mais respostas. Peça o seu a quem convidou você.", retry: "Tentar de novo", message: (via) => `Escrever também por ${via}`, email: "e-mail", demo: "Prévia: nada foi salvo." },
     reply: { thanks: (h?: string) => (h ? `Obrigado pelo convite, ${h}!` : "Obrigado pelo convite!"), yes: "Estarei lá.", maybe: "Talvez eu vá — te confirmo em breve.", no: "Infelizmente, não vou poder ir." },
     mail: {
       forYou: "Uma carta para você",
@@ -148,10 +148,10 @@ const it: Dict = {
     to: "Per", open: "Apri", turn: "Gira la busta", admit: "Ingresso", share: "Condividi", copied: "Copiato!", print: "Scarica",
     calendar: "Aggiungi al calendario", map: "Indicazioni", attending: "Ci sarò", notAttending: "Non potrò", maybe: "Forse",
     deadline: "Rispondi entro il", days: "giorni", hours: "ore", minutes: "min", seconds: "sec", scan: "Scansionami",
-    makeYourOwn: "Crea il tuo", today: "È oggi!",
+    makeYourOwn: "Crea il tuo", report: "Segnala", today: "È oggi!",
     rate: "Ti piace?", rated: "Grazie.", stars: (n) => `${n} su 5`,
     friend: "Caro Ospite", mapFrame: "Mappa", musicFrame: "Lettore musicale", rsvpFlat: "Conferma la tua presenza",
-    rsvp: { ask: "Vieni?", name: "Il tuo nome", needName: "Scrivi il tuo nome.", saving: "Invio…", saved: "Grazie! È arrivata.", change: "Cambia risposta", failed: "Non è arrivata. Controlla la connessione.", retry: "Riprova", message: (via) => `Scrivi anche con ${via}`, email: "email", demo: "Anteprima: niente viene salvato." },
+    rsvp: { ask: "Vieni?", name: "Il tuo nome", needName: "Scrivi il tuo nome.", saving: "Invio…", saved: "Grazie! È arrivata.", change: "Cambia risposta", failed: "Non è arrivata. Controlla la connessione.", full: "Questo link non accetta altre risposte. Chiedi il tuo a chi ti invita.", retry: "Riprova", message: (via) => `Scrivi anche con ${via}`, email: "email", demo: "Anteprima: niente viene salvato." },
     reply: { thanks: (h?: string) => (h ? `Grazie per l’invito, ${h}!` : "Grazie per l’invito!"), yes: "Ci sarò.", maybe: "Forse riesco a venire, ti confermo presto.", no: "Purtroppo non riesco a esserci." },
     mail: {
       forYou: "Una lettera per te",
@@ -173,10 +173,10 @@ const de: Dict = {
     to: "An", open: "Öffnen", turn: "Umschlag umdrehen", admit: "Eintritt", share: "Teilen", copied: "Kopiert!", print: "Herunterladen",
     calendar: "Zum Kalender", map: "Route", attending: "Ich komme", notAttending: "Ich kann nicht", maybe: "Vielleicht",
     deadline: "Bitte antworte bis", days: "Tage", hours: "Std", minutes: "Min", seconds: "Sek", scan: "Scan mich",
-    makeYourOwn: "Eigene erstellen", today: "Heute ist es so weit!",
+    makeYourOwn: "Eigene erstellen", report: "Melden", today: "Heute ist es so weit!",
     rate: "Gefällt’s dir?", rated: "Danke.", stars: (n) => `${n} von 5`,
     friend: "Lieber Gast", mapFrame: "Karte", musicFrame: "Musikplayer", rsvpFlat: "Bitte gib Bescheid",
-    rsvp: { ask: "Kommst du?", name: "Dein Name", needName: "Schreib deinen Namen.", saving: "Wird gesendet…", saved: "Danke! Ist angekommen.", change: "Antwort ändern", failed: "Nicht angekommen. Prüfe deine Verbindung.", retry: "Noch einmal versuchen", message: (via) => `Auch per ${via} schreiben`, email: "E-Mail", demo: "Vorschau: Nichts wird gespeichert." },
+    rsvp: { ask: "Kommst du?", name: "Dein Name", needName: "Schreib deinen Namen.", saving: "Wird gesendet…", saved: "Danke! Ist angekommen.", change: "Antwort ändern", failed: "Nicht angekommen. Prüfe deine Verbindung.", full: "Dieser Link nimmt keine Antworten mehr an. Bitte deinen Gastgeber um einen eigenen.", retry: "Noch einmal versuchen", message: (via) => `Auch per ${via} schreiben`, email: "E-Mail", demo: "Vorschau: Nichts wird gespeichert." },
     reply: { thanks: (h?: string) => (h ? `Danke für die Einladung, ${h}!` : "Danke für die Einladung!"), yes: "Ich bin dabei.", maybe: "Vielleicht schaffe ich es – ich sage dir bald Bescheid.", no: "Leider kann ich nicht kommen." },
     mail: {
       forYou: "Ein Brief für dich",

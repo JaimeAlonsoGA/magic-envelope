@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Download, PenLine, Share2, Sparkles, Star } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { cardTitle } from "@/lib/blocks";
 import { backdrop } from "@/lib/backdrop";
 import { cardStyle, envelopeOf } from "@/lib/envelope";
@@ -12,6 +12,7 @@ import { homePath } from "@/lib/paths";
 import type { Card } from "@/lib/model";
 import { hasFront } from "@/lib/mail";
 import { share } from "@/lib/native";
+import { tellOpened } from "@/lib/replying";
 import { Keepsake } from "../closure/keepsake";
 import { useClosure } from "../closure/use-closure";
 import { useDrawn } from "../closure/use-drawn";
@@ -60,7 +61,7 @@ const fall = bezier(0.5, 0, 0.85, 0.55); // the envelope going away: gathers spe
 const span = (t: number, a: number, b: number, e: (x: number) => number) => e(Math.min(1, Math.max(0, (t - a) / (b - a))));
 
 /** `wait`: the flap stays open this long before the letter moves, for a lining worth seeing. */
-function playOpening(envelope: HTMLElement, sheet: HTMLElement, wait = 0): Animation[] {
+export function playOpening(envelope: HTMLElement, sheet: HTMLElement, wait = 0): Animation[] {
   const pieces = [...envelope.querySelectorAll<HTMLElement>("[data-env-piece]")];
   const flap = envelope.querySelector<HTMLElement>("[data-env-flap]")!;
   const hinge = envelope.querySelector<HTMLElement>("[data-env-hinge]")!;
@@ -152,7 +153,7 @@ function letGo(envelope: HTMLElement, lift: Animation) {
 }
 
 /** Guest experience: sealed envelope → opens → the letter comes out of it into its place, with live actions. */
-/** `bare`: no footer (the preview page brings its own controls). */
+/** `bare`: no footer (the preview page brings its own controls). `tools`: these instead, for letters that answer others. */
 /** A guest who liked this letter starts at the home page, in the letter's language. */
 const makeYourOwn = (card: Card) => homePath(card.lang);
 
@@ -198,7 +199,7 @@ function GuestRate({ g }: { g: ReturnType<typeof t>["guest"] }) {
   );
 }
 
-export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, bare = false, rsvpKey }: { card: Card; guestName?: string; shareUrl: string; print?: boolean; ownerHref?: string; bare?: boolean; rsvpKey?: RsvpKey }) {
+export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, bare = false, rsvpKey, tools }: { card: Card; guestName?: string; shareUrl: string; print?: boolean; ownerHref?: string; bare?: boolean; rsvpKey?: RsvpKey; tools?: ReactNode }) {
   // sealed: letter hidden · ready: the letter waits in the pocket, behind the closed flap · opening · open
   const [phase, setPhase] = useState<"sealed" | "ready" | "opening" | "open">(print ? "open" : "sealed");
   const [envelope, setEnvelope] = useState<HTMLDivElement | null>(null);
@@ -246,6 +247,7 @@ export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, ba
   const open = () => {
     if (phase !== "ready") return;
     setPhase("opening");
+    if (rsvpKey) tellOpened({ id: rsvpKey.id, g: rsvpKey.g }); // here and nowhere else: a page that only loads tells nothing
     closure.takeOff(() => {
       const list = anims.current;
       if (envelope && flap.current) letGo(envelope, flap.current);
@@ -307,12 +309,17 @@ export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, ba
         </div>
         {!bare && <footer inert={phase !== "open"} className={`no-print mx-auto mt-10 flex max-w-[36rem] flex-wrap items-center justify-center gap-2 transition-opacity duration-300 ${phase === "open" ? "" : "opacity-0"}`}
           style={{ color: behind.ink, "--ink": behind.ink, "--violet": behind.ink, "--violet-soft": `color-mix(in srgb, ${behind.ink} 24%, transparent)` } as React.CSSProperties}>
-          {!ownerHref && <GuestRate g={g} />}
+          {tools ?? <>{!ownerHref && <GuestRate g={g} />}
           <SketchButton size="icon" onClick={onShare} aria-label={g.share}>{copied ? <Check size={18} /> : <Share2 size={18} />}</SketchButton>
           {rsvpKey && <SketchLink file href={`/api/v1/letters/${rsvpKey.id}/image?download=1${rsvpKey.g ? `&g=${rsvpKey.g}` : ""}`} size="icon" aria-label={g.print}><Download size={18} /></SketchLink>}
           {ownerHref
             ? <SketchLink href={ownerHref} tone="primary"><PenLine size={18} /> {ui.edit}</SketchLink>
             : <SketchLink href={makeYourOwn(card)} tone="primary"><Sparkles size={18} /> {g.makeYourOwn}</SketchLink>}
+          {rsvpKey && !ownerHref && (
+            <div className="mt-3 w-full text-center">
+              <a href={`/report?c=${rsvpKey.id}&l=${card.lang}`} rel="nofollow" className="inline-flex min-h-11 items-center px-3 text-sm opacity-70 underline-offset-4 hover:underline hover:opacity-100 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-current">{g.report}</a>
+            </div>
+          )}</>}
         </footer>}
       </div>
     </main>

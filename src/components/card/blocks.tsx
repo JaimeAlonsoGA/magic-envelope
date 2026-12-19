@@ -20,7 +20,9 @@ import { SHAPE, type Resolved } from "@/lib/styles";
 import { fallbackName, splitName } from "@/lib/personalize";
 import { whenTime } from "@/lib/when";
 import { Stamp } from "../craft";
+import { ReplyBlock } from "../reply/reply-block";
 import { Placeholder } from "../selectable";
+import { Actions } from "../actions";
 import { RsvpForm, type RsvpKey } from "./rsvp";
 
 export type Ctx = {
@@ -98,18 +100,18 @@ function Framed({ ctx, className = "", children }: { ctx: Ctx; className?: strin
 }
 
 const actionLook = (ctx: Ctx) => ({
-  className: `inline-flex min-h-11 items-center gap-2 px-5 py-1.5 text-[calc(.95rem*var(--c-body-scale))] transition-[background-color,transform,box-shadow,filter] duration-150
+  className: `inline-flex min-h-11 max-w-full items-center justify-center gap-2 break-words text-center leading-tight [&>svg]:shrink-0 px-5 py-1.5 text-[calc(.95rem*var(--c-body-scale))] transition-[background-color,transform,box-shadow,filter] duration-150
     active:scale-[.97] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-4 ${SHAPE[ctx.style.shape].action}`,
   style: { fontFamily: "var(--c-body)" },
 });
 
-/** Guest action (calendar, directions, RSVP…). Link when `href`, button otherwise. */
+/** Guest action (calendar, directions, RSVP…). Link when `href`, button otherwise. All of the letter's are equally wide. */
 function Action({ ctx, href, onClick, children }: { ctx: Ctx; href?: string; onClick?: (e?: MouseEvent<HTMLAnchorElement>) => void; children: ReactNode }) {
   // https stays in the browser. mailto/sms are only the phone fallback, so they must not open a blank tab.
   const web = !!href && /^https?:/i.test(href);
   const { className: cls, style: font } = actionLook(ctx);
-  if (href) return <a href={href} {...(web ? { target: "_blank", rel: "noopener noreferrer" } : {})} className={cls} style={font} onClick={(e) => { haptic(); onClick?.(e); }}>{children}</a>;
-  return <button type="button" className={cls} style={font} onClick={() => { haptic(); onClick?.(); }}>{children}</button>;
+  if (href) return <Actions column><a href={href} {...(web ? { target: "_blank", rel: "noopener noreferrer" } : {})} className={cls} style={font} onClick={(e) => { haptic(); onClick?.(e); }}>{children}</a></Actions>;
+  return <Actions column><button type="button" className={cls} style={font} onClick={() => { haptic(); onClick?.(); }}>{children}</button></Actions>;
 }
 
 const Body = ({ children, className = "", italic = false }: { children: ReactNode; className?: string; italic?: boolean }) => (
@@ -154,10 +156,12 @@ export function RenderBlock({ b, ctx, ghost }: { b: Block; ctx: Ctx; ghost?: boo
             {b.label.trim() && <span><Glyphs text={b.label.trim()} flat={ctx.flat} /> ·</span>}<span className="opacity-80">{hostOf(href)}{new URL(href).pathname.replace(/\/$/, "")}</span>
           </p>
         );
-      return <div className="text-center"><Action ctx={ctx} href={href}><LIcon size={17} />{b.label.trim() ? <Glyphs text={b.label.trim()} flat={ctx.flat} /> : hostOf(href)}</Action></div>;
+      return <Action ctx={ctx} href={href}><LIcon size={17} /><span className="min-w-0">{b.label.trim() ? <Glyphs text={b.label.trim()} flat={ctx.flat} /> : hostOf(href)}</span></Action>;
     }
     case "qr": return <Qr b={b} ctx={ctx} />;
     case "rsvp": return <Rsvp b={b} ctx={ctx} />;
+    case "reply":
+      return <ReplyBlock card={ctx.card} guestName={ctx.guestName} link={ctx.rsvpKey && { id: ctx.rsvpKey.id, g: ctx.rsvpKey.g }} open={!ctx.rsvpKey || !!ctx.rsvpKey.replies} action={actionLook(ctx)} />;
     case "agenda": return <Agenda b={b} flat={ctx.flat} />;
     case "dress": return <Dress b={b} flat={ctx.flat} />;
     case "gift": {
@@ -170,7 +174,7 @@ export function RenderBlock({ b, ctx, ghost }: { b: Block; ctx: Ctx; ghost?: boo
             ? <CopyLine value={b.iban.trim()} label={t(ctx.card.lang).guest.copied} />
             : <p className="break-all font-mono text-sm">{b.iban.trim()}</p>)}
           {href && (live(ctx, b)
-            ? <div><Action ctx={ctx} href={href}><Gift size={16} />{hostOf(href)}</Action></div>
+            ? <div><Action ctx={ctx} href={href}><Gift size={16} /><span className="min-w-0">{hostOf(href)}</span></Action></div>
             : <p className="text-sm opacity-80">{hostOf(href)}</p>)}
         </div>
       );

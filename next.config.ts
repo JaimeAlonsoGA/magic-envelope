@@ -8,7 +8,8 @@ const nextConfig: NextConfig = {
   // Chromium stays out of the server bundle so the binary is traced as a file, and only into the
   // two routes that render a letter. A broader include put the ~70MB binary on the shared function
   // that also serves .well-known, the API, and the link preview (about 160MB, twice per deployment).
-  serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core"],
+  // PGlite finds its own files next to its code; it is only for development and tests.
+  serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core", "@electric-sql/pglite"],
   compiler: {
     // Turbopack writes route traces and skips outputFileTracingIncludes. The Vercel adapter then
     // reads those traces, so the patch has to land in this hook.
@@ -35,11 +36,18 @@ const nextConfig: NextConfig = {
       "./node_modules/.pnpm/puppeteer-core@*/**",
     ],
     // local letters and uploads; production reads Blob. Never ship a dev .data directory.
-    "*": ["./.data/**"],
+    "*": ["./.data/**", "./node_modules/@electric-sql/**", "./node_modules/.pnpm/@electric-sql+pglite@*/**"],
   },
   async headers() {
-    // pictures of letters are as private as the letters: search engines don't list them
-    return ["/api/file/:name", "/api/media", "/api/v1/letters/:id/image", "/c/:id/preview.png"].map((source) => ({ source, headers: [{ key: "X-Robots-Tag", value: "noindex" }] }));
+    // Only what can't break a page: where scripts may come from needs a nonce or a list of its own (see README).
+    const policy = (value: string) => [{ key: "Content-Security-Policy", value }];
+    return [
+      { source: "/:path*", headers: [...policy("object-src 'none'; base-uri 'self'; form-action 'self'"), { key: "X-Content-Type-Options", value: "nosniff" }] },
+      // nobody can put our buttons (delete everything, send) under theirs. A letter can be shown inside another site.
+      { source: "/:path((?!c/).*)", headers: policy("object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'") },
+      // pictures of letters are as private as the letters: search engines don't list them
+      ...["/api/file/:name", "/api/media", "/api/v1/letters/:id/image", "/c/:id/preview.png"].map((source) => ({ source, headers: [{ key: "X-Robots-Tag", value: "noindex" }] })),
+    ];
   },
   async redirects() {
     // link previews moved to a route that can read the guest (?g=)

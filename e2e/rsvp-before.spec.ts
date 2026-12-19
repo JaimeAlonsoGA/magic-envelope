@@ -45,6 +45,7 @@ for (const [name, to] of [
     await openEnvelope(page);
     await yes(page).click();
     await saved(page);
+    await expect(page.getByRole("button", { name: "Añadir una nota" })).toHaveCount(0); // they can write it in the message
     const urls = await opened(page);
     expect(urls).toHaveLength(1);
     expect(urls[0]).toMatch(to);

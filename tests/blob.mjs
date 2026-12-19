@@ -4,6 +4,9 @@ import { randomUUID } from "node:crypto";
 
 export class BlobPreconditionFailedError extends Error {}
 export const blobs = new Map();
+/** Set it to make the store fail for some names. */
+export const broken = { on: null };
+const check = (names) => { if (broken.on && [names].flat().some((n) => broken.on(n))) throw new Error("store down"); };
 const wait = () => new Promise((ok) => setTimeout(ok, Math.random() * 6));
 const bytes = async (b) => new Uint8Array(await new Response(b).arrayBuffer());
 
@@ -13,6 +16,7 @@ export async function get(name) {
   return b ? { statusCode: 200, stream: new Response(b.body).body, blob: { etag: `W/${b.etag}`, pathname: name } } : null;
 }
 export async function put(name, body, { ifMatch, allowOverwrite } = {}) {
+  check(name);
   const data = await bytes(body);
   await wait();
   const now = blobs.get(name);
@@ -22,6 +26,7 @@ export async function put(name, body, { ifMatch, allowOverwrite } = {}) {
   return { pathname: name };
 }
 export async function del(names, { ifMatch } = {}) {
+  check(names);
   await wait();
   if (ifMatch && blobs.get(names)?.etag !== ifMatch) throw new BlobPreconditionFailedError("precondition");
   for (const n of [names].flat()) blobs.delete(n);

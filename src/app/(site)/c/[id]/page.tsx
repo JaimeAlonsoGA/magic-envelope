@@ -7,6 +7,7 @@ import { cardTitle } from "@/lib/blocks";
 import { cardStyle } from "@/lib/envelope";
 import { t } from "@/lib/i18n";
 import { envelopeLine } from "@/lib/mail";
+import { repliesOn } from "@/lib/replies.server";
 import { SITE_URL } from "@/lib/site";
 import { loadPublished } from "@/lib/store.server";
 
@@ -18,14 +19,14 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/c/[
   if (!data) return {};
   const { id } = await params;
   const g = guestParam((await searchParams).g);
-  const { card, guestName } = data;
+  const { card, guestName, guestId } = data;
   const to = envelopeLine(card, guestName);
   const title = cardTitle(card, guestName);
   const description = `✉ ${to || t(card.lang).guest.mail.forYou}`;
   // the link's own preview: this guest's envelope, not the site's
   // `v` is the letter's revision, so a chat that cached a failed or stale preview fetches this one.
   const q = new URLSearchParams();
-  if (guestName && g) q.set("g", g);
+  if (guestId && g) q.set("g", g);
   if (data.updatedAt) q.set("v", String(data.updatedAt));
   const qs = q.toString();
   const image = { url: `${SITE_URL}/c/${id}/preview.png${qs ? `?${qs}` : ""}`, type: "image/png", width: 1200, height: 630, alt: to || title };
@@ -33,7 +34,7 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/c/[
     title,
     description,
     robots: { index: false, follow: false }, // invitations are private-by-link
-    openGraph: { type: "website", title, description, url: `${SITE_URL}/c/${id}${guestName && g ? `?g=${g}` : ""}`, siteName: "Magic Envelope", locale: card.lang, images: [image] },
+    openGraph: { type: "website", title, description, url: `${SITE_URL}/c/${id}${guestId ? `?g=${g}` : ""}`, siteName: "Magic Envelope", locale: card.lang, images: [image] },
     twitter: { card: "summary_large_image", title, description, images: [image.url] },
   };
 }
@@ -51,6 +52,6 @@ export default async function CardPage({ params, searchParams }: PageProps<"/c/[
   const g = guestParam(sp.g);
   const data = await get(id, g);
   if (!data) notFound();
-  const shareUrl = `${SITE_URL}/c/${id}${data.guestName ? `?g=${g}` : ""}`;
-  return <div lang={data.card.lang}><Reveal card={data.card} guestName={data.guestName} shareUrl={shareUrl} print={sp.print === "1"} rsvpKey={{ id, g: data.guestName ? g : undefined, messagesHost: data.messagesHost }} /></div>;
+  const shareUrl = `${SITE_URL}/c/${id}${data.guestId ? `?g=${g}` : ""}`;
+  return <div lang={data.card.lang}><Reveal card={data.card} guestName={data.guestName} shareUrl={shareUrl} print={sp.print === "1"} rsvpKey={{ id, g: data.guestId, messagesHost: data.messagesHost, replies: repliesOn() && !data.closed }} /></div>;
 }

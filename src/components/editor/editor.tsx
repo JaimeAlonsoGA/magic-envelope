@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { BLOCK_ICON, addBlock, hasContent, listTitle, newBlock } from "@/lib/blocks";
+import { useSaving } from "@/lib/account/client";
 import { changes } from "@/lib/changes";
 import { exampleGuest, useDraft } from "@/lib/drafts";
 import { envelopeOf } from "@/lib/envelope";
@@ -15,6 +16,7 @@ import { haptic } from "@/lib/native";
 import { usePublish } from "@/lib/publish";
 import { homePath } from "@/lib/paths";
 import { suggestions, type Focus } from "@/lib/suggest";
+import { TwinNote } from "../account/notes";
 import { AssistantNote } from "../assistant";
 import { CardView } from "../card/card-view";
 import { EnvelopeFlip } from "../craft";
@@ -36,6 +38,7 @@ type Canvas = "letter" | "envelope";
 
 export function Editor({ id }: { id: string }) {
   const hydrated = useHydrated();
+  useSaving();
   const [draft, save] = useDraft(id);
   if (!hydrated) return <div className="min-h-dvh" aria-busy />;
   if (!draft) return <NoDraft />;
@@ -150,9 +153,10 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
     if (inviting) go("edit");
   };
   const runUpdate = () => { setUpdate(null); pub.ensure().then(() => { setUpdate("done"); haptic("success"); }, () => setUpdate("failed")); };
-  const status = behind
+  const current = behind
     ? <Behind rsvpNew={draft.rsvpNew} busy={pub.busy} error={update === "failed" ? errorText(pub.error) : null} onUpdate={runUpdate} />
     : update === "done" ? <p role="status" className="text-base text-muted">{t.updated}</p> : null;
+  const status = draft.twin ? <div className="space-y-2"><TwinNote draft={draft} />{current}</div> : current;
 
   // with nothing selected, a wide panel offers the styles; an empty letter always offers what to add
   const idle: Panel = card.blocks.length === 0 && (wide || canvas === "letter") ? "add" : wide ? "theme" : null;

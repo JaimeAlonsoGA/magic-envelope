@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { expect, test as base, type Page } from "@playwright/test";
 
 /** Each test comes from its own address, so the API's hourly limits never mix them up. */
@@ -18,7 +20,7 @@ export const test = base.extend({
       c.write = async (items) => { await write(items); w.copied = await (await items[0].getType("text/plain")).text(); };
     });
     // the headers above would break the map's own requests, and no test needs the outside world
-    await context.route((u) => u.hostname !== "localhost", (r) => r.abort());
+    await context.route((u) => !["localhost", "127.0.0.1"].includes(u.hostname), (r) => r.abort());
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await provide(page);
@@ -75,4 +77,16 @@ export async function publish(page: Page, card: object, guests: object[] = []) {
   const r = await page.request.post("/api/publish", { data: { card, guests } });
   expect(r.ok(), `${r.status()} ${r.ok() ? "" : await r.text()}`).toBe(true);
   return (await r.json()) as { id: string; key: string };
+}
+
+/** No accessibility problems that a scan can find, on what's on screen now. */
+export async function axe(page: Page) {
+  await page.evaluate(() => scrollTo(0, 0)); // or the top bar covers whatever happens to be under it
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  if (!(await page.evaluate(() => "axe" in window))) await page.evaluate(readFileSync(createRequire(__filename).resolve("axe-core/axe.min.js"), "utf8"));
+  const found = await page.evaluate(async () => {
+    const r = await (window as unknown as { axe: { run: (on: Document, o: object) => Promise<{ violations: { id: string; nodes: { html: string; failureSummary?: string }[] }[] }> } }).axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] });
+    return r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.html.slice(0, 160)} ${n.failureSummary ?? ""}`).join(" / ")}`);
+  });
+  expect(found, "accessibility").toEqual([]);
 }

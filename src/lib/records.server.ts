@@ -1,11 +1,11 @@
 import "server-only";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { del, get, put } from "@vercel/blob";
+import { del, get, list, put } from "@vercel/blob";
 
 /**
- * JSON records that several requests may change at once: letters, and which letters use a picture. Same
- * store as everything else (Vercel Blob, or .data/ without one). Every change and every removal is a
+ * JSON records that several requests may change at once: letters, which letters use a picture, limits,
+ * codes, what was sent. Same store as everything else (Vercel Blob, or .data/ without one). Every change and every removal is a
  * compare-and-set: if someone else wrote in between, it is worked out again from what they left.
  */
 const useBlob = !!(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
@@ -25,6 +25,8 @@ async function load<T>(name: string): Promise<{ data: T; etag: string } | null> 
     throw e;
   }
 }
+
+export const read = async <T>(name: string): Promise<T | null> => (await load<T>(name))?.data ?? null;
 
 /** One process serves a local store, so a queue per record is enough there. Global: routes may each load their own copy of this file. */
 const queue = ((globalThis as { __meQueue?: Map<string, Promise<unknown>> }).__meQueue ??= new Map());
@@ -88,4 +90,28 @@ export async function take<T>(name: string, ok: (now: T) => boolean): Promise<T 
     await del(name, { ifMatch: was.etag });
     return was.data;
   });
+}
+
+/** For what nobody changes: files written once, or whose owner is already gone. Anything else is `take`n. */
+export async function remove(names: string[]) {
+  if (!names.length) return;
+  if (useBlob) for (let i = 0; i < names.length; i += 500) await del(names.slice(i, i + 500));
+  else await Promise.all(names.map((n) => rm(path.join(LOCAL, n), { force: true })));
+}
+
+export async function names(prefix: string): Promise<{ name: string; at: number }[]> {
+  if (useBlob) {
+    const out: { name: string; at: number }[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await list({ prefix, cursor, limit: 1000 });
+      out.push(...page.blobs.map((b) => ({ name: b.pathname, at: b.uploadedAt.getTime() })));
+      cursor = page.hasMore ? page.cursor : undefined;
+    } while (cursor);
+    return out;
+  }
+  const files = await readdir(path.join(LOCAL, prefix)).catch(() => [] as string[]);
+  // a file can go between listing the folder and looking at it
+  const found = await Promise.all(files.map(async (f) => ({ name: `${prefix}${f}`, at: (await stat(path.join(LOCAL, prefix, f)).catch(() => null))?.mtimeMs })));
+  return found.filter((f): f is { name: string; at: number } => f.at !== undefined && !f.name.endsWith(".tmp"));
 }

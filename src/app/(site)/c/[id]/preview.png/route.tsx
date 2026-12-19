@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { spend } from "@/lib/budget.server";
 import sharp from "sharp";
 import { backdrop } from "@/lib/backdrop";
 import { cardTitle } from "@/lib/blocks";
@@ -9,9 +10,14 @@ import { ENV, envelopePalette } from "@/lib/craft";
 import { cardStyle, envelopeOf } from "@/lib/envelope";
 import { FlatBits, FlatFoil, FlatRibbon, FlatZip } from "@/lib/extras/flat";
 import { ogFont } from "@/lib/og-fonts.server";
+import { SHORT } from "@/lib/cache";
+import { ogImage } from "@/lib/seo";
+import { SITE_URL } from "@/lib/site";
 import { loadPublished } from "@/lib/store.server";
 
 const W = 1200, H = 630;
+/** An envelope's words, as many as fit in it: drawing thousands would hold up everybody else. */
+const cut = (s: string) => { const c = [...s.slice(0, 400)]; return c.length > 100 ? `${c.slice(0, 99).join("").trimEnd()}…` : c.join(""); };
 const K = 2.96, EW = 300 * K, EH = 200 * K; // the app's 3:2 envelope, as large as the frame allows
 
 /** The sticker and its shadow, as pictures. A preview without it is better than none. */
@@ -57,9 +63,11 @@ export async function GET(req: Request, ctx: RouteContext<"/c/[id]/preview.png">
   const g = q.get("g") ?? undefined;
   const data = await loadPublished(id, g);
   if (!data) return new Response("Not found", { status: 404 });
+  // after the day's total, or this letter's part of it, the site's own picture: a chat always has something to show
+  if (!(await spend("preview", id))) return new Response(null, { status: 302, headers: { location: `${SITE_URL}${ogImage(data.card.lang).url}`, "cache-control": "no-store" } });
   const style = cardStyle(data.card), env = envelopeOf(data.card, data.guestName), behind = backdrop(style), c = envelopePalette(env.paper);
   const front = env.slots["front-center"];
-  const name = ((front?.kind === "heading" && front.text) || cardTitle(data.card, data.guestName)).replace(/\s+/g, " ").trim();
+  const name = cut(((front?.kind === "heading" && front.text) || cardTitle(data.card, data.guestName)).replace(/\s+/g, " ").trim());
   const { closure } = env;
   const ticket: TicketView | null = closure.type === "ticket" ? { ...closure.text, color: closure.color } : null;
   const t = ticket && ticketLayout(ticket);
@@ -114,15 +122,11 @@ export async function GET(req: Request, ctx: RouteContext<"/c/[id]/preview.png">
     return new Response("Failed to generate the image", { status: 500 });
   }
   if (!bytes.byteLength) return new Response("Failed to generate the image", { status: 500 });
-  const fresh = data.updatedAt != null && q.get("v") === String(data.updatedAt);
-  const cache = fresh ? "public, max-age=31536000, immutable" : "public, max-age=86400";
-  const cdn = fresh ? "public, max-age=31536000, immutable" : "public, s-maxage=604800, stale-while-revalidate=86400";
   return new Response(new Uint8Array(bytes), {
     headers: {
       "content-type": "image/png",
       "content-length": String(bytes.byteLength),
-      "cache-control": cache,
-      "cdn-cache-control": cdn,
+      ...SHORT,
       "x-content-type-options": "nosniff",
     },
   });

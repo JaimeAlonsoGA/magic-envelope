@@ -6,6 +6,7 @@ import { useFlash } from "@/lib/hooks";
 import { useLang, useUI } from "@/lib/locale";
 import { share } from "@/lib/native";
 import { homePath } from "@/lib/paths";
+import { Actions } from "../actions";
 import { COFFEE_URL } from "../site-footer";
 import { SketchButton } from "../sketch";
 
@@ -71,11 +72,11 @@ export function ThanksCard() {
       ) : (
         <div className="space-y-3">
           <p className="text-lg leading-snug">{t.thankYou} <span className="text-muted">{t.passItOn}</span></p>
-          <div><PassItOn /></div>
+          <Actions fill><PassItOn />
           <a href={COFFEE_URL} target="_blank" rel="noopener noreferrer"
-            className="flex w-fit items-center gap-2 rounded-full bg-[#ffdd00] px-4 py-2 text-[#1e1e1e] shadow-sm transition-transform hover:-translate-y-0.5 active:translate-y-0">
-            <Coffee size={18} /> {ui.site.coffee}
-          </a>
+            className="flex items-center justify-center gap-2 rounded-full bg-[#ffdd00] px-4 py-2 text-[#1e1e1e] shadow-sm transition-transform hover:-translate-y-0.5 active:translate-y-0">
+            <Coffee size={18} className="shrink-0" /> <span className="min-w-0 text-center leading-tight">{ui.site.coffee}</span>
+          </a></Actions>
         </div>
       )}
     </aside>
@@ -89,10 +90,10 @@ function PassItOn() {
   const [copied, flash] = useFlash();
   const url = `${location.origin}${homePath(lang)}`;
   return (
-    <SketchButton size="sm" seed="pass-it-on" onClick={() => share({ title: "Magic Envelope", text: ui.site.tagline, url }).then((r) => r === "copied" && flash())}>
+    <SketchButton size="sm" className="min-h-11" seed="pass-it-on" onClick={() => share({ title: "Magic Envelope", text: ui.site.tagline, url }).then((r) => r === "copied" && flash())}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/icon.svg" alt="" className="h-5 w-5" />
-      <span className="font-hand">{url.replace(/^https?:\/\//, "")}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{url.replace(/^https?:\/\//, "")}</span>
       {copied ? <Check size={16} className="text-violet" /> : <Share2 size={16} />}
     </SketchButton>
   );

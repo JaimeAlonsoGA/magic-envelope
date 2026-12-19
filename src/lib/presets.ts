@@ -336,3 +336,6 @@ export function fromPreset(kind: Kind, style: StyleId, lang: Lang): Card {
   const stamp = { id: "front-tr", type: "stamp" as const, stamp: STYLE_MAIL[style].stamp, art: true };
   return { v: 1, lang, kind, style, seal: OCCASION[kind].seal, sealShape: "scallop", ...startsWith(kind, resolveStyle(style)), envelope: { blocks: { "front-tr": stamp } }, recipient: toLine(kind, lang), blocks };
 }
+
+/** Still the closing words a letter starts with, not somebody's name. */
+export const isSampleSign = (text: string) => Object.values(WORDS).some((w) => Object.values(w).some(([, , sign]) => sign === text));

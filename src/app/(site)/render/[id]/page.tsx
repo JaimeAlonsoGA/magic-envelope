@@ -21,7 +21,7 @@ export default async function RenderPage({ params, searchParams }: PageProps<"/r
   const guestId = typeof g === "string" && /^[\w-]{4,16}$/.test(g) ? g : undefined;
   const data = await loadPublished(id, guestId);
   if (!data) notFound();
-  const shareUrl = `${SITE_URL}/c/${id}${data.guestName ? `?g=${guestId}` : ""}`;
+  const shareUrl = `${SITE_URL}/c/${id}${data.guestId ? `?g=${guestId}` : ""}`;
   return (
     <div className="w-[36rem]">
       <style>{"html,body{background:transparent!important}"}</style>

@@ -6,7 +6,7 @@ import { rsvpContact } from "./blocks";
 import type { Block, Card, Draft, Guest } from "./model";
 
 /** Same content, same string: keys sorted, unset values dropped. */
-function canonical(v: unknown): string {
+export function canonical(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(canonical).join()}]`;
   if (v && typeof v === "object")
     return `{${Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => `${k}:${canonical(x)}`).join()}}`;
@@ -14,7 +14,7 @@ function canonical(v: unknown): string {
 }
 
 /** cyrb53: small, fast, and plenty to tell two versions of one letter apart. */
-function hash(s: string) {
+export function hash(s: string) {
   let a = 0xdeadbeef, b = 0x41c6ce57;
   for (let i = 0; i < s.length; i++) {
     const c = s.charCodeAt(i);
@@ -31,8 +31,11 @@ const visible = (b: Block) => (b.type === "rsvp" && rsvpContact(b) ? { ...b, col
 
 export const fingerprint = (card: Card) => hash(canonical({ ...card, blocks: card.blocks.map(visible) }));
 
-export const named = (guests: Guest[] | undefined) => (guests ?? []).filter((g) => g.name.trim());
-export const namesOf = (guests: Guest[] | undefined) => Object.fromEntries(named(guests).map((g) => [g.id, g.name.trim()]));
+type Names = Record<string, string>;
+/** Guests with a link of their own: anyone with a name or a contact, and whoever already had one. */
+export const linked = (guests: Guest[] | undefined, published: Names = {}) =>
+  (guests ?? []).filter((g) => g.name.trim() || g.phone?.trim() || g.email?.trim() || g.id in published);
+export const namesOf = (guests: Guest[] | undefined, published?: Names): Names => Object.fromEntries(linked(guests, published).map((g) => [g.id, g.name.trim()]));
 
 /**
  * `behind`: guests who open their link see an older version. `unsynced`: the link isn't ready for what's
@@ -44,7 +47,7 @@ export function changes(d: Draft): { behind: boolean; unsynced: boolean } {
     const behind = d.updatedAt > (d.publishedAt ?? 0);
     return { behind, unsynced: behind };
   }
-  const now = namesOf(d.guests), then = d.publishedGuests ?? {};
+  const then = d.publishedGuests ?? {}, now = namesOf(d.guests, then);
   const behind = fingerprint(d.card) !== d.publishedCard || Object.entries(then).some(([id, name]) => now[id] !== name);
   return { behind, unsynced: behind || Object.keys(now).some((id) => !(id in then)) };
 }

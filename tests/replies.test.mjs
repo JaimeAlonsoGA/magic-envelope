@@ -84,3 +84,19 @@ test("one from before that was deleted and is published again is a new letter", 
   assert.notEqual(again.id, id);
   assert.equal(await messages(again.id), false);
 });
+
+test("what an account, a new edit link or taking it down change leaves the mark as it was", async () => {
+  const old = put("whatsapp"), fresh = await app({ card: old.card, guests: old.guests });
+  for (const [{ id, key }, expected] of [[old, true], [fresh, false]]) {
+    const next = await store.renewKey(id, key);
+    assert.ok(next);
+    assert.equal(await messages(id), expected, "a new edit link");
+    await store.blockCard(id, true);
+    await store.blockCard(id, false);
+    assert.equal(await messages(id), expected, "taken down and put back");
+    await store.lockCard(id);
+    assert.equal(await store.saveCard(id, old.card, next.key, old.guests), null);
+    assert.ok(await store.saveCard(id, old.card, store.OWNER, old.guests));
+    assert.equal(await messages(id), expected, "saved from its account");
+  }
+});

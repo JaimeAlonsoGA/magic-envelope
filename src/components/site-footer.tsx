@@ -2,8 +2,9 @@ import { ChevronDown, Coffee, Languages } from "lucide-react";
 import Link from "next/link";
 import { t } from "@/lib/i18n";
 import { LANGS, type Lang } from "@/lib/model";
-import { faqPath, galleryPath, homePath, indexPath, occasionPath, type PagedKind } from "@/lib/paths";
+import { faqPath, galleryPath, homePath, indexPath, occasionPath, privacyPath, type PagedKind } from "@/lib/paths";
 import { UI_TEXT } from "@/lib/ui";
+import { ACCOUNT_TEXT } from "@/lib/ui-account";
 import { LangLink } from "./lang-link";
 
 const LEADS: PagedKind[] = ["event", "launch", "letter", "party"];
@@ -31,6 +32,7 @@ export function SiteFooter({ lang = "en", paths = homePath, langs = LANGS }: { l
         <Link className={link} href={galleryPath(lang)}>{ui.site.styles}</Link>
         <Link className={link} href={faqPath(lang)}>{ui.site.faq}</Link>
         <Link className={link} href="/developers">{ui.site.apiDocs}</Link>
+        <Link className={link} href={privacyPath(lang)}>{ACCOUNT_TEXT[lang].privacy}</Link>
         <a className={link} href={COFFEE_URL} target="_blank" rel="noopener noreferrer"><Coffee size={16} aria-hidden /> {ui.site.coffee}</a>
         <details>
           <summary className={fold}><Languages size={16} aria-hidden /><span className="sr-only">{ui.site.languages}: </span>{t(lang).langName} <ChevronDown size={16} aria-hidden className="transition-transform [[open]>summary>&]:rotate-180" /></summary>
