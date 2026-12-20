@@ -96,6 +96,13 @@
 .rise { animation: rise .5s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes keepsake { from { transform: scale(1.35) rotate(-12deg); opacity: 0 } to { transform: none; opacity: 1 } }
 .keepsake-land { animation: keepsake .28s ease-out .08s both; }
+/* A surprise opening (components/card/surprise.tsx): the lid flies off, a few sparks, what's inside rises. */
+@keyframes gift-lid { to { transform: translate(6px, -54px) rotate(-16deg); opacity: 0 } }
+.gift-lid { transform-box: fill-box; transform-origin: 50% 100%; animation: gift-lid .5s cubic-bezier(.3,.7,.3,1) both; }
+@keyframes gift-spark { from { transform: translate(0, 0) scale(.3); opacity: 1 } to { transform: translate(var(--dx), var(--dy)) scale(1); opacity: 0 } }
+.gift-spark { animation: gift-spark .6s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes gift-box { to { transform: translateY(10px) scale(.92); opacity: 0 } }
+.gift-box { animation: gift-box .3s ease-in .38s both; }
 @keyframes sheet { from { transform: translateY(100%) } to { transform: none } }
 .sheet-in { animation: sheet .26s cubic-bezier(.2,.8,.2,1) both; }
 

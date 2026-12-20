@@ -26,7 +26,8 @@ const GROUPS: [string, string[]][] = [
   ["Qué decir", ["Título", "Texto", "Firma", "Separador"]],
   ["Cuándo y dónde", ["Fecha", "Lugar", "Cuenta atrás", "Programa"]],
   ["Invitados", ["Confirmación", "Responder", "Vestimenta", "Regalos"]],
-  ["Imágenes y más", ["Imagen", "Música", "Enlace", "QR"]],
+  ["Imágenes y más", ["Imagen", "Vídeo", "Música", "Sorpresa"]],
+  ["Enlaces", ["Enlace", "QR"]],
 ];
 
 for (const [kind, first] of [

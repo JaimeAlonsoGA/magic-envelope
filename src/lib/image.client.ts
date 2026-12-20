@@ -1,4 +1,5 @@
 import { browserHeader, uploaded } from "./browser-id";
+import { VIDEO_MAX_BYTES, VIDEO_TYPES } from "./video";
 
 /** Downscale a picked photo to ≤1600px JPEG before upload. `clear`: a picture that may be cut out keeps its see-through parts. */
 export async function shrink(file: File, max = 1600, clear = false): Promise<Blob> {
@@ -30,4 +31,46 @@ export async function imagine(prompt: string, style: string, shape: string): Pro
   // "today": the day's total for everyone, or this connection's part of it, is used up
   if (!r.ok) throw new Error(((await r.json().catch(() => null)) as { error?: string } | null)?.error === "today" ? "today" : String(r.status));
   return uploaded((await r.json()).src);
+}
+
+/** A still of a video, from a little way in (the first frame is often black). Null when the browser can't read it. */
+export function videoStill(file: Blob, max = 1280): Promise<Blob | null> {
+  return new Promise((done) => {
+    const url = URL.createObjectURL(file);
+    const v = document.createElement("video");
+    const end = (b: Blob | null) => { URL.revokeObjectURL(url); done(b); };
+    const timer = setTimeout(() => end(null), 15_000);
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = "auto";
+    v.onerror = () => { clearTimeout(timer); end(null); };
+    v.onloadedmetadata = () => { v.currentTime = Math.min(0.5, (v.duration || 1) / 3); };
+    v.onseeked = () => {
+      clearTimeout(timer);
+      const k = Math.min(1, max / Math.max(v.videoWidth, v.videoHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(v.videoWidth * k);
+      canvas.height = Math.round(v.videoHeight * k);
+      if (!canvas.width || !canvas.height) return end(null);
+      canvas.getContext("2d")!.drawImage(v, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((b) => end(b), "image/jpeg", 0.85);
+    };
+    v.src = url;
+  });
+}
+
+/** A video as it is, and a still of it to show before it plays. "too_big" and "bad" are what the person is told. */
+export async function uploadVideo(file: File): Promise<{ src: string; poster?: string }> {
+  if (file.size > VIDEO_MAX_BYTES) throw new Error("too_big");
+  if (!VIDEO_TYPES[file.type]) throw new Error("bad");
+  const still = await videoStill(file);
+  const fd = new FormData();
+  fd.append("file", file);
+  const [r, poster] = await Promise.all([
+    fetch("/api/upload", { method: "POST", headers: browserHeader(), body: fd }),
+    still ? uploadImage(new File([still], "still.jpg", { type: "image/jpeg" })).catch(() => undefined) : undefined,
+  ]);
+  if (r.status === 413) throw new Error("too_big");
+  if (!r.ok) throw new Error(r.status === 400 ? "bad" : String(r.status));
+  return { src: uploaded((await r.json()).src), ...(poster ? { poster } : {}) };
 }

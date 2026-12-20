@@ -18,6 +18,7 @@ export const BLOCK_LABEL: Record<BlockType, string> = {
   heading: "Title", text: "Text", image: "Image", date: "Date", place: "Place",
   countdown: "Countdown", link: "Link", qr: "QR code", rsvp: "RSVP", reply: "Reply", agenda: "Schedule",
   dress: "Dress code", gift: "Gifts", signature: "Signature", divider: "Divider", music: "Music", stamp: "Stamp",
+  video: "Video", surprise: "Surprise",
 };
 
 const en = {
@@ -46,7 +47,7 @@ const en = {
   moveUp: "Move up",
   moveDown: "Move down",
   add: "Add",
-  addGroups: { suggested: "Suggested", say: "What to say", when: "When and where", guests: "Guests", more: "Pictures and more" },
+  addGroups: { suggested: "Suggested", say: "What to say", when: "When and where", guests: "Guests", more: "Pictures and more", links: "Links" },
   styleGroups: { Classic: "Classic", Elegant: "Elegant", Modern: "Modern", Playful: "Playful", Retro: "Retro" },
   editElsewhere: "Copy edit link",
   error: "Something went wrong. Try again.",

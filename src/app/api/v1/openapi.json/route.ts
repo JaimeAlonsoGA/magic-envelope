@@ -126,6 +126,13 @@ export function GET() {
           responses: { 200: { description: "src, width, height, and a warning when the picture is small" }, 422: { description: "Not a public image" } },
         },
       },
+      "/api/upload": {
+        post: {
+          operationId: "uploadFile", summary: "Upload a picture (JPEG, PNG, WebP up to 4 MB) or a short video (MP4, WebM, MOV up to 4 MB). Returns a src for an image, video or surprise block.",
+          requestBody: { required: true, content: { "multipart/form-data": { schema: { type: "object", required: ["file"], properties: { file: { type: "string", format: "binary" } } } } } },
+          responses: { 200: { description: "src" }, 400: { description: "Not a picture or a video of those kinds" }, 413: { description: "A video over 4 MB: use a YouTube or Vimeo link" } },
+        },
+      },
       "/api/v1/letters/{id}/image": {
         get: {
           operationId: "getLetterImage", summary: "The letter as an image, for one guest (g) or without a name",

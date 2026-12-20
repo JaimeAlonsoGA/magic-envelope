@@ -24,6 +24,9 @@ import { ReplyBlock } from "../reply/reply-block";
 import { Placeholder } from "../selectable";
 import { Actions } from "../actions";
 import { RsvpForm, type RsvpKey } from "./rsvp";
+import { Surprise } from "./surprise";
+import { VideoPlayer } from "./video";
+import { runs } from "@/lib/rich";
 
 export type Ctx = {
   card: Card; style: Resolved; title: string; shareUrl: string; where?: string;
@@ -137,7 +140,11 @@ export function RenderBlock({ b, ctx, ghost }: { b: Block; ctx: Ctx; ghost?: boo
       );
     }
     case "text":
-      return <Body italic={b.italic} className={`whitespace-pre-line text-pretty break-words ${b.align === "center" ? "text-center" : ""}`}><Named text={b.text} ctx={ctx} /></Body>;
+      return (
+        <Body italic={b.italic} className={`whitespace-pre-line text-pretty break-words ${b.align === "center" ? "text-center" : ""}`}>
+          {runs(b.text).map((r, i) => (r.bold ? <strong key={i} className="font-bold"><Named text={r.text} ctx={ctx} /></strong> : <Named key={i} text={r.text} ctx={ctx} />))}
+        </Body>
+      );
     case "image": {
       const shape = { wide: "aspect-video w-full rounded-sm", square: "aspect-square w-full rounded-sm", round: "mx-auto aspect-square w-48 rounded-full" }[b.shape];
       // eslint-disable-next-line @next/next/no-img-element
@@ -180,12 +187,34 @@ export function RenderBlock({ b, ctx, ghost }: { b: Block; ctx: Ctx; ghost?: boo
       );
     }
     case "signature":
-      return <p className="text-right" style={{ fontFamily: "var(--c-sign)", color: "var(--c-accent)", fontSize: "calc(1.9rem * var(--c-body-scale))" }}><Named text={b.text} ctx={ctx} /></p>;
+      if (!b.hand && !b.line && !b.name?.trim())
+        return <p className="text-right" style={{ fontFamily: "var(--c-sign)", color: "var(--c-accent)", fontSize: "calc(1.9rem * var(--c-body-scale))" }}><Named text={b.text} ctx={ctx} /></p>;
+      return <Signature b={b} ctx={ctx} />;
     case "divider": return <Divider style={b.style} />;
     case "stamp": return <Stamp id={b.stamp as Exclude<typeof b.stamp, "">} className="mx-auto h-24 w-auto" />;
+    case "video": return <VideoPlayer src={b.src} poster={b.poster} autoplay={b.autoplay} flat={ctx.flat} lang={ctx.card.lang} />;
+    case "surprise": return <Surprise b={b} flat={ctx.flat} lang={ctx.card.lang} action={actionLook(ctx)} />;
     case "music":
       return <iframe src={musicEmbed(b.href)!} title={t(ctx.card.lang).guest.musicFrame} className="no-print h-[152px] w-full rounded-xl border-0" loading="lazy" allow="autoplay; clipboard-write; encrypted-media" />;
   }
+}
+
+/**
+ * A signature as it is signed: the name in the style's own hand, leaning a little, over an optional line and a name
+ * printed small. It sits to the right, as a letter is signed.
+ */
+function Signature({ b, ctx }: { b: BlockOf<"signature">; ctx: Ctx }) {
+  const printed = b.name?.trim();
+  return (
+    <div className="ml-auto w-fit max-w-full text-center" data-signature>
+      <p className={`break-words px-3 leading-[1.25] ${b.hand ? "-rotate-[3deg]" : ""}`}
+        style={{ fontFamily: b.hand ? "var(--c-hand)" : "var(--c-sign)", color: "var(--c-accent)", fontSize: b.hand ? "calc(1.9rem * var(--c-hand-scale))" : "calc(1.9rem * var(--c-body-scale))" }}>
+        <Named text={b.text} ctx={ctx} />
+      </p>
+      {b.line && <span aria-hidden className="mx-auto -mt-1 block h-px min-w-36 opacity-45" style={{ background: "var(--c-ink)" }} />}
+      {printed && <p className="mt-1.5 text-[.8rem] uppercase tracking-[.16em] opacity-75" style={{ fontFamily: "var(--c-body)" }}><Named text={printed} ctx={ctx} /></p>}
+    </div>
+  );
 }
 
 function Ghost({ b, digitalOnly }: { b: Block; digitalOnly?: boolean }) {

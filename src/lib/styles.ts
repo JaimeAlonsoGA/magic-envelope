@@ -46,11 +46,17 @@ export const FONTS = {
   shrikhand: { label: "Seventies", css: "var(--font-shrikhand)", head: 0.92, body: 0.95, display: true },
   bodoni: { label: "Fashion", css: "var(--font-bodoni)", head: 1.05, body: 1 },
   dmserif: { label: "Headline", css: "var(--font-dmserif)", head: 1, body: 1, display: true },
+  // signature hands (lib/styles HAND): for a name at the foot of a letter
+  delafield: { label: "Signature", css: "var(--font-delafield)", head: 1.5, body: 1.6, display: true },
+  dafoe: { label: "Brush pen", css: "var(--font-dafoe)", head: 1.2, body: 1.25, display: true },
+  homemade: { label: "Pen", css: "var(--font-homemade)", head: 0.85, body: 0.9, display: true },
 } as const;
 export type FontId = keyof typeof FONTS;
 /** Display-only faces are for titles; secondary headings (dates, names, digits) fall back to the body face. */
 const isDisplay = (f: FontId) => "display" in FONTS[f];
 export const FONT_IDS = Object.keys(FONTS) as FontId[];
+/** Faces only for signatures: not offered for titles or text. */
+export const HAND_FONTS: FontId[] = ["delafield", "dafoe", "homemade"];
 
 /* ───────────── Tokens ───────────── */
 
@@ -363,6 +369,14 @@ export type Custom = { accent?: string; paper?: string; ink?: string; envelope?:
 
 export type Resolved = Style & { id: StyleId; dark: boolean };
 
+/**
+ * The hand a signature is written in, for each style: a real signature on formal and quiet paper, a pen on paper
+ * that is written on anyway, a brush pen where the style is loud. Only signatures with `hand` use it.
+ */
+const PEN: StyleId[] = ["notebook", "legalpad", "kraft", "typewriter", "blueprint", "terminal", "clouds", "gingham", "airmail"];
+const BRUSH: StyleId[] = ["launch", "groovy", "brutal", "bubblegum", "confetti", "pocket", "aurora", "badge", "ticket", "bauhaus", "orbit", "chrome", "tropical", "western", "cinema", "spooky", "festive", "comic", "sunburst"];
+export const handOf = (id: StyleId): FontId => (PEN.includes(id) ? "homemade" : BRUSH.includes(id) ? "dafoe" : "delafield");
+
 /** Style tokens with the letter's overrides applied. The only way components read a style. */
 export function resolveStyle(id: StyleId, custom?: Custom): Resolved {
   const base: Style = STYLES[id];
@@ -384,7 +398,7 @@ export function resolveStyle(id: StyleId, custom?: Custom): Resolved {
 export function styleVars(s: Resolved): CSSProperties {
   return {
     "--c-paper": s.paper, "--c-ink": s.ink, "--c-accent": s.accent, "--c-on-accent": s.onAccent, "--c-wax": s.wax,
-    "--c-head": FONTS[s.head].css, "--c-body": FONTS[s.body].css, "--c-sign": FONTS[s.sign].css,
+    "--c-head": FONTS[s.head].css, "--c-body": FONTS[s.body].css, "--c-sign": FONTS[s.sign].css, "--c-hand": FONTS[handOf(s.id)].css, "--c-hand-scale": FONTS[handOf(s.id)].body,
     "--c-sub": FONTS[isDisplay(s.head) ? s.body : s.head].css,
     "--c-sub-scale": isDisplay(s.head) ? FONTS[s.body].body : FONTS[s.head].head,
     "--c-head-scale": FONTS[s.head].head, "--c-body-scale": FONTS[s.body].body,

@@ -1,10 +1,10 @@
 "use client";
 
 import {
-  AlignCenter, AlignLeft, Camera, Image as ImageIcon, Loader2, Mail, MessageCircle, MessageSquare, Palette,
-  Plus, Smile, Trash2, Type, Wand2, X,
+  AlignCenter, AlignLeft, Camera, Clapperboard, Image as ImageIcon, Link2, Loader2, Mail, MessageCircle, MessageSquare, Palette,
+  Plus, Smile, Ticket, Trash2, Type, Upload, Wand2, X,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { musicEmbed } from "@/lib/actions";
 import { countdownTarget, soon } from "@/lib/blocks";
 import { val } from "@/lib/fields";
@@ -21,6 +21,10 @@ import { StampEditor } from "./stamp-editor";
 import { SketchButton } from "../sketch";
 import { Actions } from "../actions";
 import { Choice, Field, Switch } from "./field";
+import { Expand } from "../expand";
+import { CONTENT_TEXT } from "@/lib/ui-content";
+import { videoSource } from "@/lib/video";
+import { uploadVideo } from "@/lib/image.client";
 
 type Setter<T extends Block["type"]> = (patch: Partial<BlockOf<T>>) => void;
 
@@ -55,15 +59,35 @@ function BlockFields({ b, set, card, limit, focus, looks }: Looks & { b: Block; 
         <div className="space-y-4">
           {limit?.lines === 1
             ? <Field value={b.text} onChange={(text) => set({ text })} placeholder={ui.textPh} autoFocus guestName maxLength={limit.chars} />
-            : <Field kind="long" value={b.text} onChange={(text) => set({ text })} placeholder={ui.textPh} autoFocus guestName maxLength={limit?.chars} />}
+            : <Field kind="long" value={b.text} onChange={(text) => set({ text })} placeholder={ui.textPh} autoFocus guestName maxLength={limit?.chars} bold={!limit} />}
           <Choice label={ui.alignment} value={b.align} onChange={(align) => set({ align })} options={[
             ["center", <><AlignCenter size={16} /> {ui.align.center}</>], ["left", <><AlignLeft size={16} /> {ui.align.left}</>],
           ]} />
           <Switch checked={b.italic} onChange={(italic) => set({ italic })}>{ui.italic}</Switch>
         </div>
       );
-    case "signature":
-      return <Field value={b.text} onChange={(text) => set({ text })} placeholder={ui.signature} autoFocus guestName />;
+    case "signature": {
+      const c = CONTENT_TEXT[lang].edit;
+      return (
+        <div className="space-y-2">
+          <Field value={b.text} onChange={(text) => set({ text })} placeholder={ui.signature} autoFocus guestName />
+          <Expand bodyClass="space-y-4 pt-2">
+            <Switch checked={!!b.hand} onChange={(hand) => set({ hand })}>{c.hand}</Switch>
+            <Switch checked={!!b.line} onChange={(line) => set({ line })}>{c.line}</Switch>
+            <Field label={c.printed} placeholder={c.printedPh} value={b.name ?? ""} onChange={(name) => set({ name: name || undefined })} />
+          </Expand>
+        </div>
+      );
+    }
+    case "video":
+      return (
+        <div className="space-y-4">
+          <VideoSourceEditor src={b.src} poster={b.poster} onChange={(src, poster) => set({ src, poster })} />
+          <Switch checked={b.autoplay} onChange={(autoplay) => set({ autoplay })}>{CONTENT_TEXT[lang].edit.autoplay}</Switch>
+        </div>
+      );
+    case "surprise":
+      return <SurpriseEditor b={b} set={set} />;
     case "image":
       return <ImageEditor b={b} set={set} />;
     case "date":
@@ -375,6 +399,93 @@ function ImageEditor({ b, set }: { b: BlockOf<"image">; set: Setter<"image"> }) 
         ["round", <span key="r" className="inline-block h-5 w-5 rounded-full border-2 border-current" />, ui.shapes.round],
       ]} />
       {err && <p className="text-sm text-wax" role="alert">{err}</p>}
+    </div>
+  );
+}
+
+/**
+ * Where a video comes from: one uploaded from this device (with a still taken from it), or a YouTube or Vimeo link.
+ * Once there is one, it shows with a way to take it away.
+ */
+function VideoSourceEditor({ src, poster, onChange }: { src: string; poster?: string; onChange: (src: string, poster?: string) => void }) {
+  const lang = useLang(), ui = useUI();
+  const c = CONTENT_TEXT[lang].edit;
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const v = videoSource(src);
+  const pick = async (f: File | undefined) => {
+    if (!f) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const got = await uploadVideo(f);
+      onChange(got.src, got.poster);
+    } catch (e) {
+      const why = (e as Error).message;
+      setErr(why === "too_big" ? c.videoBig : why === "bad" ? c.videoFailed : why === "429" ? ui.limitReached : ui.error);
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = "";
+    }
+  };
+  if (v?.kind === "file")
+    return (
+      <div className="flex items-center gap-3">
+        <video src={v.src} poster={val("url", poster) ?? undefined} muted playsInline preload="metadata" className="h-16 w-24 rounded-md bg-black object-cover ring-1 ring-ink/10" />
+        <SketchButton size="sm" onClick={() => onChange("", undefined)}><Trash2 size={16} /> {c.removeVideo}</SketchButton>
+      </div>
+    );
+  return (
+    <div className="space-y-4">
+      <input ref={input} type="file" accept="video/mp4,video/webm,video/quicktime" hidden onChange={(e) => void pick(e.target.files?.[0])} />
+      <Actions fill>
+        <SketchButton disabled={busy} onClick={() => input.current?.click()}>
+          {busy ? <Loader2 className="animate-spin" size={18} /> : <Upload size={18} />} {busy ? c.uploading : c.upload}
+        </SketchButton>
+      </Actions>
+      <Field kind="url" label={c.videoLink} placeholder="youtube.com/watch?v=…" value={src} onChange={(s) => onChange(s, undefined)}
+        error={!!val("url", src) && !v && c.videoBad} />
+      {err && <p className="text-sm text-wax" role="alert">{err}</p>}
+    </div>
+  );
+}
+
+/** What the surprise holds, chosen first, then that one thing and a line to go with it. */
+function SurpriseEditor({ b, set }: { b: BlockOf<"surprise">; set: Setter<"surprise"> }) {
+  const lang = useLang(), ui = useUI();
+  const c = CONTENT_TEXT[lang].edit;
+  const [busy, setBusy] = useState(false);
+  const photo = async (source: "camera" | "gallery") => {
+    setBusy(true);
+    try {
+      const f = await pickPhoto(source);
+      if (f) set({ src: await uploadImage(f) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const icons = { code: <Ticket size={16} />, link: <Link2 size={16} />, image: <ImageIcon size={16} />, video: <Clapperboard size={16} /> };
+  return (
+    <div className="space-y-5">
+      <Choice label={c.inside} value={b.content} onChange={(content) => set({ content, ...(content === "image" || content === "video" ? { src: "", poster: undefined } : {}) })}
+        options={(["code", "link", "image", "video"] as const).map((k) => [k, <>{icons[k]} {c.contents[k]}</>])} />
+      {b.content === "code" && <Field label={c.code} placeholder={c.codePh} value={b.code} onChange={(code) => set({ code })} autoFocus />}
+      {b.content === "link" && <Field kind="url" label={ui.linkUrl} value={b.href} onChange={(href) => set({ href })} autoFocus />}
+      {b.content === "image" && (val("url", b.src) ? (
+        <div className="flex items-center gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={val("url", b.src)!} alt="" className="h-16 w-24 rounded-md object-cover ring-1 ring-ink/10" />
+          <SketchButton size="sm" onClick={() => set({ src: "" })}><Trash2 size={16} /> {ui.removeImage}</SketchButton>
+        </div>
+      ) : (
+        <Actions fill>
+          <SketchButton disabled={busy} onClick={() => photo("camera")}><Camera size={18} /> {ui.camera}</SketchButton>
+          <SketchButton disabled={busy} onClick={() => photo("gallery")}>{busy ? <Loader2 className="animate-spin" size={18} /> : <ImageIcon size={18} />} {ui.gallery}</SketchButton>
+        </Actions>
+      ))}
+      {b.content === "video" && <VideoSourceEditor src={b.src} poster={b.poster} onChange={(src, poster) => set({ src, poster })} />}
+      <Field label={c.message} placeholder={c.messagePh} value={b.text} onChange={(text) => set({ text })} />
     </div>
   );
 }
