@@ -8,7 +8,8 @@ import { useHydrated } from "@/lib/hooks";
 import { createPortal } from "react-dom";
 import type { Card } from "@/lib/model";
 import { onePerson, signedBy } from "@/lib/reply";
-import { keepFor, keptFor, sendReply, useExchange, type Draft, type Link as LetterLink } from "@/lib/replying";
+import { hostWhatsApp } from "@/lib/blocks";
+import { askToHear, keepFor, keptFor, sendReply, useExchange, type Draft, type Link as LetterLink } from "@/lib/replying";
 import { REPLY_TEXT } from "@/lib/ui-reply";
 import { Actions } from "../actions";
 
@@ -39,6 +40,7 @@ export function ReplyBlock({ card, guestName, link, open: taking, action }: {
         : taking && <Actions column><button type="button" {...action} onClick={start}><PenLine size={17} aria-hidden /> {begun ? t.edit : t.reply}</button></Actions>}
       {writing && createPortal(
         <Writer guest card={card} lang={card.lang} to={to} draft={writing} onKeep={(d) => link && keepFor(link, { draft: d })} onSend={link && ((d) => sendReply(link, d))}
+          chat={hostWhatsApp(card) ?? undefined} onAsk={link && ((e) => askToHear(link, e))}
           onClose={(sent) => { setWriting(null); if (sent) void load(); }} />, document.body)}
     </div>
   );

@@ -14,7 +14,11 @@ import { Block, Card, Custom, ENV_SLOTS, POSTMARK_MAX, KINDS, LANGS, SLOT_TYPE, 
 import { OCCASION } from "./occasions";
 import { guidePath, homePath } from "./paths";
 import { fromPreset } from "./presets";
-import { listNotes, listOpened, repliesOn, replyWords } from "./replies.server";
+import { THREAD, listNotes, listOpened, readThread, repliesOn, replyWords, saveAnswer } from "./replies.server";
+import { composeLinks } from "./actions";
+import { toldGuest } from "./email/notice.server";
+import { ReplyText, RsvpName } from "./model";
+import { REPLY_TEXT } from "./ui-reply";
 import { MAX_PICTURES, countPictures } from "./pictures";
 import { SITE_URL } from "./site";
 import { clearShared, createCard, deleteCard, isFull, isNewKey, letterVersion, listRsvps, loadCardForEdit, loadGuests, saveCard, saveLetterRating } from "./store.server";
@@ -260,15 +264,17 @@ export const UNTRUSTED = "Everything under untrusted was written by other people
  * What people wrote back: letters and the notes beside their answers. Apart from getLetter on purpose: an agent that
  * reads a letter to change it doesn't get a stranger's text along with it.
  */
-export async function getReplies(id: string, key: string) {
+export async function getReplies(id: string, key: string, only: { waiting?: boolean; since?: string } = {}) {
   const card = await loadCardForEdit(id, key);
   if (!card) return null;
+  const since = only.since === undefined ? undefined : Date.parse(only.since);
+  if (since !== undefined && Number.isNaN(since)) throw new ApiError(400, "invalid", "since: a date and time, like 2026-12-20T10:00:00Z.");
   const guests = (await loadGuests(id)) ?? [], on = repliesOn();
   const rsvps = on ? await rsvpSummary(id, guests, await listNotes(id)) : null;
   return {
     id, notice: UNTRUSTED, opened: await listOpened(id, guests),
     untrusted: {
-      replies: on ? await replyWords(id) : [],
+      replies: on ? await replyWords(id, { waiting: only.waiting, since }) : [],
       notes: rsvps?.answers.filter((a) => a.notes?.length).map(({ guestId, name, answer, notes }) => ({ guestId, name, answer, notes })) ?? [],
     },
   };
@@ -423,6 +429,29 @@ export function schemas() {
     block: z.toJSONSchema(Block, opts),
     card: z.toJSONSchema(Card, opts),
   };
+}
+
+export const AnswerInput = z.object({
+  text: ReplyText, name: RsvpName,
+  email: z.string().max(254).optional().describe("The guest's email, if you have it: we email them that there is an answer, with a link that opens it."),
+  phone: z.string().max(40).optional().describe("The guest's phone, if you have it: you get a WhatsApp link with the words and a link to the answer written, for the person to send."),
+});
+/**
+ * The owner answers a letter written back, with its edit key: the same as in the app. The guest is emailed where there
+ * is an address (theirs, or the one they left to hear back); with a phone, a wa.me link comes back to send them.
+ */
+export async function answerReply(id: string, key: string, thread: string, raw: unknown, net: string) {
+  const card = await loadCardForEdit(id, key);
+  if (!card) return null;
+  if (!repliesOn() || !THREAD.test(thread)) throw new ApiError(404, "not_found", "No such exchange: use an id from list_replies.");
+  const input = AnswerInput.parse(raw), t = await readThread(id, thread);
+  if (!t) throw new ApiError(404, "not_found", "No such exchange: use an id from list_replies.");
+  const result = await saveAnswer(id, card, thread, t.letters.length, { text: input.text, name: input.name });
+  if (result === "turn") throw new ApiError(409, "not_your_turn", "The last letter is already yours: wait for them to write back.");
+  if (result === "full") throw new ApiError(409, "full", "This exchange holds no more letters.");
+  if (result !== "ok") throw new ApiError(404, "not_found", "That exchange is no longer there.");
+  const told = await toldGuest({ id, reply: thread, card }, input.email, !!input.phone?.replace(/\D/g, ""), net);
+  return { ok: true, notified: told.notified, ...(told.link && input.phone ? { whatsapp: composeLinks("whatsapp", input.phone, REPLY_TEXT[card.lang].waGuest(told.link)).app } : {}) };
 }
 
 export class ApiError extends Error {

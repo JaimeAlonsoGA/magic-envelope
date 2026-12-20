@@ -12,6 +12,7 @@ import { dailyCap, fromAddress, provider, type Mail, type Sent } from "./provide
 import { report, reportToken, sweepReports, tell } from "./reports.server";
 import { address, esc } from "./safe";
 import { keyed, personOf, stopToken } from "./secret.server";
+import { hasSecret, seal, unseal } from "../account/crypto.server";
 import { codeEmail, guestEmail, noticeEmail } from "./template";
 import type { Lang } from "../model";
 
@@ -34,7 +35,8 @@ type Entry = {
   /** The host that asked, as the same id their limits use. An account can later claim it. */
   by: string;
 };
-type Ledger = { guests: Record<string, Entry> };
+/** `host`: the confirmed address the host sent from, sealed: where to tell a host without an account that somebody wrote back. */
+type Ledger = { guests: Record<string, Entry>; host?: string };
 
 const DAY = 24 * 3600_000;
 const STUCK = 2 * 60_000; // a send that stopped halfway can be taken up again
@@ -100,7 +102,7 @@ export async function trouble(address: string, why: "bounced" | "complained", ta
   if (!letter || !guest || !/^[\w-]{6,32}$/.test(letter)) return;
   await update<Ledger>(ledgerPath(letter), (now) => {
     const e = now?.guests[slot(guest)];
-    return now && e?.to === person ? { guests: { ...now.guests, [slot(guest)]: { ...e, state: "unreachable", at: Date.now(), pending: undefined } } } : null;
+    return now && e?.to === person ? { ...now, guests: { ...now.guests, [slot(guest)]: { ...e, state: "unreachable", at: Date.now(), pending: undefined } } } : null;
   });
   if (why === "complained" && /^[\w-]{43}$/.test(host ?? "")) await report({ letter, guest, host: host! }, person);
 }
@@ -187,8 +189,11 @@ export async function sendCode(address: string, code: string, lang: Lang, ip: st
   return r === "sent" ? "sent" : r === "bad" ? "unreachable" : r === "full" ? "full" : "failed";
 }
 
-/** Somebody answered their letter. Same opt-out and daily limits as everything else; if it can't go, nothing is lost. */
-export async function sendNotice(address: string, about: { title: string; lang: Lang; link: string }, ip: string): Promise<boolean> {
+/**
+ * Somebody answered their letter (`to: "owner"`), or the owner answered a guest's (`to: "guest"`). Same opt-out and daily
+ * limits as everything else; if it can't go, nothing is lost.
+ */
+export async function sendNotice(address: string, about: { title: string; lang: Lang; link: string; to?: "owner" | "guest" }, ip: string): Promise<boolean> {
   const p = provider(), person = personOf(address);
   if (!p || (await stopped(person))) return false;
   const who: Asker = { kind: "notice", ip: ipId(ip) };
@@ -223,7 +228,7 @@ export async function sendToGuests({ id, card, guests, kind, ip, host, to }: Job
   // claim: from here on, any other request for the same guest sees it's being sent
   let mine: typeof jobs = [];
   await update<Ledger>(ledgerPath(id), (now) => {
-    const next: Ledger = { guests: { ...now?.guests } }, t = Date.now();
+    const next: Ledger = { ...now, guests: { ...now?.guests }, ...(hasSecret() ? { host: seal(host.address, hostWhere(id)) } : {}) }, t = Date.now();
     mine = [];
     for (const j of jobs) {
       const e = next.guests[slot(j.guest.id)];
@@ -273,7 +278,7 @@ export async function sendToGuests({ id, card, guests, kind, ip, host, to }: Job
   } finally {
     // whatever happened above, nobody is left as "sending"
     await update<Ledger>(ledgerPath(id), (now) => {
-      const next: Ledger = { guests: { ...now?.guests } }, t = Date.now();
+      const next: Ledger = { ...now, guests: { ...now?.guests } }, t = Date.now();
       for (const j of mine) {
         const e = next.guests[slot(j.guest.id)], r = results.get(j.guest.id)!;
         // a bounce can be quicker than this line
@@ -292,6 +297,13 @@ export async function sendToGuests({ id, card, guests, kind, ip, host, to }: Job
     out.set(j.guest.id, r === "bad" ? "unreachable" : r === "full" ? "later" : r);
   }
   return Object.fromEntries(out);
+}
+
+const hostWhere = (id: string) => `host/${id}`;
+/** The address the host last sent invitations from, if they did. Only to tell them somebody wrote back. */
+export async function hostAddress(id: string): Promise<string | null> {
+  const sealed = (await read<Ledger>(ledgerPath(id)))?.host;
+  try { return sealed ? unseal(sealed, hostWhere(id)) : null; } catch { return null; }
 }
 
 /** For the owner: who was written to and when. No addresses: there are none to give. */

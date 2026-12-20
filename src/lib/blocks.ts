@@ -224,3 +224,9 @@ export const hasContent = (card: Card) => card.blocks.some((b) => b.type !== "di
 
 /** A QR with no content of its own encodes the letter's link, so even its image needs that link to exist. */
 export const needsLink = (card: Card) => card.blocks.some((b) => b.type === "qr" && !b.data.trim());
+
+/** The host's WhatsApp, when their letter answers there: where a guest who wrote back can tell them. */
+export const hostWhatsApp = (card: Card) => {
+  const b = card.blocks.find((x) => x.type === "rsvp");
+  return b?.type === "rsvp" && b.channel === "whatsapp" ? rsvpContact(b) || null : null;
+};

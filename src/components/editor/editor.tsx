@@ -21,6 +21,7 @@ import { AssistantNote } from "../assistant";
 import { CardView } from "../card/card-view";
 import { EnvelopeFlip } from "../craft";
 import { InvitePanel } from "../invite/invite";
+import { NewLetters } from "../reply/new-letters";
 import { useErrorText } from "../invite/outcome";
 import { NoDraft } from "../no-draft";
 import { Sheet, SidePanel } from "../sheet";
@@ -231,6 +232,7 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
           </div>
         )}
         <div className="ml-auto flex items-center gap-1 sm:col-start-3 sm:justify-self-end">
+        <NewLetters draft={draft} />
         <PreviewLink href={hasContent(card) ? `/edit/${id}/preview` : undefined} label={t.asGuest} />
         <SketchLink href={`/edit/${id}${inviting ? "" : "/invite"}`} tone={inviting ? "plain" : "wax"} seed="switch"
           onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); go(inviting ? "edit" : "invite"); }}>

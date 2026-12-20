@@ -1,5 +1,6 @@
 "use client";
 
+import { NewLetters } from "./reply/new-letters";
 import { CalendarDays, CircleUserRound, CopyPlus, Link2, Mail, Send, Star, Trash2, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -52,6 +53,8 @@ function DraftTile({ dr }: { dr: Draft }) {
       <Link href={`/edit/${dr.id}`} tabIndex={-1} aria-hidden className={`group block ${focusRing}`}>
         <CardPreview card={dr.card} className="transition-transform duration-200 group-hover:-translate-y-1" />
       </Link>
+      {/* a letter written back that wasn't opened yet: straight to it */}
+      <div className="absolute left-1.5 top-1.5 empty:hidden"><NewLetters draft={dr} small /></div>
       {/* actions sit on the preview's lower corner: clear of its title, and the words below get the full width */}
       <div className="absolute right-1.5 top-[calc(var(--h)-.375rem)] flex -translate-y-full gap-0.5 rounded-lg bg-bg/85 p-0.5 shadow-sm backdrop-blur transition-opacity sm:opacity-0 sm:group-focus-within/tile:opacity-100 sm:group-hover/tile:opacity-100">
         <Link href={`/edit/${dr.id}/invite`} aria-label={`${ui.editor.invite} · ${listTitle(dr.card)}`} title={ui.editor.invite}

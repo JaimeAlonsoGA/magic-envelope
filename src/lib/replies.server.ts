@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { hasSecret, seal, unseal } from "./account/crypto.server";
 import type { Marks } from "./email/secret.server";
 import { SHARED_LINK, type Card, type Opened, type ReplyEntry, type ReplyInput, type ReplyLetter, type Side } from "./model";
@@ -21,7 +21,15 @@ import { closedLinks, exists } from "./store.server";
  */
 type Sealed = { from: Side; at: number; s: string };
 /** `by`, on the link for everybody: marks of the connection it came from and its network, never the address. */
-type Thread = { g: string | null; key: string; letters: Sealed[]; by?: string[] };
+type Thread = {
+  g: string | null; key: string; letters: Sealed[]; by?: string[];
+  /** Where the guest asked to hear back, sealed. Goes with the exchange. */
+  ask?: string;
+  /** When the guest was last emailed about an answer: one an hour at most. */
+  told?: number;
+  /** Keys that open it on any device, as hashes: from a notice, for one side. `w`: that side can write with it too. */
+  keys?: { h: string; side: Side; w?: 1; at: number }[];
+};
 type Note = { at: number; s: string; by?: string[] };
 type Book = { threads: Record<string, Thread>; notes: Record<string, Note>; day?: { d: string; n: number; /** Of those, through the link for everybody. */ s: number; /** By connection and by network, as keyed marks: which is which, not who. */ by?: Record<string, number> }; /** When the owner was last emailed. */ told?: number };
 
@@ -52,6 +60,13 @@ const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 export const TOKEN = /^[A-Za-z0-9_-]{32,64}$/;
 const threadId = (token: string) => `r${sha(`thread:${token}`).slice(0, 20)}`;
 export const THREAD = /^r[0-9a-f]{20}$/;
+
+/**
+ * A key that opens one exchange anywhere, made for one side when they're told of a letter. It goes in the fragment of
+ * a link (`#k=…`), so it's in no server's address or log; here there is only its hash. The newest few are kept.
+ */
+export const READ_KEY = /^r[0-9a-f]{20}\.[A-Za-z0-9_-]{32}$/;
+const KEYS = 6;
 
 type Inside = { text: string; name: string; paper: Paper };
 const where = (id: string, thread: string, n: number) => `reply/${id}/${thread}/${n}`;
@@ -88,16 +103,20 @@ function add(id: string, thread: string, t: Thread, from: Side, n: number, lette
   return { ...t, letters: [...t.letters, { from, at: Date.now(), s: seal(JSON.stringify(letter), where(id, thread, n)) }] };
 }
 
-/** A guest's letter. `guest`: whose personal link it came through, as the link says. `from`: marks of their connection. `tell`: it's time for an email to the owner. */
-export async function saveReply(id: string, card: Card, guest: string | null, token: string, n: number, input: ReplyInput, from: Marks): Promise<{ result: Wrote; tell?: boolean }> {
-  const thread = threadId(token), key = sha(token);
-  const letter: Inside = { text: input.text, name: input.name, paper: paperOf(card, input.style) };
+/**
+ * A guest's letter. `guest`: whose personal link it came through, as the link says. `who`: the token of the browser that
+ * began it, or a key that lets the guest write. `from`: marks of their connection. `tell`: it's time for an email to the owner.
+ */
+export async function saveReply(id: string, card: Card, guest: string | null, who: { token: string } | { readKey: string }, n: number, input: ReplyInput, from: Marks): Promise<{ result: Wrote; tell?: boolean; thread?: string }> {
+  const byKey = "readKey" in who ? who.readKey : null;
+  const thread = byKey ? byKey.slice(0, 21) : threadId((who as { token: string }).token), key = byKey ? "" : sha((who as { token: string }).token);
+  const letter: Inside = { text: input.text, name: input.name, paper: paperOf(card, input.style, input.cover) };
   const stopped = await closedLinks(id);
   let result: Wrote = "ok", tell = false;
   await update<Book>(bookPath(id), (was) => {
     const b = was ?? empty(), mine = b.threads[thread];
     result = "ok"; tell = false;
-    if (mine && mine.key !== key) { result = "gone"; return null; }
+    if (byKey ? !mine || !canWrite(mine, byKey, "guest") : mine && mine.key !== key) { result = "gone"; return null; }
     const next = add(id, thread, mine ?? { g: guest, key, letters: [], ...(guest ? {} : { by: marks(from) }) }, "guest", n, letter);
     if (next === "again") return null;
     if (typeof next === "string") { result = next; return null; }
@@ -112,12 +131,12 @@ export async function saveReply(id: string, card: Card, guest: string | null, to
     return { ...b, threads: { ...b.threads, [thread]: next }, day: { ...day, n: day.n + 1, s: day.s + (g ? 0 : 1), by: { ...day.by, ...Object.fromEntries(marks(from).map((m) => [m, sent(m) + 1])) } }, ...(tell ? { told: Date.now() } : {}) };
   });
   if (result === "ok" && !(await settled(id, bookPath(id)))) return { result: "gone" };
-  return { result, tell };
+  return { result, tell, thread };
 }
 
 /** The owner answers. Whoever calls this has checked that it is the owner. */
 export async function saveAnswer(id: string, card: Card, thread: string, n: number, input: ReplyInput): Promise<Wrote> {
-  const letter: Inside = { text: input.text, name: input.name, paper: paperOf(card, input.style) };
+  const letter: Inside = { text: input.text, name: input.name, paper: paperOf(card, input.style, input.cover) };
   let result: Wrote = "ok";
   await update<Book>(bookPath(id), (b) => {
     const t = b?.threads[thread];
@@ -141,7 +160,76 @@ export async function readWithToken(id: string, token: string): Promise<{ thread
   return t && t.key === sha(token) ? { thread, letters: lettersOf(id, thread, t) } : null;
 }
 
+/* ───────────── Keys, and hearing back ───────────── */
+
+const keyHash = (key: string) => sha(`readkey:${key}`);
+const keyOf = (t: Thread, key: string, side?: Side) => { const h = keyHash(key); return t.keys?.find((k) => k.h === h && (!side || k.side === side)); };
+const canWrite = (t: Thread, key: string, side: Side) => !!keyOf(t, key, side)?.w;
+
+/** A new key for one side of an exchange, for the link in a notice. Null: it isn't there. */
+export async function newKey(id: string, thread: string, side: Side, write = false): Promise<string | null> {
+  const key = `${thread}.${randomBytes(24).toString("base64url")}`;
+  let made = false;
+  await update<Book>(bookPath(id), (b) => {
+    const t = b?.threads[thread];
+    made = !!t;
+    if (!b || !t) return null;
+    const keys = [...(t.keys ?? []), { h: keyHash(key), side, ...(write ? { w: 1 as const } : {}), at: Date.now() }].slice(-KEYS);
+    return { ...b, threads: { ...b.threads, [thread]: { ...t, keys } } };
+  });
+  return made && (await settled(id, bookPath(id))) ? key : null;
+}
+
+/** An exchange, with a key from a notice: on any device. `me`: whose side it was made for. */
+export async function readWithKey(id: string, key: string): Promise<{ thread: string; me: Side; write: boolean; guestId: string | null; letters: ReplyLetter[] } | null> {
+  if (!READ_KEY.test(key)) return null;
+  const thread = key.slice(0, 21), t = (await read<Book>(bookPath(id)))?.threads[thread], k = t && keyOf(t, key);
+  return t && k ? { thread, me: k.side, write: !!k.w, guestId: t.g, letters: lettersOf(id, thread, t) } : null;
+}
+
+const askWhere = (id: string, thread: string) => `ask/${id}/${thread}`;
+/** The guest leaves an address to hear back: with the token of the browser that wrote, or a key that writes. A new one replaces it. */
+export async function askToHear(id: string, who: { token: string } | { readKey: string }, address: string): Promise<boolean> {
+  const thread = "readKey" in who ? who.readKey.slice(0, 21) : threadId(who.token);
+  let ok = false;
+  await update<Book>(bookPath(id), (b) => {
+    const t = b?.threads[thread];
+    ok = !!t && ("readKey" in who ? canWrite(t, who.readKey, "guest") : t.key === sha(who.token));
+    if (!b || !t || !ok) return null;
+    return { ...b, threads: { ...b.threads, [thread]: { ...t, ask: seal(address, askWhere(id, thread)) } } };
+  });
+  return ok && settled(id, bookPath(id));
+}
+
+/** Where to tell the guest of an answer, if they asked, and whether it's time: one an hour for each exchange. Taking it counts. */
+export async function guestTurn(id: string, thread: string): Promise<{ asked: string | null } | null> {
+  let turn: { asked: string | null } | null = null;
+  await update<Book>(bookPath(id), (b) => {
+    const t = b?.threads[thread];
+    turn = null;
+    if (!b || !t || Date.now() - (t.told ?? 0) < HOUR) return null;
+    turn = { asked: t.ask ? unseal(t.ask, askWhere(id, thread)) : null };
+    return { ...b, threads: { ...b.threads, [thread]: { ...t, told: Date.now() } } };
+  });
+  return turn;
+}
+/** It couldn't go: the next answer tries again. */
+export const untellGuest = (id: string, thread: string) => update<Book>(bookPath(id), (b) => {
+  const t = b?.threads[thread];
+  return b && t?.told ? { ...b, threads: { ...b.threads, [thread]: { ...t, told: undefined } } } : null;
+});
+
 /* ───────────── For the owner ───────────── */
+
+/** Without opening anything: each exchange, when the guest last wrote and who wrote last. For "1 new letter". */
+export async function replyStatus(id: string): Promise<{ id: string; at: number; last: Side }[]> {
+  const b = await read<Book>(bookPath(id));
+  return Object.entries(b?.threads ?? {}).flatMap(([thread, t]) => {
+    const g = t.letters.findLast((l) => l.from === "guest");
+    return g ? [{ id: thread, at: g.at, last: t.letters.at(-1)!.from }] : [];
+  }).sort((a, b) => b.at - a.at);
+}
+
 
 export async function readThread(id: string, thread: string): Promise<{ guestId: string | null; letters: ReplyLetter[] } | null> {
   const t = (await read<Book>(bookPath(id)))?.threads[thread];
@@ -156,11 +244,15 @@ export async function listReplies(id: string): Promise<ReplyEntry[]> {
   }).sort((a, b) => b.at - a.at);
 }
 
-/** Everything written to them, as plain words (the API and MCP). */
-export async function replyWords(id: string) {
+/**
+ * Everything written to them, as plain words (the API and MCP). `waiting`: whether the guest wrote last, so it's the
+ * owner's turn. `only.waiting`: those alone; `only.since`: exchanges with a guest's letter after that time.
+ */
+export async function replyWords(id: string, only: { waiting?: boolean; since?: number } = {}) {
   const b = await read<Book>(bookPath(id));
-  return Object.entries(b?.threads ?? {}).map(([thread, t]) => ({
-    id: thread, guestId: t.g,
+  return Object.entries(b?.threads ?? {}).filter(([, t]) => (!only.waiting || t.letters.at(-1)?.from === "guest")
+    && (only.since === undefined || t.letters.some((l) => l.from === "guest" && l.at > only.since!))).map(([thread, t]) => ({
+    id: thread, guestId: t.g, waiting: t.letters.at(-1)?.from === "guest",
     letters: t.letters.map((l, n) => { const { name, text } = open(id, thread, l, n); return { from: l.from, name, text, at: new Date(l.at).toISOString() }; }),
   }));
 }
