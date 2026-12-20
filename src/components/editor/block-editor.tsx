@@ -1,14 +1,16 @@
 "use client";
 
 import {
-  AlignCenter, AlignLeft, Camera, Clapperboard, Image as ImageIcon, Link2, Loader2, Mail, MessageCircle, MessageSquare, Palette,
+  AlignCenter, AlignLeft, Camera, Clapperboard, Crop, Image as ImageIcon, Link2, Loader2, Mail, MessageCircle, MessageSquare, Palette,
   Gift, Plus, Smile, Ticket, Trash2, Type, Upload, Wand2, X,
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { musicEmbed } from "@/lib/actions";
 import { countdownTarget, soon } from "@/lib/blocks";
 import { val } from "@/lib/fields";
-import { imagine, uploadImage } from "@/lib/image.client";
+import { imagine, uploadImage, uploadPhoto } from "@/lib/image.client";
+import { shapeFor } from "@/lib/framing";
+import { displayImageSrc } from "@/lib/media";
 import { useLang, useUI } from "@/lib/locale";
 import { RSVP_CHANNELS, SURPRISE_ICONS, type Block, type BlockOf, type BoardItem, type Card } from "@/lib/model";
 import { pickPhoto } from "@/lib/native";
@@ -18,6 +20,8 @@ import { REPLY_TEXT } from "@/lib/ui-reply";
 import { parseWhen, whenTime } from "@/lib/when";
 import { imagePromptKey } from "../assistant";
 import { StampEditor } from "./stamp-editor";
+import { Framer } from "./framer";
+import { Photo } from "../card/photo";
 import { SketchButton } from "../sketch";
 import { Actions } from "../actions";
 import { Choice, Field, Switch } from "./field";
@@ -351,7 +355,7 @@ function ImageEditor({ b, set }: { b: BlockOf<"image">; set: Setter<"image"> }) 
     setErr(null);
     try {
       const src = await fn();
-      if (src) set({ src });
+      if (src) set({ src, focus: undefined, zoom: undefined });
     } catch (e) {
       const why = (e as Error).message;
       setErr(why === "today" ? ui.picturesToday : why === "429" ? ui.limitReached : ui.error);
@@ -359,19 +363,32 @@ function ImageEditor({ b, set }: { b: BlockOf<"image">; set: Setter<"image"> }) 
       setBusy(null);
     }
   };
+  const [framing, setFraming] = useState(false);
+  // a new photo comes held where the eye goes, and standing up if it stands up; a wide one stays as it was asked for
   const photo = (source: "camera" | "gallery") =>
     run("photo", async () => {
       const f = await pickPhoto(source);
-      return f ? uploadImage(f) : null;
+      if (!f) return null;
+      const got = await uploadPhoto(f);
+      set({ src: got.src, focus: got.focus && (got.focus.x !== 50 || got.focus.y !== 50) ? got.focus : undefined, zoom: undefined,
+        ...(got.w && got.h ? { shape: shapeFor(b.shape, got.w, got.h) } : {}) });
+      return null;
     });
+  const src = val("url", b.src);
+  if (src && framing) return <Framer b={b} src={displayImageSrc(src)} set={set} onDone={() => setFraming(false)} />;
 
   return (
     <div className="space-y-5">
-      {val("url", b.src) && (
+      {src && (
         <div className="flex items-center gap-3">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={val("url", b.src)!} alt="" className="h-16 w-24 rounded-md object-cover ring-1 ring-ink/10" />
-          <SketchButton size="sm" onClick={() => set({ src: "" })}><Trash2 size={16} /> {ui.removeImage}</SketchButton>
+          {/* as the letter shows it, small: framing it opens it bigger */}
+          <button type="button" onClick={() => setFraming(true)} aria-label={ui.frame} className="shrink-0 rounded-md">
+            <Photo b={{ ...b, size: undefined }} src={displayImageSrc(src)} width={b.shape === "round" ? "w-16" : b.shape === "tall" ? "w-14" : "w-24"} className="ring-1 ring-ink/10" />
+          </button>
+          <Actions className="min-w-0 flex-1">
+            <SketchButton size="sm" onClick={() => setFraming(true)}><Crop size={16} /> {ui.frame}</SketchButton>
+            <SketchButton size="sm" onClick={() => set({ src: "", focus: undefined, zoom: undefined })}><Trash2 size={16} /> {ui.removeImage}</SketchButton>
+          </Actions>
         </div>
       )}
 
@@ -392,12 +409,8 @@ function ImageEditor({ b, set }: { b: BlockOf<"image">; set: Setter<"image"> }) 
         </SketchButton>
       </div>
 
-      {/* the shape is self-describing: draw it */}
-      <Choice label={ui.shape} value={b.shape} onChange={(shape) => set({ shape })} options={[
-        ["wide", <span key="w" className="inline-block h-4 w-7 rounded-[3px] border-2 border-current" />, ui.shapes.wide],
-        ["square", <span key="s" className="inline-block h-5 w-5 rounded-[3px] border-2 border-current" />, ui.shapes.square],
-        ["round", <span key="r" className="inline-block h-5 w-5 rounded-full border-2 border-current" />, ui.shapes.round],
-      ]} />
+      {/* before there is a picture, the shape is what one is generated in; after, it is chosen while framing it */}
+      {!src && <Choice label={ui.shape} value={b.shape} onChange={(shape) => set({ shape })} options={(["wide", "tall", "square", "round"] as const).map((v) => [v, <span key={v} className={`inline-block border-2 border-current ${{ wide: "h-4 w-7 rounded-[3px]", tall: "h-6 w-5 rounded-[3px]", square: "h-5 w-5 rounded-[3px]", round: "h-5 w-5 rounded-full" }[v]}`} />, ui.shapes[v]])} />}
       {err && <p className="text-sm text-wax" role="alert">{err}</p>}
     </div>
   );

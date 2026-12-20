@@ -1,4 +1,5 @@
 import { browserHeader, uploaded } from "./browser-id";
+import { CENTRE, focusOf, type Focus } from "./framing";
 import { VIDEO_MAX_BYTES, VIDEO_TYPES } from "./video";
 
 /** Downscale a picked photo to ≤1600px JPEG before upload. `clear`: a picture that may be cut out keeps its see-through parts. */
@@ -20,6 +21,31 @@ export async function uploadImage(file: File, max?: number, clear?: boolean): Pr
   const r = await fetch("/api/upload", { method: "POST", headers: browserHeader(), body: fd });
   if (!r.ok) throw new Error(String(r.status));
   return uploaded((await r.json()).src);
+}
+
+/** Where the eye goes in a picture (lib/framing.ts), read from a copy 64 pixels across. */
+export function focusIn(img: CanvasImageSource, w: number, h: number): Focus {
+  try {
+    const k = 64 / Math.max(w, h), cw = Math.max(2, Math.round(w * k)), ch = Math.max(2, Math.round(h * k));
+    const canvas = document.createElement("canvas");
+    canvas.width = cw;
+    canvas.height = ch;
+    const g = canvas.getContext("2d", { willReadFrequently: true })!;
+    g.drawImage(img, 0, 0, cw, ch);
+    return focusOf(g.getImageData(0, 0, cw, ch).data, cw, ch);
+  } catch {
+    return CENTRE; // a picture from another site can't be read here
+  }
+}
+
+/** A photo for a letter: uploaded as uploadImage does, with its proportions and where it is best held. */
+export async function uploadPhoto(file: File): Promise<{ src: string; w?: number; h?: number; focus?: Focus }> {
+  const seen = await createImageBitmap(file).then((bmp) => {
+    const out = { w: bmp.width, h: bmp.height, focus: focusIn(bmp, bmp.width, bmp.height) };
+    bmp.close();
+    return out;
+  }, () => null);
+  return { src: await uploadImage(file), ...seen };
 }
 
 export async function imagine(prompt: string, style: string, shape: string): Promise<string> {
