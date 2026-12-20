@@ -11,7 +11,7 @@ import type { Card, Kind } from "../model";
 import { OCCASION } from "../occasions";
 import type { Resolved } from "../styles";
 import { whenTime } from "../when";
-import type { Confetti, Lining, Pattern, Scratch } from "./model";
+import type { Confetti, Lining, Pattern } from "./model";
 
 /** Shapes of confetti. `art` and `art2`: the occasion's own drawings. */
 export const BITS = ["round", "strip", "zig", "star", "heart", "petal", "art", "art2"] as const;
@@ -104,7 +104,7 @@ const CONFETTI: Kind[] = ["party", "birthday", "bachelor", "genderreveal", "quin
 /** Occasions whose envelopes are lined: what is kept, given or celebrated at home. */
 const LINED = (k: Kind) => !["work", "culture"].includes(OCCASION[k].group) && k !== "event";
 
-export type Extras = { closure: Closure; lining?: Lining; confetti?: Confetti; scratch?: Scratch };
+export type Extras = { closure: Closure; lining?: Lining; confetti?: Confetti };
 /** What a new letter of this occasion and style starts with. Letters made before these existed have none of it. */
 export function startsWith(kind: Kind, style: Resolved): Extras {
   const closure = structuredClone(TIED[kind] ?? DEFAULT[kind].closure);
@@ -112,7 +112,6 @@ export function startsWith(kind: Kind, style: Resolved): Extras {
     closure,
     ...(LINED(kind) ? { lining: { pattern: dressOf({ kind, closure }, style).lining.pattern } } : {}),
     ...(CONFETTI.includes(kind) ? { confetti: true } : {}),
-    ...(kind === "genderreveal" ? { scratch: {} } : {}),
   };
 }
 

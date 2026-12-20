@@ -322,6 +322,9 @@ const TO: Record<Lang, Record<Audience, string>> = {
 
 export const toLine = (kind: Kind | "blank", lang: Lang) => TO[lang][kind === "blank" ? "all" : AUDIENCE[kind]];
 
+/** Occasions that are a letter in the post, where a postmark is part of it. Everywhere else the stamp is clean. */
+const POSTMARKED = new Set<Kind>(["letter", "loveletter", "futureself", "santa"]);
+
 /** An occasion's ready-made letter. Style (how it looks) and occasion (what's in it) are independent: any pair works. */
 export function fromPreset(kind: Kind, style: StyleId, lang: Lang): Card {
   const [title, text, sign] = WORDS[lang][kind];
@@ -332,8 +335,8 @@ export function fromPreset(kind: Kind, style: StyleId, lang: Lang): Card {
     if (b.type === "signature") b.text = sign;
     return b;
   });
-  // the stamp is the occasion's own drawing, postmarked with its day and town; an earlier version shows the style's
-  const stamp = { id: "front-tr", type: "stamp" as const, stamp: STYLE_MAIL[style].stamp, art: true };
+  // the stamp is the occasion's own drawing (an earlier version shows the style's); postmarked only where it is mail
+  const stamp = { id: "front-tr", type: "stamp" as const, stamp: STYLE_MAIL[style].stamp, art: true, postmark: POSTMARKED.has(kind) ? {} : false as const, keep: false };
   return { v: 1, lang, kind, style, seal: OCCASION[kind].seal, sealShape: "scallop", ...startsWith(kind, resolveStyle(style)), envelope: { blocks: { "front-tr": stamp } }, recipient: toLine(kind, lang), blocks };
 }
 

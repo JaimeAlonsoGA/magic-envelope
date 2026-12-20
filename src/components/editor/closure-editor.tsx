@@ -1,13 +1,13 @@
 "use client";
 
-import { Eraser, ImageIcon, Loader2, PartyPopper, PencilLine, Trash2, Undo2 } from "lucide-react";
-import { useEffect, useState, type PointerEvent } from "react";
+import { Eraser, ImageIcon, Loader2, PartyPopper, PencilLine } from "lucide-react";
+import { useEffect, useState } from "react";
 import { DEFAULT } from "@/lib/closure/defaults";
 import { GOLD, SILVER, closing, lookKey, type Look } from "@/lib/closure/look";
-import { CLOTHS, EMOJI, EMOJIS, FINISHES, POINTS_MAX, STROKES_MAX, TEXT_MAX, ZIP_METALS, type Art, type Closure, type Emoji, type Finish, type Stroke } from "@/lib/closure/model";
+import { CLOTHS, EMOJI, EMOJIS, FINISHES, TEXT_MAX, ZIP_METALS, type Art, type Closure, type Emoji, type Finish } from "@/lib/closure/model";
 import { ticketText } from "@/lib/closure/ticket";
 import { cardStyle, envelopeOf } from "@/lib/envelope";
-import { CLOTH_COLORS, dressOf, FOIL_COLORS, METAL_TINT } from "@/lib/extras/dress";
+import { CLOTH_COLORS, dressOf, METAL_TINT } from "@/lib/extras/dress";
 import type { Pattern } from "@/lib/extras/model";
 import { uploadImage } from "@/lib/image.client";
 import { useUI } from "@/lib/locale";
@@ -19,6 +19,8 @@ import { useDrawn } from "../closure/use-drawn";
 import { EnvelopeBack } from "../craft";
 import { Expand } from "../expand";
 import { SketchButton } from "../sketch";
+import { useSpare } from "./spare";
+import { DOODLE, Pad } from "./pad";
 
 type Sticker = Extract<Closure, { type: "sticker" }>;
 type Way = "ticket" | "emoji" | "text" | "drawing" | "photo" | "zip" | "ribbon";
@@ -29,12 +31,6 @@ const ring = (on: boolean) => (on ? "ring-2 ring-violet" : "ring-1 ring-ink/12 h
 const focusRing = "focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-2 focus-visible:outline-violet";
 const METALS = [GOLD, SILVER, "#c98a6b"];
 const TINTS = ["#a3172b", "#d8452e", "#e08a1e", "#2f7d4f", "#1f6f8b", "#2f4fb5", "#7c3aed", "#e0569b", "#26262b"];
-
-/** A heart with a face, so a drawing never starts blank: the first line drawn takes its place. */
-const DOODLE: Stroke[] = [
-  Array.from({ length: 33 }, (_, i) => { const t = (i / 32) * Math.PI * 2; return [+(0.5 + 0.416 * Math.sin(t) ** 3).toFixed(3), +(0.47 - 0.026 * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))).toFixed(3)]; }),
-  [[0.38, 0.38], [0.38, 0.45]], [[0.62, 0.38], [0.62, 0.45]], Array.from({ length: 9 }, (_, i) => [+(0.38 + i * 0.03).toFixed(3), +(0.56 + 0.07 * Math.sin((i / 8) * Math.PI)).toFixed(3)]),
-];
 
 /** Who signs, in one to three capitals: "Marta y Luis" → ML. A farewell ("Con cariño") isn't a name: a heart. */
 function initials(card: Card) {
@@ -83,35 +79,6 @@ export function ClosureButton({ card, on, onClick }: { card: Card; on: boolean; 
   );
 }
 
-/** Draw with a finger or a mouse: every line is already the sticker. */
-function Pad({ strokes, color, set }: { strokes: Stroke[]; color: string; set: (s: Stroke[]) => void }) {
-  const ui = useUI();
-  const [line, setLine] = useState<Stroke | null>(null);
-  const mine = strokes === DOODLE || JSON.stringify(strokes) === JSON.stringify(DOODLE) ? [] : strokes;
-  const full = mine.length >= STROKES_MAX || mine.flat().length >= POINTS_MAX - 60;
-  const at = (e: PointerEvent<SVGSVGElement>): Stroke[number] => {
-    const r = e.currentTarget.getBoundingClientRect(), k = (v: number) => +Math.min(1, Math.max(0, v)).toFixed(3);
-    return [k((e.clientX - r.left) / r.width), k((e.clientY - r.top) / r.height)];
-  };
-  const end = () => { if (line) { setLine(null); set([...mine, line]); } };
-  return (
-    <div className="flex items-end justify-center gap-1">
-      <svg viewBox="0 0 1 1" role="img" aria-label={ui.closure.drawHere} className="h-44 w-44 cursor-crosshair touch-none select-none rounded-xl border-2 border-dashed border-ink/25 bg-bg"
-        onPointerDown={(e) => { if (full || e.button) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); setLine([at(e)]); }}
-        onPointerMove={(e) => {
-          const p = at(e);
-          setLine((s) => (s && s.length < 60 && Math.hypot(p[0] - s[s.length - 1][0], p[1] - s[s.length - 1][1]) > 0.018 ? [...s, p] : s));
-        }} onPointerUp={end} onPointerCancel={end}>
-        {(line ? [...mine, line] : mine.length ? mine : strokes).map((s, i) => (
-          <path key={i} d={`M${s.map((p) => p.join(" ")).join("L")}${s.length < 2 ? "h.001" : ""}`} fill="none" stroke={color} strokeOpacity={line || mine.length ? 1 : 0.25} strokeWidth=".075" strokeLinecap="round" strokeLinejoin="round" />
-        ))}
-      </svg>
-      <button type="button" aria-label={ui.undo} title={ui.undo} disabled={!mine.length} onClick={() => set(mine.length > 1 ? mine.slice(0, -1) : DOODLE)} className={`grid h-11 w-11 place-items-center rounded-lg hover:bg-ink/5 disabled:opacity-30 ${focusRing}`}><Undo2 size={18} /></button>
-      <button type="button" aria-label={ui.closure.clear} title={ui.closure.clear} disabled={!mine.length} onClick={() => set(DOODLE)} className={`grid h-11 w-11 place-items-center rounded-lg text-wax hover:bg-ink/5 disabled:opacity-30 ${focusRing}`}><Trash2 size={18} /></button>
-    </div>
-  );
-}
-
 function Emojis({ list, value, pick }: { list: readonly Emoji[]; value?: Emoji; pick: (e: Emoji) => void }) {
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(2.9rem,1fr))] gap-1">
@@ -150,11 +117,13 @@ export function ClosureEditor({ card, set, change }: { card: Card; set: Set; cha
   const now = card.closure, own = DEFAULT[card.kind];
   const [busy, setBusy] = useState<string | null>(null), [err, setErr] = useState<string | null>(null);
   // what each way had, so going back to one finds it as it was
-  const [kept, keep] = useState<Partial<Record<Way, Closure>>>({});
+  const [kept = {}, keep] = useSpare<Partial<Record<Way, Closure>>>("closure");
+  const [charmPhoto, keepCharm] = useSpare<string>("charm:photo"), [liningPhoto, keepLining] = useSpare<string>("lining:photo");
   const wayOf = (c?: Closure): Way | null => (!c || c.type === "none" ? null : c.type === "ticket" || c.type === "zip" || c.type === "ribbon" ? c.type : c.art.type === "image" ? "photo" : c.art.type);
   const way = wayOf(now), sticker = now?.type === "sticker" ? now : null, zip = now?.type === "zip" ? now : null, ribbon = now?.type === "ribbon" ? now : null;
 
-  const put = (c: Closure, key?: string) => { const w = wayOf(c); if (w) keep((k) => ({ ...k, [w]: c })); set(c, key); };
+  // what it had and what it gets, both: going back to either finds it as it was
+  const put = (c: Closure, key?: string) => { const w = wayOf(c); if (w) keep({ ...kept, ...(way && now ? { [way]: now } : {}), [w]: c }); set(c, key); };
   const patch = (p: Partial<Sticker>, key?: string) => { if (sticker) put({ ...sticker, ...p }, key); };
   const art = (a: Art, key?: string) => patch({ art: a }, key);
 
@@ -199,15 +168,16 @@ export function ClosureEditor({ card, set, change }: { card: Card; set: Set; cha
 
   // the zip's charm: the occasion's drawing, whoever signs, or a photo
   const charmWay = !zip?.charm ? "art" : zip.charm.type === "image" ? "photo" : zip.charm.type === "text" ? "text" : "art";
-  const charms: { way: string; charm?: Art }[] = [{ way: "art" }, { way: "text", charm: { type: "text", text: initials(card) } }, { way: "photo", charm: zip?.charm?.type === "image" ? zip.charm : photo?.type === "image" ? { type: "image", src: photo.src } : undefined }];
+  const charms: { way: string; charm?: Art }[] = [{ way: "art" }, { way: "text", charm: { type: "text", text: initials(card) } }, { way: "photo", charm: zip?.charm?.type === "image" ? zip.charm : charmPhoto ? { type: "image", src: charmPhoto } : photo?.type === "image" ? { type: "image", src: photo.src } : undefined }];
 
   // the lining: none, the style's own, the occasion's drawings, or a photo
   const lining = card.lining, liningWay = !lining ? "plain" : "image" in lining ? "photo" : lining.pattern;
   const second: Pattern = dress.lining.pattern === "art" ? "marble" : "art";
   const linings: { way: string; set?: Card["lining"] | null }[] = [
     { way: "plain", set: null }, { way: dress.lining.pattern, set: { pattern: dress.lining.pattern } }, { way: second, set: { pattern: second } },
-    { way: "photo", set: lining && "image" in lining ? lining : photo?.type === "image" ? { image: photo.src } : undefined },
+    { way: "photo", set: lining && "image" in lining ? lining : liningPhoto ? { image: liningPhoto } : photo?.type === "image" ? { image: photo.src } : undefined },
   ];
+  // no longer offered: a letter that has one can only take it off
   const scratch = card.scratch;
 
   return (
@@ -237,7 +207,7 @@ export function ClosureEditor({ card, set, change }: { card: Card; set: Set; cha
             const on = charmWay === c.way;
             return (
               <button key={c.way} type="button" aria-pressed={on} disabled={!!busy} className={tile(on)}
-                onClick={() => { haptic(); if (c.way === "photo" && (!c.charm || on)) return void upload("charm", (src) => put({ ...zip, charm: { type: "image", src } })); put({ ...zip, charm: c.charm }); }}>
+                onClick={() => { haptic(); if (c.way === "photo" && (!c.charm || on)) return void upload("charm", (src) => { keepCharm(src); put({ ...zip, charm: { type: "image", src } }); }); put({ ...zip, charm: c.charm }); }}>
                 <span className="block aspect-square w-full max-w-16" aria-hidden>
                   {c.way === "photo" && !c.charm ? <span className="grid h-full place-items-center text-muted">{busy === "charm" ? <Loader2 size={22} className="animate-spin" /> : <ImageIcon size={24} />}</span>
                     : look.type === "zip" && <Thumb look={look.charms[0]} size={120} />}
@@ -293,7 +263,7 @@ export function ClosureEditor({ card, set, change }: { card: Card; set: Set; cha
             const on = liningWay === l.way;
             return (
               <button key={l.way} type="button" aria-pressed={on} disabled={!!busy} className={tile(on)}
-                onClick={() => { haptic(); if (l.way === "photo" && (!l.set || on)) return void upload("lining", (src) => change({ lining: { image: src } })); change({ lining: l.set ?? undefined }); }}>
+                onClick={() => { haptic(); if (l.way === "photo" && (!l.set || on)) return void upload("lining", (src) => { keepLining(src); change({ lining: { image: src } }); }); change({ lining: l.set ?? undefined }); }}>
                 <span className="grid aspect-square w-full place-items-center" aria-hidden>
                   {l.way === "photo" && !l.set ? <span className="grid h-full place-items-center text-muted">{busy === "lining" ? <Loader2 size={22} className="animate-spin" /> : <ImageIcon size={24} />}</span>
                     : <MiniBack open card={{ ...card, lining: l.set ?? undefined, confetti: undefined }} />}
@@ -309,26 +279,12 @@ export function ClosureEditor({ card, set, change }: { card: Card; set: Set; cha
           <button type="button" aria-pressed={!!card.confetti} onClick={() => { haptic(); change({ confetti: card.confetti ? undefined : true }); }} className={`${tile(!!card.confetti)} min-h-16 justify-center gap-1 pt-2`}>
             <PartyPopper size={24} aria-hidden /><span className="max-w-full truncate">{t.confetti}</span>
           </button>
-          <button type="button" aria-pressed={!!scratch} onClick={() => { haptic(); change({ scratch: scratch ? undefined : {} }); }} className={`${tile(!!scratch)} min-h-16 justify-center gap-1 pt-2`}>
-            <Eraser size={24} aria-hidden /><span className="max-w-full truncate">{t.scratch}</span>
-          </button>
+          {scratch && (
+            <button type="button" aria-pressed onClick={() => { haptic(); change({ scratch: undefined }); }} className={`${tile(true)} min-h-16 justify-center gap-1 pt-2`}>
+              <Eraser size={24} aria-hidden /><span className="max-w-full truncate">{t.scratch}</span>
+            </button>
+          )}
         </div>
-        {scratch && (
-          <>
-            <div role="group" aria-label={t.scratch} className="grid grid-cols-3 gap-1.5">
-              {(["date", "art", "photo"] as const).filter((u) => u !== "date" || dated).map((u) => {
-                const cur = !scratch.under ? (dated ? "date" : "art") : typeof scratch.under === "object" ? "photo" : scratch.under, on = cur === u;
-                return (
-                  <button key={u} type="button" aria-pressed={on} disabled={!!busy} className={`${tile(on)} min-h-11 justify-center`}
-                    onClick={() => { haptic(); if (u === "photo") return void upload("scratch", (src) => change({ scratch: { ...scratch, under: { image: src } } })); change({ scratch: { ...scratch, under: u } }); }}>
-                    {busy === "scratch" && u === "photo" ? <Loader2 size={18} className="animate-spin" /> : <span className="max-w-full truncate">{u === "date" ? ui.blocks.date : u === "art" ? t.drawing : t.photo}</span>}
-                  </button>
-                );
-              })}
-            </div>
-            <Swatches label={t.color} list={FOIL_COLORS} auto={dress.foil} value={scratch.color} pick={(c) => change({ scratch: { ...scratch, color: c } })} />
-          </>
-        )}
         <button type="button" aria-pressed={now?.type === "none" || (!now && !card.seal)} onClick={() => { haptic(); set({ type: "none" }); }} className={`flex min-h-11 w-full items-center rounded-md px-1 text-base text-muted hover:text-ink aria-pressed:text-violet ${focusRing}`}>{t.none}</button>
       </Expand>
     </div>

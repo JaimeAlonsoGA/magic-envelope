@@ -30,6 +30,8 @@ export const TEXT_MAX = 5, STROKES_MAX = 40, POINTS_MAX = 800;
 
 const Point = z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]);
 export type Stroke = z.infer<typeof Point>[];
+/** Lines drawn with a finger: points from 0 to 1, across and down. A sticker and a stamp take the same. */
+export const Strokes = z.array(z.array(Point).min(1)).min(1).max(STROKES_MAX).refine((s) => s.reduce((n, k) => n + k.length, 0) <= POINTS_MAX, { message: `${POINTS_MAX} points at most` });
 
 export const Art = z.discriminatedUnion("type", [
   z.object({ type: z.literal("emoji"), emoji: z.preprocess((v) => (typeof v === "string" ? known.get(bare(v.trim())) ?? v : v), z.enum(EMOJIS, { error: `One of ${EMOJIS.join(" ")}` })) }),
@@ -41,7 +43,7 @@ export const Art = z.discriminatedUnion("type", [
   /** Lines drawn with a finger: points from 0 to 1, across and down. */
   z.object({
     type: z.literal("drawing"),
-    strokes: z.array(z.array(Point).min(1)).min(1).max(STROKES_MAX).refine((s) => s.reduce((n, k) => n + k.length, 0) <= POINTS_MAX, { message: `${POINTS_MAX} points at most` }),
+    strokes: Strokes,
   }),
   /** Named like a picture block, so whatever looks after a letter's pictures looks after this one too. */
   z.object({ type: z.literal("image"), src: z.string().trim().min(1).max(2000) }),

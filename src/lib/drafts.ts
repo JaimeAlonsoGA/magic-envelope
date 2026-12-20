@@ -144,7 +144,7 @@ export const exampleGuest = (d: Draft) => (d.guests ?? []).find((g) => g.name.tr
 const pictures = (of: unknown) => [...(JSON.stringify(of) ?? "").matchAll(/\/api\/file\/([\w-]+\.\w+)/g)].map((m) => m[1]);
 
 /** The pictures the drafts on this device show: all of them, or some. */
-export const picturesHere = (which: (d: Draft) => boolean = () => true) => new Set(pictures([...read().filter(which).map((x) => x.card), ...broken]));
+export const picturesHere = (which: (d: Draft) => boolean = () => true) => new Set(pictures([...read().filter(which).flatMap((x) => [x.card, x.spare]), ...broken]));
 
 const sayKept = async (names: string[]) => !names.length || !!(await fetch("/api/pictures", {
   method: "POST", keepalive: true, headers: { "content-type": "application/json", ...browserHeader() }, body: JSON.stringify({ names: [...new Set(names)].slice(0, 200) }),
@@ -158,7 +158,8 @@ const KEPT_KEY = "me:pictures", WEEK = 7 * 24 * 3600_000;
 function keepPictures() {
   try {
     if (Date.now() - Number(localStorage.getItem(KEPT_KEY) ?? 0) < WEEK) return;
-    const names = [...new Set(pictures([...read().filter((d) => !d.publishedId && !d.saved).map((d) => d.card), ...broken]))].slice(0, 200);
+    // and what each draft keeps aside (Draft.spare), published or not: switching back to it finds it there
+    const names = [...new Set(pictures([...read().filter((d) => !d.publishedId && !d.saved).map((d) => d.card), ...read().map((d) => d.spare), ...broken]))].slice(0, 200);
     if (!names.length) return;
     void sayKept(names).then((ok) => { if (ok) localStorage.setItem(KEPT_KEY, String(Date.now())); }).catch(() => {});
   } catch {}

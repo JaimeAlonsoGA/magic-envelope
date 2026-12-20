@@ -10,7 +10,7 @@ import { loadCard } from "@/lib/store.server";
 export async function GET(_req: Request, ctx: RouteContext<"/c/[id]/stamp.webp">) {
   const card = await loadCard((await ctx.params).id);
   const slot = card && envelopeOf(card).slots["front-tr"];
-  if (slot?.kind !== "stamp" || !slot.face || !slot.postal) return new Response("Not found", { status: 404 });
+  if (slot?.kind !== "stamp" || !slot.face || !slot.keep) return new Response("Not found", { status: 404 });
   try {
     const picture = await sharp(await drawStamp(slot.face, slot.postal)).webp({ quality: 88, alphaQuality: 90 }).toBuffer();
     return new Response(new Uint8Array(picture), { headers: { "content-type": "image/webp", "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff" } });
