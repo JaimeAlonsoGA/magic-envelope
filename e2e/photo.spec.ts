@@ -27,6 +27,8 @@ test("a photo comes framed, is framed by hand, and the guest sees it framed", as
   await panel(page).getByRole("button", { name: "Encuadrar" }).last().click();
   const frame = panel(page).getByRole("application", { name: "Encuadrar" });
   await expect(frame).toBeVisible();
+  // what ends it is in sight without scrolling, even in a phone's sheet
+  for (const name of ["Restablecer", "Listo"]) await expect(panel(page).getByRole("button", { name }).last()).toBeInViewport({ ratio: 1 });
   await panel(page).getByRole("radio", { name: "Redonda" }).click();
   await frame.focus();
   for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");

@@ -14,7 +14,7 @@ import { Choice } from "./field";
 type B = BlockOf<"image">;
 type Patch = Partial<Pick<B, "shape" | "size" | "focus" | "zoom">>;
 
-/** The tallest the photo is drawn here, in rem, and never more than a third of the screen: what is under it stays in sight in a phone's sheet. */
+/** The tallest the photo is drawn here, in rem; on a phone also a fifth of the screen, so in its sheet the shapes stay in sight above Reset and Done. */
 const TALLEST = 17;
 
 /** The shapes, drawn: each is what it makes. */
@@ -113,8 +113,8 @@ export function Framer({ b, src, set, onDone }: { b: B; src: string; set: (patch
       <div className="relative">
         <div ref={box} role="application" tabIndex={0} aria-label={ui.frame} aria-roledescription={ui.frame}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key}
-          className="mx-auto max-w-full cursor-grab touch-none rounded-sm outline-offset-4 focus-visible:outline-2 focus-visible:outline-dashed active:cursor-grabbing"
-          style={{ width: `min(100%, ${TALLEST * aspect}rem, ${28 * aspect}svh)` }}>
+          className="mx-auto max-w-full [--cap:20svh] sm:[--cap:45svh] cursor-grab touch-none rounded-sm outline-offset-4 focus-visible:outline-2 focus-visible:outline-dashed active:cursor-grabbing"
+          style={{ width: `min(100%, ${TALLEST * aspect}rem, calc(var(--cap) * ${aspect}))` }}>
           <Photo b={b} src={src} width="w-full" imgRef={img} onLoad={(i) => setNatural({ w: i.naturalWidth, h: i.naturalHeight })}
             className="shadow-[0_0_0_1px_rgb(0_0_0/.12)]" />
         </div>
@@ -138,7 +138,8 @@ export function Framer({ b, src, set, onDone }: { b: B; src: string; set: (patch
           options={(["s", "m", "l"] as const).map((s) => [s, <span key={s} className={`inline-block rounded-[2px] bg-current ${SIZE_ICON[s]}`} />, ui.sizes[({ s: "md", m: "lg", l: "xl" } as const)[s]]])} />
       </div>
 
-      <Actions fill>
+      {/* always in reach: held at the foot of a panel that scrolls, as a phone's sheet does */}
+      <Actions fill className="sticky bottom-0 z-10 -mx-4 -mb-4 !w-[calc(100%+2rem)] bg-sheet px-4 pb-4 pt-3">
         <SketchButton onClick={reset}>{ui.frameReset}</SketchButton>
         <SketchButton tone="primary" onClick={onDone}>{ui.done}</SketchButton>
       </Actions>
