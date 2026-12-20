@@ -63,7 +63,19 @@ const when = z.string().max(40).refine((s) => s === "" || parseWhen(s) !== null,
 export const HeadingBlock = z.object({ id, type: z.literal("heading"), text: short, size: z.enum(["md", "lg", "xl"]).default("xl"), italic });
 /** `**words**` in a text block are bold (lib/rich.ts). Nothing else is markup: any other character is the text itself. */
 export const TextBlock = z.object({ id, type: z.literal("text"), text: letterText.describe("Plain text. Wrap words in **double asterisks** to make them bold."), align: z.enum(["left", "center"]).default("center"), italic });
-export const ImageBlock = z.object({ id, type: z.literal("image"), src: url, shape: z.enum(["wide", "square", "round"]).default("wide") });
+/**
+ * A picture, whole: how it is framed is said here (lib/framing.ts), never cut from the file. `focus` and `zoom` only
+ * show when the shape crops it; a round one is medium when no size is given, every other shape the letter's width.
+ */
+export const IMAGE_SHAPES = ["photo", "wide", "tall", "square", "round"] as const;
+export const ImageBlock = z.object({
+  id, type: z.literal("image"), src: url,
+  shape: z.enum(IMAGE_SHAPES).default("wide").describe("photo: the picture's own proportions, nothing cropped. wide 16:9, tall 4:5 (portrait), square, round (a circle)."),
+  size: z.enum(["s", "m", "l"]).optional().describe("How wide it is in the letter: s small, m medium, l the whole width. Default l; a round one is m."),
+  focus: z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100) }).optional()
+    .describe("The point of the picture kept in view when the shape crops it, in % across and down: { x: 50, y: 50 } is the centre (the default), { x: 50, y: 20 } keeps the top, where faces often are."),
+  zoom: z.number().min(1).max(4).optional().describe("1 (default) just fills the shape; up to 4 to come closer to the focus."),
+});
 /**
  * Blocks with guest actions (calendar, directions, RSVP buttons, links) carry `interactive`.
  * Off → they render flat even online. Image/PDF exports always render flat.
