@@ -16,7 +16,7 @@ const en = {
     hand: "Handwritten", line: "Line under it", printed: "Name below", printedPh: "Ana García, director",
   },
   guest: {
-    surprise: "A surprise for you", open: "Tap to open", openIt: "Open your surprise", onLink: "Open it on your link",
+    surprise: "A surprise for you", openIt: "Open your surprise", onLink: "Open it on your link",
     copy: "Copy code", copied: "Copied", go: "Open",
     play: "Play the video", sound: "Turn the sound on", mute: "Turn the sound off", video: "Video",
   },
@@ -35,7 +35,7 @@ const es: ContentText = {
     hand: "A mano", line: "Línea debajo", printed: "Nombre debajo", printedPh: "Ana García, directora",
   },
   guest: {
-    surprise: "Una sorpresa para ti", open: "Toca para abrirla", openIt: "Abrir tu sorpresa", onLink: "Ábrela en tu enlace",
+    surprise: "Una sorpresa para ti", openIt: "Abrir tu sorpresa", onLink: "Ábrela en tu enlace",
     copy: "Copiar código", copied: "Copiado", go: "Abrir",
     play: "Reproducir el vídeo", sound: "Activar el sonido", mute: "Quitar el sonido", video: "Vídeo",
   },
@@ -53,7 +53,7 @@ const fr: ContentText = {
     hand: "À la main", line: "Trait dessous", printed: "Nom dessous", printedPh: "Anne Martin, directrice",
   },
   guest: {
-    surprise: "Une surprise pour vous", open: "Touchez pour l’ouvrir", openIt: "Ouvrir votre surprise", onLink: "Ouvrez-la sur votre lien",
+    surprise: "Une surprise pour vous", openIt: "Ouvrir votre surprise", onLink: "Ouvrez-la sur votre lien",
     copy: "Copier le code", copied: "Copié", go: "Ouvrir",
     play: "Lire la vidéo", sound: "Activer le son", mute: "Couper le son", video: "Vidéo",
   },
@@ -71,7 +71,7 @@ const pt: ContentText = {
     hand: "À mão", line: "Linha embaixo", printed: "Nome embaixo", printedPh: "Ana Souza, diretora",
   },
   guest: {
-    surprise: "Uma surpresa para você", open: "Toque para abrir", openIt: "Abrir sua surpresa", onLink: "Abra no seu link",
+    surprise: "Uma surpresa para você", openIt: "Abrir sua surpresa", onLink: "Abra no seu link",
     copy: "Copiar código", copied: "Copiado", go: "Abrir",
     play: "Tocar o vídeo", sound: "Ligar o som", mute: "Tirar o som", video: "Vídeo",
   },
@@ -89,7 +89,7 @@ const it: ContentText = {
     hand: "A mano", line: "Linea sotto", printed: "Nome sotto", printedPh: "Anna Rossi, direttrice",
   },
   guest: {
-    surprise: "Una sorpresa per te", open: "Tocca per aprirla", openIt: "Apri la tua sorpresa", onLink: "Aprila dal tuo link",
+    surprise: "Una sorpresa per te", openIt: "Apri la tua sorpresa", onLink: "Aprila dal tuo link",
     copy: "Copia codice", copied: "Copiato", go: "Apri",
     play: "Riproduci il video", sound: "Attiva l’audio", mute: "Togli l’audio", video: "Video",
   },
@@ -107,7 +107,7 @@ const de: ContentText = {
     hand: "Handschrift", line: "Linie darunter", printed: "Name darunter", printedPh: "Anna Weber, Direktorin",
   },
   guest: {
-    surprise: "Eine Überraschung für dich", open: "Zum Öffnen tippen", openIt: "Überraschung öffnen", onLink: "Öffne sie über deinen Link",
+    surprise: "Eine Überraschung für dich", openIt: "Überraschung öffnen", onLink: "Öffne sie über deinen Link",
     copy: "Code kopieren", copied: "Kopiert", go: "Öffnen",
     play: "Video abspielen", sound: "Ton einschalten", mute: "Ton ausschalten", video: "Video",
   },

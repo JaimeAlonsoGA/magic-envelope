@@ -101,6 +101,10 @@
 .gift-lid { transform-box: fill-box; transform-origin: 50% 100%; animation: gift-lid .5s cubic-bezier(.3,.7,.3,1) both; }
 @keyframes gift-spark { from { transform: translate(0, 0) scale(.3); opacity: 1 } to { transform: translate(var(--dx), var(--dy)) scale(1); opacity: 0 } }
 .gift-spark { animation: gift-spark .6s cubic-bezier(.2,.8,.2,1) both; }
+/* Closed, it asks to be opened on its own: a small wiggle now and then, still for whoever wants less motion. */
+@keyframes gift-nudge { 0%, 82%, 100% { transform: none } 86% { transform: rotate(-4deg) translateY(-2px) } 90% { transform: rotate(3.5deg) translateY(-2px) } 94% { transform: rotate(-2deg) } 97% { transform: rotate(1deg) } }
+.gift-nudge { transform-origin: 50% 96%; animation: gift-nudge 3.6s ease-in-out 1.2s infinite; }
+@media (prefers-reduced-motion: reduce) { .gift-nudge { animation: none !important; } }
 @keyframes gift-box { to { transform: translateY(10px) scale(.92); opacity: 0 } }
 .gift-box { animation: gift-box .3s ease-in .38s both; }
 @keyframes sheet { from { transform: translateY(100%) } to { transform: none } }

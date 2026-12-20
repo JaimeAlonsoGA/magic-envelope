@@ -60,6 +60,9 @@ test("a surprise stays wrapped until the guest opens it, then copies its code", 
   await page.goto(`/c/${id}?g=leo001`);
   await openEnvelope(page);
   await expect(page.getByText("BIENVENIDA20")).toHaveCount(0);
+  // no words asking for a tap: the box moves now and then by itself
+  await expect(page.locator("[data-surprise]")).not.toContainText(/toca/i);
+  expect(await page.locator("[data-surprise] svg").evaluate((e) => getComputedStyle(e).animationName)).toBe("gift-nudge");
   await page.getByRole("button", { name: "Abrir tu sorpresa" }).click();
   await expect(page.locator("[data-code]")).toHaveText("BIENVENIDA20");
   await expect(page.getByText("20 % en tu próxima compra")).toBeVisible();
@@ -93,6 +96,8 @@ test("autoplay waits for a tap when the guest asks for less motion", async ({ pa
   await openEnvelope(page);
   await expect(page.locator("[data-video=youtube] iframe")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Reproducir el vídeo" })).toBeVisible();
+  // and the present keeps still
+  expect(await page.locator("[data-surprise] svg").evaluate((e) => getComputedStyle(e).animationName)).toBe("none");
 });
 
 test("video and surprise are in the Add panel; a surprise asks what's inside", async ({ page }) => {

@@ -46,7 +46,7 @@ export function Surprise({ b, flat, lang, action }: { b: BlockOf<"surprise">; fl
 
   const box = (
     <span className="relative mx-auto block h-36 w-44 transition-transform duration-200 group-hover:-rotate-2">
-      <svg viewBox="0 0 120 100" className={`absolute inset-0 h-full w-full overflow-visible ${state === "opening" ? "gift-box" : ""}`} aria-hidden>
+      <svg viewBox="0 0 120 100" className={`absolute inset-0 h-full w-full overflow-visible ${state === "opening" ? "gift-box" : flat ? "" : "gift-nudge"}`} aria-hidden>
         <rect x="12" y="42" width="96" height="54" rx="4" fill="var(--c-accent)" />
         <rect x="12" y="42" width="96" height="10" fill="#000" opacity=".12" />
         <rect x="53" y="42" width="14" height="54" fill="var(--c-paper)" opacity=".92" />
@@ -69,7 +69,8 @@ export function Surprise({ b, flat, lang, action }: { b: BlockOf<"surprise">; fl
   const words = (
     <>
       <span className="mt-3 block text-balance" style={{ fontFamily: "var(--c-sub)", color: "var(--c-accent)", fontSize: "calc(1.45rem * var(--c-sub-scale))" }}>{g.surprise}</span>
-      <span className="mt-1 block text-sm opacity-75" style={{ fontFamily: "var(--c-body)" }}>{flat ? g.onLink : g.open}</span>
+      {/* on the letter the box asks to be opened by itself; an image can't open, so it says where */}
+      {flat && <span className="mt-1 block text-sm opacity-75" style={{ fontFamily: "var(--c-body)" }}>{g.onLink}</span>}
     </>
   );
   if (flat) return <div className="text-center" data-surprise="flat">{box}{words}</div>;
