@@ -2,7 +2,7 @@
 
 import {
   AlignCenter, AlignLeft, Camera, Clapperboard, Image as ImageIcon, Link2, Loader2, Mail, MessageCircle, MessageSquare, Palette,
-  Plus, Smile, Ticket, Trash2, Type, Upload, Wand2, X,
+  Gift, Plus, Smile, Ticket, Trash2, Type, Upload, Wand2, X,
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { musicEmbed } from "@/lib/actions";
@@ -10,7 +10,7 @@ import { countdownTarget, soon } from "@/lib/blocks";
 import { val } from "@/lib/fields";
 import { imagine, uploadImage } from "@/lib/image.client";
 import { useLang, useUI } from "@/lib/locale";
-import { RSVP_CHANNELS, type Block, type BlockOf, type BoardItem, type Card } from "@/lib/model";
+import { RSVP_CHANNELS, SURPRISE_ICONS, type Block, type BlockOf, type BoardItem, type Card } from "@/lib/model";
 import { pickPhoto } from "@/lib/native";
 import type { Focus } from "@/lib/suggest";
 import type { UIText } from "@/lib/ui";
@@ -465,6 +465,7 @@ function SurpriseEditor({ b, set }: { b: BlockOf<"surprise">; set: Setter<"surpr
       setBusy(false);
     }
   };
+  const icon = b.icon || "gift", own = !(SURPRISE_ICONS as readonly string[]).includes(icon);
   const icons = { code: <Ticket size={16} />, link: <Link2 size={16} />, image: <ImageIcon size={16} />, video: <Clapperboard size={16} /> };
   return (
     <div className="space-y-5">
@@ -486,6 +487,14 @@ function SurpriseEditor({ b, set }: { b: BlockOf<"surprise">; set: Setter<"surpr
       ))}
       {b.content === "video" && <VideoSourceEditor src={b.src} poster={b.poster} onChange={(src, poster) => set({ src, poster })} />}
       <Field label={c.message} placeholder={c.messagePh} value={b.text} onChange={(text) => set({ text })} />
+      <div className="space-y-2">
+        <p className="text-sm text-muted">{c.icon}</p>
+        <Choice label={c.icon} value={icon} onChange={(i) => set({ icon: i === "gift" ? undefined : i })}
+          options={SURPRISE_ICONS.map((k) => [k, k === "gift" ? <Gift size={18} /> : <span className="text-lg leading-none">{k}</span>, k === "gift" ? c.giftIcon : k])} />
+        <Expand start={own}>
+          <Field kind="emoji" label={c.anyEmoji} placeholder="🦄" maxLength={16} value={own ? icon : ""} onChange={(v) => set({ icon: v.trim() ? [...v.trim()].slice(0, 4).join("") : undefined })} />
+        </Expand>
+      </div>
     </div>
   );
 }

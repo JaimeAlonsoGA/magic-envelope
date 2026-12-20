@@ -38,8 +38,22 @@ export function videoSource(raw: string | undefined): VideoSource | null {
 /** The player, for links. Muted autoplay is the only kind a browser allows. */
 export function videoEmbed(v: Exclude<VideoSource, { kind: "file" }>, autoplay: boolean) {
   if (v.kind === "youtube")
-    return `https://www.youtube-nocookie.com/embed/${v.id}?rel=0&playsinline=1${autoplay ? `&autoplay=1&mute=1&loop=1&playlist=${v.id}` : "&autoplay=1"}`;
-  return `https://player.vimeo.com/video/${v.id}?dnt=1${autoplay ? "&autoplay=1&muted=1&loop=1" : "&autoplay=1"}`;
+    return `https://www.youtube-nocookie.com/embed/${v.id}?rel=0&playsinline=1${autoplay ? `&autoplay=1&mute=1&loop=1&playlist=${v.id}&controls=0&disablekb=1&enablejsapi=1` : "&autoplay=1"}`;
+  return `https://player.vimeo.com/video/${v.id}?dnt=1${autoplay ? "&autoplay=1&muted=1&loop=1&controls=0&title=0&byline=0&portrait=0" : "&autoplay=1"}`;
+}
+
+/** Sound on or off in a link's player that plays by itself (its own controls are hidden then). */
+export function videoSound(frame: HTMLIFrameElement | null, v: Exclude<VideoSource, { kind: "file" }>, on: boolean) {
+  const w = frame?.contentWindow;
+  if (!w) return;
+  if (v.kind === "youtube") {
+    const say = (func: string, args: unknown[] = []) => w.postMessage(JSON.stringify({ event: "command", func, args }), "*");
+    say(on ? "unMute" : "mute");
+    if (on) say("setVolume", [100]);
+  } else {
+    w.postMessage(JSON.stringify({ method: "setMuted", value: !on }), "*");
+    w.postMessage(JSON.stringify({ method: "setVolume", value: on ? 1 : 0 }), "*");
+  }
 }
 
 /** A still for a link, when there is one to be had without asking anybody (YouTube has; Vimeo needs an API call). */

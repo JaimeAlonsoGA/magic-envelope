@@ -55,7 +55,7 @@ function twemojiSrc(grapheme: string) {
 }
 
 /** User text. Flat exports swap emoji for images; a missing glyph would otherwise vanish from the PNG. */
-function Glyphs({ text, flat }: { text: string; flat: boolean }) {
+export function Glyphs({ text, flat }: { text: string; flat: boolean }) {
   if (!flat) return <>{text}</>;
   const out: ReactNode[] = [];
   let last = 0;

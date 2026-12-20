@@ -10,6 +10,7 @@ import type { BlockOf, Lang } from "@/lib/model";
 import { copy, haptic } from "@/lib/native";
 import { CONTENT_TEXT } from "@/lib/ui-content";
 import { Actions } from "../actions";
+import { Glyphs } from "./blocks";
 import { VideoPlayer } from "./video";
 
 type Action = { className: string; style: CSSProperties };
@@ -44,9 +45,17 @@ export function Surprise({ b, flat, lang, action }: { b: BlockOf<"surprise">; fl
       </div>
     );
 
+  const emoji = b.icon && b.icon !== "gift" ? b.icon.trim() : "";
+  const motion = state === "opening" ? "gift-box" : flat ? "" : "gift-nudge";
   const box = (
     <span className="relative mx-auto block h-36 w-44 transition-transform duration-200 group-hover:-rotate-2">
-      <svg viewBox="0 0 120 100" className={`absolute inset-0 h-full w-full overflow-visible ${state === "opening" ? "gift-box" : flat ? "" : "gift-nudge"}`} aria-hidden>
+      {emoji ? (
+        // the sender's own icon: big, with the present's same moves
+        <span aria-hidden data-icon={emoji} className={`absolute inset-0 grid place-items-center text-[6rem] leading-none [&_img]:h-[6rem] [&_img]:w-[6rem] ${motion}`}>
+          <Glyphs text={emoji} flat={flat} />
+        </span>
+      ) : (
+      <svg viewBox="0 0 120 100" className={`absolute inset-0 h-full w-full overflow-visible ${motion}`} aria-hidden>
         <rect x="12" y="42" width="96" height="54" rx="4" fill="var(--c-accent)" />
         <rect x="12" y="42" width="96" height="10" fill="#000" opacity=".12" />
         <rect x="53" y="42" width="14" height="54" fill="var(--c-paper)" opacity=".92" />
@@ -60,6 +69,7 @@ export function Surprise({ b, flat, lang, action }: { b: BlockOf<"surprise">; fl
           <circle cx="60" cy="27" r="4.5" fill="var(--c-paper)" stroke="var(--c-accent)" strokeOpacity=".35" strokeWidth="1.2" />
         </g>
       </svg>
+      )}
       {state === "opening" && SPARKS.map(([dx, dy], i) => (
         <span key={i} aria-hidden className="gift-spark absolute left-1/2 top-[38%] -ml-1 h-2 w-2 rotate-45 rounded-[2px]"
           style={{ "--dx": `${dx}px`, "--dy": `${dy}px`, background: i % 2 ? "var(--c-accent)" : "var(--c-ink)", animationDelay: `${(i % 3) * 40}ms` } as CSSProperties} />

@@ -52,7 +52,7 @@ const blocks = [
   { type: "text", text: "Te espero a las **nueve**, {name}." },
   { type: "video", src: "https://youtu.be/aqz-KE-bpKQ", autoplay: true },
   { type: "surprise", content: "code", code: "BIENVENIDA20", text: "20 % en tu próxima compra" },
-  { type: "surprise", content: "link", href: "https://example.com/regalo" },
+  { type: "surprise", content: "link", href: "https://example.com/regalo", icon: "🎟️" },
   { type: "signature", text: "Ana", line: true, name: "Ana García" },
 ];
 
@@ -101,6 +101,8 @@ test("REST: a letter with bold, a video, surprises and a signed name is created 
   assert.deepEqual({ ...by("video")[0], id: undefined }, { id: undefined, type: "video", src: "https://youtu.be/aqz-KE-bpKQ", autoplay: true });
   assert.equal(by("surprise")[0].code, "BIENVENIDA20");
   assert.equal(by("surprise")[1].content, "link");
+  assert.equal(by("surprise")[1].icon, "🎟️");
+  assert.equal(by("surprise")[0].icon, undefined); // the gift, as before
   assert.deepEqual([by("signature")[0].hand, by("signature")[0].line, by("signature")[0].name], [true, true, "Ana García"]);
 });
 
@@ -118,10 +120,11 @@ test("MCP: create_letter and update_letter take the same blocks", async () => {
   const made = await tool("create_letter", { lang: "en", style: "minimal", blocks });
   assert.equal(made.error, false, made.text);
   const { id, editKey } = JSON.parse(made.text);
-  const changed = await tool("update_letter", { id, editKey, blocks: [{ type: "surprise", content: "video", src: "https://vimeo.com/76979871", text: "Watch" }, { type: "signature", text: "Bo", hand: false }] });
+  const changed = await tool("update_letter", { id, editKey, blocks: [{ type: "surprise", content: "video", src: "https://vimeo.com/76979871", text: "Watch", icon: "🦄" }, { type: "signature", text: "Bo", hand: false }] });
   assert.equal(changed.error, false, changed.text);
   const card = await read(id, editKey);
   assert.deepEqual(card.blocks.map((b) => [b.type, b.content ?? b.hand]), [["surprise", "video"], ["signature", false]]);
+  assert.equal(card.blocks[0].icon, "🦄");
 });
 
 test("the catalog and schema list video and surprise, with examples that are filled in", async () => {
@@ -129,6 +132,8 @@ test("the catalog and schema list video and surprise, with examples that are fil
   const of = (t) => c.blocks.find((b) => b.type === t);
   assert.equal(of("video").example.src, "https://youtu.be/aqz-KE-bpKQ");
   assert.equal(of("surprise").example.code, "WELCOME20");
+  assert.equal(of("surprise").example.icon, "gift");
+  assert.match(JSON.stringify(of("surprise")), /icon/);
   assert.match(c.text, /\*\*double asterisks\*\*/);
   assert.ok(c.surprise && c.video && c.signature);
 });

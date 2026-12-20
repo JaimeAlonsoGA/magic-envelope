@@ -100,6 +100,48 @@ test("autoplay waits for a tap when the guest asks for less motion", async ({ pa
   expect(await page.locator("[data-surprise] svg").evaluate((e) => getComputedStyle(e).animationName)).toBe("none");
 });
 
+test("the surprise can be any emoji instead of the gift, picked in its panel", async ({ page }) => {
+  const c = rich();
+  const { id } = await publish(page, { ...c, blocks: c.blocks.map((b) => (b.type === "surprise" ? { ...b, icon: "🎟️" } : b)) });
+  await page.goto(`/c/${id}`);
+  await openEnvelope(page);
+  const box = page.locator("[data-surprise]");
+  await expect(box.locator("[data-icon='🎟️']")).toBeVisible();
+  await expect(box.locator("svg")).toHaveCount(0);
+  await page.getByRole("button", { name: "Abrir tu sorpresa" }).click();
+  await expect(page.locator("[data-code]")).toHaveText("BIENVENIDA20");
+  // in the editor: a few to choose from, the gift first, and any other emoji under More
+  await seed(page, { card: rich() });
+  await page.goto("/edit/draft00001");
+  const p = await select(page, "Sorpresa");
+  const icons = p.getByRole("radiogroup", { name: "Icono" });
+  await expect(icons.getByRole("radio", { name: "Regalo" })).toHaveAttribute("aria-checked", "true");
+  await icons.getByRole("radio", { name: "⭐" }).click();
+  await expect(page.locator(".print-card [data-icon='⭐']")).toBeVisible();
+  await p.getByRole("button", { name: "Más", exact: true }).last().click();
+  await p.getByRole("textbox", { name: "Cualquier emoji" }).fill("🦄");
+  await expect(page.locator(".print-card [data-icon='🦄']")).toBeVisible();
+  await icons.getByRole("radio", { name: "Regalo" }).click();
+  await expect(page.locator(".print-card [data-surprise] svg")).toHaveCount(1);
+});
+
+test("a video that plays by itself shows only a small speaker, which turns the sound on and off", async ({ page }) => {
+  const c = rich();
+  const { id } = await publish(page, { ...c, blocks: c.blocks.map((b) => (b.type === "video" ? { ...b, autoplay: true } : b)) });
+  await page.goto(`/c/${id}`);
+  await openEnvelope(page);
+  const box = page.locator("[data-video=youtube]");
+  await expect(box.locator("iframe")).toHaveAttribute("src", /autoplay=1&mute=1.*controls=0/);
+  await expect(box.getByRole("button")).toHaveCount(1);
+  const sound = box.getByRole("button", { name: "Activar el sonido" });
+  await expect(sound).toHaveAttribute("aria-pressed", "false");
+  expect((await sound.locator("span").boundingBox())!.width).toBeLessThanOrEqual(34);
+  await sound.click();
+  await expect(box.getByRole("button", { name: "Quitar el sonido" })).toHaveAttribute("aria-pressed", "true");
+  await box.getByRole("button", { name: "Quitar el sonido" }).click();
+  await expect(box.getByRole("button", { name: "Activar el sonido" })).toBeVisible();
+});
+
 test("video and surprise are in the Add panel; a surprise asks what's inside", async ({ page }) => {
   await seed(page);
   await page.goto("/edit/draft00001");

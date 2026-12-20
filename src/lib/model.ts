@@ -149,7 +149,10 @@ export const SurpriseBlock = z.object({
   src: url.default("").describe("For content image: a picture (https or /api/file/…). For content video: an uploaded video or a YouTube or Vimeo link."),
   poster: url.optional().describe("For content video: a still of an uploaded video."),
   text: short.default("").describe("Said with it once opened, e.g. \"20% off your next order\"."),
+  icon: z.string().max(16).optional().describe("What the guest taps to open it: \"gift\" (or absent) is the wrapped present; any single emoji instead, e.g. \"✉️\", \"⭐\", \"🎟️\", \"❤️\", \"🎈\"."),
 });
+/** The icons offered first for a surprise; any other emoji works too. "gift" is the drawn present. */
+export const SURPRISE_ICONS = ["gift", "✉️", "⭐", "🎟️", "❤️", "🎈", "🍀", "🔑"] as const;
 /**
  * Postage stamp ("" = not chosen yet). Lives on the envelope. What is on it: a classic `stamp`, the occasion's drawing
  * (`art`), a picture (`image`) or the sender's own lines (`drawing`); with one of the last three, `stamp` is what an

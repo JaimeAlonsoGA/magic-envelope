@@ -6,7 +6,7 @@ import { val } from "@/lib/fields";
 import { displayImageSrc } from "@/lib/media";
 import type { Lang } from "@/lib/model";
 import { CONTENT_TEXT } from "@/lib/ui-content";
-import { videoEmbed, videoSource, videoThumb } from "@/lib/video";
+import { videoEmbed, videoSound, videoSource, videoThumb } from "@/lib/video";
 
 function PlayMark() {
   return (
@@ -16,13 +16,26 @@ function PlayMark() {
   );
 }
 
+/** The only thing on a video that plays by itself: a small speaker, crossed out while it is silent. */
+function SoundButton({ muted, onClick, lang }: { muted: boolean; onClick: () => void; lang: Lang }) {
+  const g = CONTENT_TEXT[lang].guest;
+  return (
+    <button type="button" onClick={onClick} aria-label={muted ? g.sound : g.mute} aria-pressed={!muted} data-sound
+      className="absolute bottom-1 right-1 grid h-10 w-10 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-white">
+      <span className="grid h-8 w-8 place-items-center rounded-full bg-black/50 text-white backdrop-blur-sm">
+        {muted ? <VolumeX size={16} aria-hidden /> : <Volume2 size={16} aria-hidden />}
+      </span>
+    </button>
+  );
+}
+
 /** Wants less movement: nothing plays by itself. */
 const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
  * A video on the letter, framed like a print on the paper: a thin mat in the paper's own light, round corners and a
  * soft shadow, so it sits on every style. Before it plays it shows its still and one big button in the letter's accent.
- * `autoplay` plays it muted and looping (the only way a browser allows) with a button for the sound. In an image of the
+ * `autoplay` plays it muted and looping (the only way a browser allows), with nothing on it but a small speaker for the sound. In an image of the
  * letter it is the still with the play mark on it.
  */
 export function VideoPlayer({ src, poster, autoplay, flat, lang }: { src: string; poster?: string; autoplay: boolean; flat: boolean; lang: Lang }) {
@@ -34,6 +47,7 @@ export function VideoPlayer({ src, poster, autoplay, flat, lang }: { src: string
   const [moving, setMoving] = useState(false); // autoplay, once we know motion is welcome
   const [muted, setMuted] = useState(true);
   const ref = useRef<HTMLVideoElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
   // decided once on this screen: the server can't know whether motion is welcome
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (autoplay && !flat && !still()) setMoving(true); }, [autoplay, flat]);
@@ -74,12 +88,7 @@ export function VideoPlayer({ src, poster, autoplay, flat, lang }: { src: string
               <PlayMark />
             </button>
           )}
-          {moving && !playing && (
-            <button type="button" onClick={() => { const el = ref.current; if (!el) return; el.muted = !muted; setMuted(!muted); }} aria-label={muted ? g.sound : g.mute} aria-pressed={!muted}
-              className="absolute bottom-2 right-2 grid h-11 w-11 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-white">
-              {muted ? <VolumeX size={20} aria-hidden /> : <Volume2 size={20} aria-hidden />}
-            </button>
-          )}
+          {moving && !playing && <SoundButton lang={lang} muted={muted} onClick={() => { const el = ref.current; if (!el) return; el.muted = !muted; setMuted(!muted); }} />}
         </div>
       </figure>
     );
@@ -91,7 +100,7 @@ export function VideoPlayer({ src, poster, autoplay, flat, lang }: { src: string
     <figure className={`${mat} no-print`} data-video={v.kind}>
       <div className={`${screen} aspect-video`}>
         {live ? (
-          <iframe src={videoEmbed(v, moving && !playing)} title={g.video} className="absolute inset-0 h-full w-full border-0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
+          <iframe ref={frame} src={videoEmbed(v, moving && !playing)} title={g.video} className="absolute inset-0 h-full w-full border-0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
         ) : (
           <button type="button" onClick={() => setPlaying(true)} aria-label={g.play} className="absolute inset-0 grid place-items-center transition-transform active:scale-[.97] focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-[-6px] focus-visible:outline-white"
             style={still_ ? undefined : { background: "color-mix(in srgb, var(--c-accent) 30%, #111)" }}>
@@ -100,6 +109,7 @@ export function VideoPlayer({ src, poster, autoplay, flat, lang }: { src: string
             <span className="relative"><PlayMark /></span>
           </button>
         )}
+        {moving && !playing && <SoundButton lang={lang} muted={muted} onClick={() => { videoSound(frame.current, v, muted); setMuted(!muted); }} />}
       </div>
     </figure>
   );
