@@ -1,7 +1,7 @@
 "use client";
 
 import { Trash2, Undo2, X } from "lucide-react";
-import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { setContact } from "@/lib/guests";
 import { useLang, useUI } from "@/lib/locale";
 import type { Guest } from "@/lib/model";
@@ -16,7 +16,8 @@ import { GuestBox } from "./guest-box";
  * Your people, to keep tidy: add someone, fix a name or a phone, take someone off. Letters keep their own guests:
  * this list is only where new letters pick from.
  */
-export function PeopleDialog({ onClose }: { onClose: () => void }) {
+/** `from`: what opened it, to go back to on closing (Safari doesn't focus a button when it's clicked). */
+export function PeopleDialog({ onClose, from }: { onClose: () => void; from?: RefObject<HTMLElement | null> }) {
   const ui = useUI(), lang = useLang(), t = INVITE_TEXT[lang], a = ACCOUNT_TEXT[lang];
   const people = usePeople();
   const [q, setQ] = useState("");
@@ -27,8 +28,9 @@ export function PeopleDialog({ onClose }: { onClose: () => void }) {
     const d = box.current!;
     if (!d.open) d.showModal();
     const off = onBack(() => (close(), true));
-    return () => { off(); d.close(); };
-  }, []);
+    const back = from?.current;
+    return () => { off(); d.close(); if (back?.isConnected) back.focus({ preventScroll: true }); };
+  }, [from]);
   // in the order they had when it opened, newcomers on top: a name being fixed doesn't jump away
   const [order] = useState(() => new Map(people.map((p, i) => [p.id, i])));
   const shown = search(people, q).toSorted((x, y) => (order.get(x.id) ?? -1) - (order.get(y.id) ?? -1));

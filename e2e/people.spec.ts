@@ -103,3 +103,20 @@ test("sent: the name is struck through, still readable, and the words beside it 
   await expect(row(page, "Tom").locator("[data-sent]")).toHaveCount(0);
   await axe(page);
 });
+
+test("your people from the home, without opening a letter", async ({ page }) => {
+  await twoLetters(page);
+  await page.goto("/es");
+  const open = page.locator("#yours").getByRole("button", { name: /Tu gente/ });
+  await expect(open).toContainText("(3)");
+  await open.click();
+  const dialog = page.getByRole("dialog", { name: /Tu gente/ });
+  await expect(dialog.locator('[data-person="Marta"]')).toBeVisible();
+  await axe(page);
+  await dialog.getByRole("button", { name: "Borrar · Marta" }).click();
+  await dialog.getByRole("button", { name: "Cerrar" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(open).toContainText("(2)");
+  await expect(open).toBeFocused();
+  await noSideScroll(page);
+});
