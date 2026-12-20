@@ -15,6 +15,7 @@ import { gathers } from "@/lib/occasions";
 import type { usePublish } from "@/lib/publish";
 import type { Suggestion } from "@/lib/suggest";
 import { useAccount } from "@/lib/account/client";
+import { remember, usePeople } from "@/lib/people";
 import { ACCOUNT_TEXT } from "@/lib/ui-account";
 import { INVITE_TEXT } from "@/lib/ui-invite";
 import { REPLY_TEXT } from "@/lib/ui-reply";
@@ -28,6 +29,7 @@ import { Letters } from "../reply/letters";
 import { SketchButton } from "../sketch";
 import { Suggestions } from "../suggestions";
 import { GuestBox } from "./guest-box";
+import { PeopleDialog } from "./people-dialog";
 import { ANSWER_ICON, ANSWER_TONE, GuestRow, Notes } from "./guest-list";
 import { NextStep, type Todo } from "./next-step";
 import { Outcome } from "./outcome";
@@ -72,6 +74,8 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
   const inAccount = !!me && draft.saved?.as === me.tag;
   const a = ACCOUNT_TEXT[lang];
   const [delivered, setDelivered] = useState(false);
+  const [managing, setManaging] = useState(false);
+  const everyone = usePeople();
   /** The last change to the list, said and undoable. */
   const [notice, setNotice] = useState<{ text: string; undo: (now: Guest[]) => Guest[] } | null>(null);
   const guests = draft.guests ?? [];
@@ -116,6 +120,7 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
     const before = getDraft(id)?.guests ?? [];
     const r = mergePeople(before, more);
     setGuests(r.guests);
+    remember(more);
     const fresh = new Set(r.added.map((g) => g.id)), was = new Map(before.map((g) => [g.id, g]));
     if (r.added.length) onWho(r.added[r.added.length - 1].id);
     setNotice(more.length > 1 || r.merged ? {
@@ -214,7 +219,8 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
 
       <section className="space-y-3 border-t border-dashed border-ink/15 pt-4" aria-labelledby="guests">
         <h2 id="guests" className="text-2xl leading-tight">{v.who}</h2>
-        <GuestBox onAdd={add} />
+        <GuestBox onAdd={add} people={everyone} guests={guests} onManage={() => setManaging(true)} />
+        {managing && <PeopleDialog onClose={() => setManaging(false)} />}
         {!guests.length && <SamePeople lists={past} onPick={add} />}
         {notice && (
           <p role="status" className="pop flex flex-wrap items-center gap-x-3 rounded-lg border border-dashed border-ink/20 px-3 text-base">

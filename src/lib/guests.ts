@@ -147,7 +147,7 @@ const fold = (s: string) => s.normalize("NFKD").replace(/\p{M}/gu, "").replace(/
  * Adds people to a list without repeating anyone. The same person: the same contact and no other name, or the
  * same name and no other contact. Two names on one address are two people, and so are two Anas with two phones.
  */
-export function mergePeople(list: Guest[], more: Guest[]): { guests: Guest[]; added: Guest[]; merged: number } {
+export function mergePeople(list: Guest[], more: Guest[], max = GUEST_MAX): { guests: Guest[]; added: Guest[]; merged: number } {
   const guests = [...list], added: Guest[] = [];
   let merged = 0;
   const key = (g: Guest) => [g.phone && (val("phone", g.phone) ?? g.phone.replace(/\D/g, "")), g.email?.trim().toLowerCase()].filter(Boolean) as string[];
@@ -165,7 +165,7 @@ export function mergePeople(list: Guest[], more: Guest[]): { guests: Guest[]; ad
       const a = added.findIndex((y) => y.id === x.id);
       if (a >= 0) added[a] = next;
       merged++;
-    } else if (guests.length < GUEST_MAX) {
+    } else if (guests.length < max) {
       guests.push(g);
       added.push(g);
     }

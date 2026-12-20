@@ -19,7 +19,7 @@ async function confirmedHost(page: Page, name = "Vera") {
   return { name, email, pass: ((await r.json()) as { pass: string }).pass };
 }
 const signedIn = (page: Page, host: object) => page.addInitScript((h) => localStorage.setItem("me:host", JSON.stringify(h)), host);
-const box = (page: Page) => page.getByLabel("Nombres, emails o teléfonos");
+const box = (page: Page) => page.getByLabel("Nombre, o pega una lista");
 const row = (page: Page, name: string) => page.locator(`[data-guest="${name}"]`);
 
 test("what arrives without a key press (dictation, a suggestion) stays, even if the page is drawn again right then", async ({ page }) => {

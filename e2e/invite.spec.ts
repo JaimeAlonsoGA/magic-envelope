@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { BrowserContext, Page } from "@playwright/test";
 import { axe, clipboard, drafts, expect, noSideScroll, panel, party, seed, test } from "./helpers";
 
-const box = (page: Page) => page.getByLabel("Nombres, emails o teléfonos");
+const box = (page: Page) => page.getByLabel("Nombre, o pega una lista");
 const row = (page: Page, name: string) => page.locator(`[data-guest="${name}"]`);
 /** Chats open here instead of leaving for WhatsApp. */
 const chats = (context: BrowserContext) => context.route(/whatsapp\.com|wa\.me/, (r) => r.fulfill({ body: "chat" }));
@@ -77,7 +77,7 @@ test("only a name: copy their link, or add how to reach them", async ({ page }) 
   const id2 = await seed(page, { guests: [{ id: "eva001", name: "Eva" }] });
   await page.goto(`/edit/${id2}/invite`);
   await page.getByRole("button", { name: "Añadir teléfono o email" }).click();
-  await expect(page.getByLabel("Teléfono o email")).toBeFocused();
+  await expect(row(page, "Eva").getByLabel("Teléfono o email")).toBeFocused();
   await page.keyboard.type("+34600000009");
   await expect(page.getByRole("button", { name: "Escribir a 1 por WhatsApp" })).toBeVisible();
 });

@@ -12,7 +12,7 @@ export type Query = <T = Record<string, unknown>>(sql: string, params?: unknown[
 export interface Db { query: Query; tx<T>(work: (q: Query) => Promise<T>): Promise<T> }
 
 /** The files in migrations/ that accounts need, and what Google needs besides. */
-export type Needs = "0001_accounts" | "0002_google";
+export type Needs = "0001_accounts" | "0002_google" | "0003_people";
 
 const url = () => process.env.DATABASE_URL ?? "";
 const embedded = () => url() === "local" && !process.env.VERCEL;
