@@ -123,7 +123,7 @@ test("nothing asks for an account until the invitation is out; then one offer, a
 test("they've just confirmed that email to send: one tap, no second code", async ({ page }) => {
   const id = await seed(page), email = someone("vera"), hugo = someone("hugo");
   await page.goto(`/edit/${id}/invite`);
-  await page.getByLabel("Nombres, emails o teléfonos").fill(`Hugo, ${hugo}`);
+  await page.getByLabel("Nombre, o pega una lista").fill(`Hugo, ${hugo}`);
   await page.getByRole("button", { name: "Añadir", exact: true }).click();
   await page.getByRole("button", { name: "Enviar 1 email" }).click();
   await page.getByLabel("Tu email").fill(email);
@@ -294,15 +294,21 @@ test("offline edits are kept and go up later; guests added on both devices end u
   const { context, second } = await pair(page);
   await second.goto("/edit/draft00001/invite");
   await context.setOffline(true);
-  await second.getByLabel("Nombres, emails o teléfonos").fill("Nora");
+  await second.getByLabel("Nombre, o pega una lista").fill("Nora");
   await second.keyboard.press("Enter");
   await page.goto("/edit/draft00001/invite");
-  await page.getByLabel("Nombres, emails o teléfonos").fill("Hugo");
+  await page.getByLabel("Nombre, o pega una lista").fill("Hugo");
   await page.keyboard.press("Enter");
   await expect.poll(async () => (await pull(page)).letters[0].guests?.length).toBe(2);
   await context.setOffline(false);
   await expect.poll(async () => (await pull(page)).letters[0].guests?.map((g) => g.name).sort(), { timeout: 15_000 }).toEqual(["Hugo", "Leo", "Nora"]);
   expect((await pull(page)).letters).toHaveLength(1);
+  // and so do your people, on the account and on both devices
+  const people = async (p: Page) => (await p.evaluate(() => JSON.parse(localStorage.getItem("me:people") ?? "{}").people ?? []) as { name: string }[]).map((x) => x.name).sort();
+  await expect.poll(async () => ((await (await api(page, "GET", "/api/account/people")).json()).book.people as { name: string }[]).map((x) => x.name).sort(), { timeout: 15_000 }).toEqual(expect.arrayContaining(["Hugo", "Nora"]));
+  await page.reload();
+  await expect.poll(() => people(page), { timeout: 15_000 }).toEqual(expect.arrayContaining(["Hugo", "Nora"]));
+  await expect(page.getByRole("button", { name: "Añadir Nora" })).toHaveCount(0); // she's on this letter already
   await context.close();
 });
 

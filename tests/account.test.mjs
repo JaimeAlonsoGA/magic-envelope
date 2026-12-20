@@ -418,3 +418,24 @@ test("nobody signs as us, as a company or as a security team; ordinary names go 
 test("what a host writes never reaches an email as an address to tap", () => {
   for (const [from, to] of [["evil.\u200dcom", "evil. com"], ["go to 1.2.3.4/login now", "go to now"], ["http://10.0.0.1:8080/x", ""], ["evil。com", "evil. com"], ["12.11.2026, 19.30", "12.11.2026, 19.30"], ["👩‍👩‍👧 party", "👩‍👩‍👧 party"]]) assert.equal(plain(from, 90), to, from);
 });
+
+test("your people go with the account: one version at a time, encrypted, and only to that account", async () => {
+  const people = await api("account/people");
+  const book = (...names) => ({ people: names.map((n, i) => ({ id: `p${i}${n.toLowerCase()}`.slice(0, 12).padEnd(4, "x"), name: n, at: i + 1 })), gone: {} });
+  assert.equal((await people.GET(req("GET"))).status, 401, "signed out");
+  await enter(someone("host"));
+  assert.deepEqual(await (await people.GET(req("GET"))).json(), { v: 0, book: { people: [], gone: {} } });
+  const first = await people.PUT(req("PUT", { base: 0, book: book("Ana", "Leo") }));
+  assert.deepEqual([first.status, await first.json()], [200, { v: 1 }]);
+  // another device that started from nothing is told what there is
+  const late = await people.PUT(req("PUT", { base: 0, book: book("Eva") }));
+  const r = await late.json();
+  assert.deepEqual([late.status, r.error, r.v, r.book.people.map((p) => p.name)], [409, "changed", 1, ["Ana", "Leo"]]);
+  assert.deepEqual(await (await people.PUT(req("PUT", { base: 1, book: book("Ana", "Leo", "Eva") }))).json(), { v: 2 });
+  const [row] = await (await db()).query("select data from people");
+  assert.ok(!row.data.includes("Ana"), "names are encrypted");
+  assert.equal((await people.PUT(req("PUT", { base: 2, book: { people: [{ id: "x", name: "bad" }] } }))).status, 400);
+  // somebody else sees nobody
+  await enter(someone("other"));
+  assert.deepEqual((await (await people.GET(req("GET"))).json()).book.people, []);
+});

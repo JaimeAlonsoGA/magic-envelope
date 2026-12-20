@@ -7,6 +7,7 @@ import { copyCardImages } from "./media.server";
 import { CLOTHS, Closure, EMOJIS, FINISHES, RIBBON_TEXT_MAX, TEXT_MAX, ZIP_METALS } from "./closure/model";
 import { Confetti, Lining, PATTERNS, Scratch } from "./extras/model";
 import { SEAL_ICONS, SEAL_SHAPES } from "./craft";
+import { parsePeople } from "./guests";
 import { t } from "./i18n";
 import { MAX_LETTER, letterSize, refusal } from "./letter-size";
 import { SLOT_LIMIT, SLOT_ROLE, STAMP_IDS, STYLE_MAIL, envelopeBlocks } from "./mail";
@@ -60,6 +61,25 @@ const EnvelopeInput = z.preprocess((raw) => {
 }));
 
 const GuestIn = z.object({ name: z.string().trim().min(1).max(80) });
+/**
+ * A guest written the way people write them: "Lucía", "Lucía, lucia@example.com", or a whole list pasted in one
+ * string, one per line or separated by commas. Read like the app reads what a host pastes; only names are kept,
+ * since contacts never reach the server.
+ */
+const GuestText = z.string().trim().min(1).max(20_000);
+const GUEST_TEXT_HELP = 'Each guest is { "name": "Lucía" } or plain text the way a person writes it: "Lucía", "Lucía, lucia@example.com", or a whole list in one string ("Ana\\nLuis, +34 600 000 000\\nMarta"). Text is read like the app reads a pasted list: only the names are kept, phones and emails are dropped.';
+function readGuests<T extends { name: string }>(list: (T | string)[], ctx: z.RefinementCtx): (T | { name: string })[] {
+  const out: (T | { name: string })[] = [];
+  for (const g of list) {
+    if (typeof g !== "string") { out.push(g); continue; }
+    const named = parsePeople(g).guests.filter((x) => x.name.trim());
+    if (!named.length) ctx.addIssue({ code: "custom", message: `No guest name in "${g.slice(0, 60)}". Write a name, like "Lucía" or "Lucía, lucia@example.com".` });
+    out.push(...named.map((x) => ({ name: x.name.trim().slice(0, 80) })));
+  }
+  if (out.length > 1000) ctx.addIssue({ code: "custom", message: "A letter has 1000 guests at most." });
+  return out;
+}
+const Guests = z.array(z.union([GuestIn, GuestText])).max(1000).transform(readGuests);
 
 /** Every field a letter has, none defaulted: the same shape serves create (with defaults) and a true partial update. */
 const LetterFields = z.object({
@@ -82,15 +102,15 @@ const LetterFields = z.object({
 export const LetterInput = LetterFields.omit({ scratch: true }).partial().extend({
   lang: LetterFields.shape.lang.default("en"),
   style: LetterFields.shape.style.default("parchment"),
-  guests: z.array(GuestIn).max(1000).default([]).describe("Each guest gets their own addressed link"),
+  guests: Guests.default([]).describe(`Each guest gets their own addressed link. ${GUEST_TEXT_HELP}`),
 }).refine((l) => l.preset || l.blocks?.length, { message: "Give the letter some content: a preset, blocks, or both.", path: ["blocks"] });
 export type LetterInput = z.input<typeof LetterInput>;
 
 /** Only the fields present change; everything else (lang, style, blocks…) is kept. */
 export const LetterPatch = LetterFields.partial().extend({
-  guests: z.array(z.object({ id: z.string().optional(), name: z.string().trim().max(80) }).refine((g) => g.id || g.name, { message: "A guest needs a name." })).max(1000).optional()
-    .describe("The full guest list. Guests keep their id and link when matched by id or, failing that, by name."),
-  addGuests: z.array(GuestIn).max(1000).optional().describe("Guests to append; existing guests and links are untouched."),
+  guests: z.array(z.union([z.object({ id: z.string().optional(), name: z.string().trim().max(80) }).refine((g) => g.id || g.name, { message: "A guest needs a name." }), GuestText])).max(1000).transform(readGuests).optional()
+    .describe(`The full guest list. Guests keep their id and link when matched by id or, failing that, by name. ${GUEST_TEXT_HELP}`),
+  addGuests: Guests.optional().describe(`Guests to append; existing guests and links are untouched. ${GUEST_TEXT_HELP}`),
 });
 
 /* ───────────── Output ───────────── */

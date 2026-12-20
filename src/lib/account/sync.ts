@@ -4,6 +4,8 @@ import { nanoid } from "nanoid";
 import { browserHeader } from "../browser-id";
 import { allDrafts, getDraft, onDrafts, putDrafts } from "../drafts";
 import { Card, type Draft } from "../model";
+import { bookDirty, clearBook, getBook, onBook, putBook } from "../people";
+import { bookDigest, mergeBooks, type BookData } from "../people-book";
 import { activeTag, forgot, forgotten, getMe, setMe } from "./here";
 import type { Saved, SaveError } from "./letters";
 import { baseOf, contentOf, digest, merge, wrote } from "./merge";
@@ -136,7 +138,45 @@ async function round(down: boolean) {
     say("saving");
     for (const d of left) ok = (await push(tag, d.id)) && ok;
   }
+  // the list of people never holds up the letters
+  await people(tag, down).catch((e) => { if (e instanceof Stop && e.why === "out") throw e; });
   say(ok ? "saved" : "failed");
+}
+
+/* ───────────── Your people ───────────── */
+
+/**
+ * The list of people goes the same way as letters: what the account has comes down and is put together with what
+ * is here, and the result goes up from the version it started from. A server without the list yet changes nothing.
+ */
+let peopleOff = false;
+async function people(tag: string, down: boolean) {
+  const mine = () => { const b = getBook(); return { people: b.people, gone: b.gone }; };
+  const settle = (v: number, sent: BookData) => putBook((now) => ({ ...now, saved: { as: tag, v, digest: bookDigest(sent) } }));
+  let base = getBook().saved?.as === tag ? getBook().saved!.v : 0;
+  if (down || base === 0) {
+    const { status, data } = await call("people", "GET");
+    const r = data as { v: number; book: BookData; off?: boolean } | null;
+    peopleOff = !!r?.off;
+    if (status !== 200 || !r || r.off || activeTag() !== tag) return;
+    if (r.v !== base) {
+      const merged = mergeBooks(mine(), r.book);
+      putBook((now) => ({ ...now, ...merged }));
+      if (bookDigest(merged) === bookDigest(r.book)) return settle(r.v, r.book);
+      putBook((now) => ({ ...now, saved: { as: tag, v: r.v, digest: "" } }));
+      base = r.v;
+    }
+  }
+  for (let i = 0; i < 4 && bookDirty(tag); i++) {
+    const book = mine();
+    const { status, data } = await call("people", "PUT", { base, book });
+    if (activeTag() !== tag) return;
+    if (status === 200) { settle((data as { v: number }).v, book); continue; }
+    const r = data as { error?: string; v: number; book: BookData } | null;
+    if (status !== 409 || r?.error !== "changed") return;
+    putBook((now) => ({ ...now, ...mergeBooks(mine(), r.book), saved: { as: tag, v: r.v, digest: "" } }));
+    base = r.v;
+  }
 }
 
 /* ───────────── When ───────────── */
@@ -162,7 +202,7 @@ function run(down: boolean): Promise<boolean> {
 export const syncNow = () => run(true);
 
 let timer: ReturnType<typeof setTimeout> | undefined;
-const pending = (tag = activeTag()) => !!tag && (forgotten().some((g) => g.as === tag) || allDrafts().some((d) => mineIs(tag)(d) && dirty(d)));
+const pending = (tag = activeTag()) => !!tag && (forgotten().some((g) => g.as === tag) || allDrafts().some((d) => mineIs(tag)(d) && dirty(d)) || (!peopleOff && bookDirty(tag)));
 const soon = () => {
   if (!pending()) return;
   if (!navigator.onLine) { say("offline"); return; }
@@ -176,6 +216,7 @@ export function startSync() {
   if (started) return;
   started = true;
   onDrafts(soon);
+  onBook(soon);
   addEventListener("online", () => void run(true));
   addEventListener("offline", () => { if (pending()) say("offline"); });
   document.addEventListener("visibilitychange", () => {
@@ -222,5 +263,6 @@ export const allSaved = (tag: string) => !pending(tag);
 /** Takes this account's letters off this device. Only what is saved in it. */
 export function clearDevice(tag: string) {
   putDrafts((now) => now.filter((d) => !mineIs(tag)(d)));
+  clearBook(tag);
   for (const g of forgotten().filter((x) => x.as === tag)) forgot(g);
 }

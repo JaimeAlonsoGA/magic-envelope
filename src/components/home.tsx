@@ -1,10 +1,10 @@
 "use client";
 
 import { NewLetters } from "./reply/new-letters";
-import { CalendarDays, CircleUserRound, CopyPlus, Link2, Mail, Send, Star, Trash2, Users } from "lucide-react";
+import { CalendarDays, CircleUserRound, CopyPlus, Link2, Mail, Send, Star, Trash2, Users, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { endReturn, loose, useAccount } from "@/lib/account/client";
 import { eventDate, listTitle } from "@/lib/blocks";
 import { deleteDraft, duplicateDraft, useDrafts } from "@/lib/drafts";
@@ -12,10 +12,13 @@ import { useFlash } from "@/lib/hooks";
 import { useLang, useUI } from "@/lib/locale";
 import type { Draft } from "@/lib/model";
 import { haptic } from "@/lib/native";
+import { usePeople } from "@/lib/people";
 import { ACCOUNT_TEXT } from "@/lib/ui-account";
+import { INVITE_TEXT } from "@/lib/ui-invite";
 import { AccountDialog, type Step } from "./account/account-dialog";
 import { Assistant } from "./assistant";
 import { CardPreview } from "./card/card-preview";
+import { PeopleDialog } from "./invite/people-dialog";
 import { OccasionTiles } from "./occasion-tiles";
 import { SiteFooter } from "./site-footer";
 import { RoughUnderline } from "./sketch";
@@ -97,6 +100,9 @@ export function Home({ rating, children }: { rating?: { count: number; average: 
   const [asked, setAccount] = useState<Step | null>(null);
   const account = asked ?? (back ? "account" : null); // back from Google: as it was
   const onlyHere = me && !me.out ? loose().length : 0;
+  const people = usePeople();
+  const [managing, setManaging] = useState(false);
+  const peopleButton = useRef<HTMLButtonElement>(null);
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-[84rem] flex-col items-center px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(.5rem,env(safe-area-inset-top))] font-hand lg:px-8">
@@ -140,7 +146,15 @@ export function Home({ rating, children }: { rating?: { count: number; average: 
 
       {drafts.length > 0 && (
         <section id="yours" className="mt-14 w-full scroll-mt-4">
-          <h2 className="mb-5 text-2xl">{ui.landing.yours}</h2>
+          <div className="mb-5 flex flex-wrap items-center gap-x-4">
+            <h2 className="mr-auto text-2xl">{ui.landing.yours}</h2>
+            {/* everyone from these letters, to tidy up without opening one */}
+            {people.length > 0 && (
+              <button ref={peopleButton} type="button" onClick={() => setManaging(true)} className={`inline-flex min-h-11 items-center gap-2 px-2 text-lg text-muted hover:text-ink ${focusRing}`}>
+                <UsersRound size={18} aria-hidden /> {INVITE_TEXT[lang].yours} <span className="tabular-nums">({people.length})</span>
+              </button>
+            )}
+          </div>
           <ul className="grid grid-cols-2 gap-x-4 gap-y-8 [--h:13rem] [--z:.34] sm:grid-cols-3 sm:gap-x-6 sm:[--h:19rem] sm:[--z:.5] lg:grid-cols-4">
             {drafts.map((dr) => <DraftTile key={dr.id} dr={dr} />)}
           </ul>
@@ -151,6 +165,7 @@ export function Home({ rating, children }: { rating?: { count: number; average: 
           )}
         </section>
       )}
+      {managing && <PeopleDialog from={peopleButton} onClose={() => setManaging(false)} />}
       {account && <AccountDialog start={account} onClose={() => { setAccount(null); endReturn(); }} />}
 
       {children}

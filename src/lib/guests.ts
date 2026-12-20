@@ -147,14 +147,16 @@ const fold = (s: string) => s.normalize("NFKD").replace(/\p{M}/gu, "").replace(/
  * Adds people to a list without repeating anyone. The same person: the same contact and no other name, or the
  * same name and no other contact. Two names on one address are two people, and so are two Anas with two phones.
  */
-export function mergePeople(list: Guest[], more: Guest[]): { guests: Guest[]; added: Guest[]; merged: number } {
+export function mergePeople(list: Guest[], more: Guest[], max = GUEST_MAX): { guests: Guest[]; added: Guest[]; merged: number } {
   const guests = [...list], added: Guest[] = [];
   let merged = 0;
   const key = (g: Guest) => [g.phone && (val("phone", g.phone) ?? g.phone.replace(/\D/g, "")), g.email?.trim().toLowerCase()].filter(Boolean) as string[];
+  // what each one is known by, worked out once: lists of hundreds stay quick
+  const names = guests.map((x) => fold(x.name)), keys = guests.map(key);
   for (const g of more) {
     const name = fold(g.name), ways = key(g);
-    const i = guests.findIndex((x) => {
-      const n = fold(x.name), w = key(x);
+    const i = guests.findIndex((_, j) => {
+      const n = names[j], w = keys[j];
       const share = w.some((k) => ways.includes(k));
       return share ? !n || !name || n === name : !!name && n === name && (!w.length || !ways.length);
     });
@@ -162,11 +164,15 @@ export function mergePeople(list: Guest[], more: Guest[]): { guests: Guest[]; ad
       const x = guests[i];
       const next = { ...x, name: x.name.trim() ? x.name : g.name, phone: x.phone || g.phone, email: x.email || g.email };
       guests[i] = next;
+      names[i] = fold(next.name);
+      keys[i] = key(next);
       const a = added.findIndex((y) => y.id === x.id);
       if (a >= 0) added[a] = next;
       merged++;
-    } else if (guests.length < GUEST_MAX) {
+    } else if (guests.length < max) {
       guests.push(g);
+      names.push(name);
+      keys.push(ways);
       added.push(g);
     }
   }
