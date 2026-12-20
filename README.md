@@ -23,7 +23,7 @@ What people do (letters from the app vs. agents, guest names, RSVPs, ratings per
 
 - **Sizes**: a letter can have up to 100 different pictures (`lib/pictures.ts`), counted only in the fields that show one, and 250,000 characters in all (`lib/letter-size.ts`). Letters from before these limits can still be changed as long as they don't grow.
 - **Pictures** can be in several letters: `pics/` in the store says which, and a picture goes with the last letter that uses it. One replaced in a letter goes about a day later, so undoing works. One uploaded and never used goes 90 days after the last time a browser with that draft was open.
-- **Deleting** writes down what there is to do (`todo/`) before starting. Whatever fails is tried again by the next requests and by `/api/cleanup`, which `schedules` in `vercel.json` calls every hour. It only does what is already due, so it needs no secret.
+- **Deleting** writes down what there is to do (`todo/`) before starting. Whatever fails is tried again by the next requests and by `/api/cleanup`, which `schedules` in `vercel.json` calls once a day (04:20 UTC): every hour would keep the database awake. It only does what is already due, so it needs no secret.
 - **The network** keeps a letter's pictures and previews for ten minutes at most (`lib/cache.ts`).
 - **Once, after deploying**: `node --env-file=.env.production.local --import ./scripts/ts.mjs scripts/pictures.mjs` writes down which pictures the earlier letters use. Until then theirs stay when they are deleted.
 

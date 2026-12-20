@@ -1,5 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { del, get, list, put } from "@vercel/blob";
 import { db, hasDatabase, type Query } from "./account/db.server";
 
@@ -9,7 +11,9 @@ import { db, hasDatabase, type Query } from "./account/db.server";
  * with every write, so a change can be made only if nobody wrote in between.
  * - "blob": a Vercel Blob store (BLOB_READ_WRITE_TOKEN, or Vercel OIDC + BLOB_STORE_ID). What it was until December 2026.
  * - "db": the Postgres of accounts (DATABASE_URL), table `object`. With STORE=db (even with a Blob token), or on Vercel without a token.
- * - "files": .data/ on this computer, for development and tests.
+ * - "files": .data/ on this computer, for development and tests. On Vercel with neither (a preview: DATABASE_URL is
+ *   Production only), the function's own temporary folder, as only that can be written there: what a preview saves
+ *   works while that instance lives and is never shared with anything else.
  * STORE=files keeps a computer on .data/ even with a database.
  */
 export type StoreKind = "blob" | "db" | "files";
@@ -20,6 +24,9 @@ export function storeKind(): StoreKind {
   if (process.env.VERCEL && hasDatabase()) return "db";
   return "files";
 }
+
+/** Where "files" are. */
+export const LOCAL_DIR = process.env.VERCEL ? path.join(tmpdir(), "magic-envelope") : path.join(process.cwd(), ".data");
 
 /** The same as migrations/0004_objects.sql, so a database that was never migrated works from its first request. */
 const TABLE = `create table if not exists object (

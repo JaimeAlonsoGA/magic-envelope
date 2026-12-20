@@ -12,7 +12,7 @@
   },
   "schedules": {
     "cleanup": {
-      "schedule": "20 * * * *",
+      "schedule": "20 4 * * *",
       "path": "/api/cleanup"
     }
   }

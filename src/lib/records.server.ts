@@ -1,7 +1,7 @@
 import "server-only";
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { deleteObjects, listObjects, readObject, storeKind, writeObject } from "./objects.server";
+import { deleteObjects, listObjects, LOCAL_DIR, readObject, storeKind, writeObject } from "./objects.server";
 
 /**
  * JSON records that several requests may change at once: letters, which letters use a picture, limits,
@@ -9,7 +9,7 @@ import { deleteObjects, listObjects, readObject, storeKind, writeObject } from "
  * compare-and-set: if someone else wrote in between, it is worked out again from what they left.
  */
 const remote = storeKind() !== "files";
-const LOCAL = path.join(process.cwd(), ".data");
+const LOCAL = LOCAL_DIR;
 const TRIES = 12;
 
 async function load<T>(name: string): Promise<{ data: T; etag: string } | null> {

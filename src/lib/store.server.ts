@@ -5,7 +5,7 @@ import path from "node:path";
 import { nanoid } from "nanoid";
 import { Card, forGuests, PublicGuest, RSVP_ANSWERS, SHARED_LINK, type RsvpAnswer } from "./model";
 import { picturesOf } from "./pictures";
-import { objectSize, readObject, readObjectPart, storeKind, writeObject } from "./objects.server";
+import { LOCAL_DIR, objectSize, readObject, readObjectPart, storeKind, writeObject } from "./objects.server";
 import { names as listNames, read, remove as removePaths, take, update } from "./records.server";
 
 export { RSVP_ANSWERS, type RsvpAnswer };
@@ -17,7 +17,7 @@ export { RSVP_ANSWERS, type RsvpAnswer };
  * - Without either (local dev): files under .data/ served by /api/file.
  */
 const remote = storeKind() !== "files";
-const LOCAL = path.join(process.cwd(), ".data");
+const LOCAL = LOCAL_DIR;
 
 /** `via`: where the letter was made (the web app, or the API / MCP an agent uses). Read by scripts/funnel.mjs. */
 export type Via = "app" | "api";
