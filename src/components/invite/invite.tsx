@@ -269,7 +269,7 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
         )}
         {replies.opened.shared > 0 && <p className="text-base text-muted">{REPLY_TEXT[lang].openedShared(replies.opened.shared)}</p>}
         {others.some((x) => !x.guestId) && <ClearShared draft={draft} n={others.filter((x) => !x.guestId).length} className={quiet} onDone={() => void replies.load()} />}
-        {guests.some((g) => contactOf(g).trim()) && <p className="text-sm text-muted">{inAccount ? a.private : mail.on && guests.some((g) => g.email?.trim()) ? v.private : t.onDevice}{inAccount && mail.on && guests.some((g) => g.email?.trim()) && ` ${a.resend}`} <PrivacyLink inline /></p>}
+        {guests.some((g) => contactOf(g).trim()) && <p className="text-sm text-muted">{inAccount ? a.private : mail.on && guests.some((g) => g.email?.trim()) ? v.private : t.onDevice}{inAccount && mail.on && guests.some((g) => g.email?.trim()) && ` ${a.delivery}`} <PrivacyLink inline /></p>}
         {!asks && event && can && <SketchButton size="sm" className="min-h-11 w-full" seed="ask" onClick={onAsk}>{t.ask}</SketchButton>}
       </section>
 
