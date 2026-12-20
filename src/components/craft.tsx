@@ -69,17 +69,27 @@ export function useMade(key: string, make: (() => Promise<string>) | null): stri
   return make && made?.key === key ? made.src : null;
 }
 
-/** The drawn or photo stamp alone, for the corner of the letter once it's open. Null for a classic stamp. */
+/** The drawn or photo stamp alone, for the corner of the letter once it's open. Null for a classic stamp, or one not kept. */
 export function useStampPicture(env: EnvModel) {
-  const s = env.slots["front-tr"], it = s?.kind === "stamp" && s.face && s.postal ? s : null;
-  return useMade(JSON.stringify(it ? [it.face, it.postal] : null), it ? () => import("./extras/stamp").then((m) => m.stampPicture(it.face!, it.postal!)) : null);
+  const s = env.slots["front-tr"], it = s?.kind === "stamp" && s.face && s.keep ? s : null;
+  return useMade(JSON.stringify(it ? [it.face, it.postal ?? null] : null), it ? () => import("./extras/stamp").then((m) => m.stampPicture(it.face!, it.postal)) : null);
 }
 
-/** The occasion's drawing or a picture as a stamp, with a postmark of the letter's day and town. */
-function DrawnStamp({ face, postal, ink }: { face: Face; postal: Postal; ink: string }) {
-  const src = useMade(JSON.stringify([face, postal, ink]), () => import("./extras/stamp").then((m) => m.stamped(face, postal, ink)));
+/** The occasion's drawing, a picture or a drawing as a stamp, with a postmark if it has one. */
+function DrawnStamp({ face, postal, ink }: { face: Face; postal?: Postal; ink: string }) {
+  const src = useMade(JSON.stringify([face, postal ?? null, ink]), () => import("./extras/stamp").then((m) => m.stamped(face, postal, ink)));
   // eslint-disable-next-line @next/next/no-img-element -- drawn here, a data URL
   return src ? <img data-stamp src={src} alt="" className="pointer-events-none absolute max-w-none" style={STAMP_STYLE} /> : null;
+}
+
+/** Where the postmark is pressed (components/extras/stamp.ts MARK_AT), in percent. */
+const MARK = { x: 183, y: 10, w: 112, h: 50, turn: -5 };
+/** A postmark with its own words, pressed beside and over a classic stamp. */
+function PostalMark({ postal, ink }: { postal: Postal; ink: string }) {
+  const src = useMade(JSON.stringify([postal, ink]), () => import("./extras/stamp").then((m) => m.markPicture(postal, ink)));
+  // eslint-disable-next-line @next/next/no-img-element -- drawn here, a data URL
+  return src ? <img data-postmark src={src} alt="" className="pointer-events-none absolute max-w-none opacity-80"
+    style={{ left: `${(MARK.x / 300) * 100}%`, top: `${(MARK.y / 200) * 100}%`, width: `${(MARK.w / 300) * 100}%`, height: `${(MARK.h / 200) * 100}%`, transform: `rotate(${MARK.turn}deg)`, transformOrigin: "22% 50%" }} /> : null;
 }
 
 /* ───────────── Envelope model ───────────── */
@@ -88,7 +98,9 @@ function DrawnStamp({ face, postal, ink }: { face: Face; postal: Postal; ink: st
 export type SlotView =
   | { kind: "heading"; text: string; size: "md" | "lg" | "xl" }
   | { kind: "text"; text: string; align: "left" | "center" }
-  | { kind: "stamp"; id: StampId; face?: Face; postal?: Postal };
+  /** `face`: drawn, photo or hand-drawn, else the classic `id`. `postal`: its postmark's words (none without). `mark`: the plain postmark of
+   *  a classic stamp from before postmarks could be chosen. `keep`: it stays on a corner of the open letter. */
+  | { kind: "stamp"; id: StampId; face?: Face; postal?: Postal; mark?: "plain"; keep?: boolean };
 
 /** Everything needed to draw an envelope (built by envelopeOf() from a letter + guest). */
 export type EnvModel = {
@@ -176,7 +188,7 @@ const AROUND = "0 0 0 1px var(--rim-envelope, transparent), var(--env-shadow, 0 
 
 export function EnvelopeFront({ env, className = "" }: { env: EnvModel; className?: string }) {
   const c = envelopePalette(env.paper);
-  const slot = env.slots["front-tr"], stamp = slot?.kind === "stamp" && !slot.face, drawn = slot?.kind === "stamp" && slot.face && slot.postal ? slot : null;
+  const slot = env.slots["front-tr"], classic = slot?.kind === "stamp" && !slot.face ? slot : null, drawn = slot?.kind === "stamp" && slot.face ? slot : null;
   return (
     <div data-face className={`relative aspect-[3/2] w-full overflow-hidden rounded-[6px] ${className}`} style={{ background: env.paper, boxShadow: `inset 0 0 0 .8px ${c.edge}, ${AROUND}` }}>
       <TrimLayer trim={env.trim} paper={env.paper} ink={env.ink} />
@@ -184,8 +196,9 @@ export function EnvelopeFront({ env, className = "" }: { env: EnvModel; classNam
         <SlotItem key={s} slot={s} item={env.slots[s]!} env={env} />
       ))}
       {/* the postmark is inked like the handwriting, so it reads on any paper */}
-      {stamp && <Postmark ink={env.ink} className="absolute right-[15%] top-[20%] w-[24%] opacity-80" />}
-      {drawn && <DrawnStamp face={drawn.face!} postal={drawn.postal!} ink={env.ink} />}
+      {classic?.mark && <Postmark ink={env.ink} className="absolute right-[15%] top-[20%] w-[24%] opacity-80" />}
+      {classic?.postal && <PostalMark postal={classic.postal} ink={env.ink} />}
+      {drawn && <DrawnStamp face={drawn.face!} postal={drawn.postal} ink={env.ink} />}
     </div>
   );
 }
@@ -385,24 +398,23 @@ const ENV_SHADOW = "0 14px 32px rgb(0 0 0 / .42)";
  * Guest-facing envelope, centred in its box. Like real mail, in two gestures: the first tap turns the
  * addressed front over; the second opens it. The opening itself is played by the caller (reveal.tsx):
  * `onReady` hands it the layered back as soon as it shows (so the letter can be slipped into the pocket
- * ahead of time), `onOpen` says go. No words say "tap": after a pause the envelope tilts up and stays a little
- * askew, and once turned over its closure starts to give (a corner, a crack, the stub), like something about to be opened.
+ * ahead of time), `onOpen` says go. No words say "tap", and nothing moves by itself: the envelope lies still. Once it is
+ * turned over, a pointer on it (or the keyboard) makes its closure start to give (a corner, a crack, the stub), and
+ * taking it away puts it back as it was.
  */
 /** The sealed envelope's name on each side, for whoever can't see it. */
 export type OpenerWords = { turn: string; open: string };
-
-const TILT = "translateY(-6px) rotate(-1.6deg)";
 
 export function EnvelopeOpener({ env, startFront, words, onReady, onOpen, onHint, grip, pulled }: {
   env: EnvModel; startFront: boolean; words: OpenerWords; onReady: (envelope: HTMLDivElement) => void; onOpen: () => void;
   /** The closure under a finger (closure/use-closure.ts), once the back shows. */
   grip?: HTMLAttributes<HTMLElement>; pulled?: () => boolean;
-  /** The pointer or the keyboard reached the back: the caller, who owns what opens, makes it ask. */
-  onHint: () => void;
+  /** The pointer or the keyboard is on the back (true) or has left it (false): the caller, who owns what opens, teases it open and back. */
+  onHint: (on: boolean) => void;
 }) {
   const [phase, setPhase] = useState<"front" | "flipping" | "back" | "open">(startFront ? "front" : "back");
   const backRef = useRef<HTMLDivElement>(null);
-  const frontRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
   const uid = useId();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -411,33 +423,19 @@ export function EnvelopeOpener({ env, startFront, words, onReady, onOpen, onHint
     if (back && backRef.current) onReady(backRef.current);
   }, [back]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const tilt = useRef<Animation>(undefined);
+  // turned over under the pointer, or with the keyboard: it teases at once, with nothing to move onto it again
   useEffect(() => {
-    const el = frontRef.current;
-    if (!el || !startFront) return;
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    tilt.current = el.animate([
-      { transform: "none", easing: "cubic-bezier(.3,0,.2,1)" },
-      { transform: "translateY(-12px) rotate(-3deg)", offset: 0.45, easing: "cubic-bezier(.4,0,.2,1)" },
-      { transform: TILT },
-    ], { duration: still ? 1 : 900, delay: still ? 0 : 1300, fill: "forwards" });
-    return () => tilt.current?.cancel();
-  }, [startFront]);
-  const lift = () => {
-    if (phase === "back") return onHint();
-    const a = tilt.current;
-    if (phase === "front" && a && a.playState === "running" && (a.currentTime as number) < 1300) a.currentTime = 1300; // no need to wait
-  };
+    const el = boxRef.current;
+    if (phase === "back" && el && (el.matches(":hover") || el.matches(":focus-visible"))) onHint(true);
+  }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  const near = (e: React.PointerEvent) => phase === "back" && e.pointerType !== "touch" && onHint(true);
+  const away = () => phase === "back" && onHint(false);
 
   const go = () => {
     if (phase === "front") {
       setPhase("flipping");
       // the flip ends on the back face; swap in the layered (identical) back, closed, and wait for the next tap
       const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const el = frontRef.current!;
-      const from = getComputedStyle(el).transform;
-      tilt.current?.cancel();
-      if (!reduced) el.animate([{ transform: from }, { transform: "none" }], { duration: FLIP_MS / 2, easing: "ease-out" });
       timer.current = setTimeout(() => setPhase("back"), reduced ? 0 : FLIP_MS);
     } else if (phase === "back") {
       setPhase("open");
@@ -449,21 +447,17 @@ export function EnvelopeOpener({ env, startFront, words, onReady, onOpen, onHint
     // no transform / opacity / filter around this box: any of those would trap the flap's layers,
     // and the letter (a higher layer on the page) would paint on top of the sealed envelope.
     <div className="flex h-full flex-col items-center justify-center px-6" style={{ "--env-shadow": ENV_SHADOW } as React.CSSProperties}>
-      <div role="button" tabIndex={0} {...(phase === "back" ? grip : undefined)} onClick={() => !pulled?.() && go()} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), go())}
-        onPointerEnter={lift} onFocus={lift}
+      <div ref={boxRef} role="button" tabIndex={0} {...(phase === "back" ? grip : undefined)} onClick={() => !pulled?.() && go()} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), go())}
+        onPointerEnter={near} onPointerLeave={away} onFocus={(e) => e.currentTarget.matches(":focus-visible") && phase === "back" && onHint(true)} onBlur={away}
         // named by what to do, then what it says (the guest's name on it), so the name matches what's seen
         aria-labelledby={`${uid}-do ${uid}-env`} aria-disabled={phase === "flipping" || phase === "open"}
-        className={`group/env w-[min(100%,32rem,56dvh)] rounded-md focus-visible:outline-2 focus-visible:outline-offset-[14px] focus-visible:outline-dashed focus-visible:outline-[var(--over,var(--violet))] ${phase === "open" ? "" : phase === "back" && grip ? "cursor-grab touch-none select-none active:cursor-grabbing" : "cursor-pointer"}`}>
+        className={`w-[min(100%,32rem,56dvh)] rounded-md focus-visible:outline-2 focus-visible:outline-offset-[14px] focus-visible:outline-dashed focus-visible:outline-[var(--over,var(--violet))] ${phase === "open" ? "" : phase === "back" && grip ? "cursor-grab touch-none select-none active:cursor-grabbing" : "cursor-pointer"}`}>
         {/* polite: a screen reader hears the second step after the first */}
         <span id={`${uid}-do`} aria-live="polite" className="sr-only">{phase === "front" || phase === "flipping" ? words.turn : words.open}</span>
         <div id={`${uid}-env`}>
           {back
             ? <EnvelopeBack ref={backRef} env={env} opener />
-            : <div ref={frontRef} data-tilt>
-                <div className="transition-transform duration-200 ease-out group-hover/env:-translate-y-1 group-active/env:scale-[.985]">
-                  <EnvelopeFlip env={env} side={phase === "flipping" ? "back" : "front"} />
-                </div>
-              </div>}
+            : <EnvelopeFlip env={env} side={phase === "flipping" ? "back" : "front"} />}
         </div>
       </div>
     </div>

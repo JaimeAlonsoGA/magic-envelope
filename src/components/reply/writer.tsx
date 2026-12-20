@@ -37,7 +37,7 @@ export function Writer({ to, card, lang, draft, onKeep, onSend, onClose, guest }
 }) {
   const t = REPLY_TEXT[lang], one = onePerson(to), uid = useId();
   const [d, setD] = useState(draft);
-  const [step, setStep] = useState<"write" | "sealed" | "sending" | "away" | "sent">("write");
+  const [step, setStep] = useState<"write" | "sealed" | "reopening" | "sending" | "away" | "sent">("write");
   const [error, setError] = useState<"needText" | "needName" | Exclude<SendResult, "ok"> | null>(null);
   const [papers, setPapers] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null), text = useRef<HTMLTextAreaElement>(null), name = useRef<HTMLInputElement>(null), next = useRef<HTMLDivElement>(null);
@@ -135,12 +135,12 @@ export function Writer({ to, card, lang, draft, onKeep, onSend, onClose, guest }
             </form>
           </>
         )}
-        {(step === "sealed" || step === "sending" || step === "away") && (
-          <Sealing card={letter} away={step === "away"}>
+        {(step === "sealed" || step === "reopening" || step === "sending" || step === "away") && (
+          <Sealing card={letter} away={step === "away"} reopen={step === "reopening"} onOpened={() => setStep("write")}>
             {step !== "away" && <>
               <div role="alert" className="empty:hidden">{error && error !== "needText" && error !== "needName" && t.error[error]}</div>
               <Actions className="gap-3">
-                <SketchButton size="lg" seed="more" aria-disabled={step === "sending"} onClick={() => { if (step === "sealed") { setError(null); setStep("write"); } }}>{t.edit}</SketchButton>
+                <SketchButton size="lg" seed="more" aria-disabled={step === "sending"} onClick={() => { if (step === "sealed") { setError(null); setStep("reopening"); } }}>{t.edit}</SketchButton>
                 <SketchButton tone="primary" size="lg" seed="send" aria-disabled={step === "sending"} onClick={() => { if (step === "sealed") void send(); }}>
                   {step === "sending" ? <Loader2 size={20} className="animate-spin" aria-hidden /> : <Send size={20} aria-hidden />} {step === "sending" ? t.sending : t.send}
                 </SketchButton>

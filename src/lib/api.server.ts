@@ -5,13 +5,13 @@ import { blankCard, newBlock } from "./blocks";
 import { newKey as newKeyFor } from "./account/access.server";
 import { copyCardImages } from "./media.server";
 import { CLOTHS, Closure, EMOJIS, FINISHES, RIBBON_TEXT_MAX, TEXT_MAX, ZIP_METALS } from "./closure/model";
-import { Confetti, Lining, PATTERNS, SCRATCH_UNDER, Scratch } from "./extras/model";
+import { Confetti, Lining, PATTERNS, Scratch } from "./extras/model";
 import { SEAL_ICONS, SEAL_SHAPES } from "./craft";
 import { parsePeople } from "./guests";
 import { t } from "./i18n";
 import { MAX_LETTER, letterSize, refusal } from "./letter-size";
-import { SLOT_LIMIT, SLOT_ROLE, STAMP_IDS } from "./mail";
-import { Block, Card, Custom, ENV_SLOTS, KINDS, LANGS, SLOT_TYPE, type BlockType, type EnvSlot, type RsvpAnswer, type RsvpSummary } from "./model";
+import { SLOT_LIMIT, SLOT_ROLE, STAMP_IDS, STYLE_MAIL, envelopeBlocks } from "./mail";
+import { Block, Card, Custom, ENV_SLOTS, POSTMARK_MAX, KINDS, LANGS, SLOT_TYPE, type BlockType, type EnvSlot, type RsvpAnswer, type RsvpSummary } from "./model";
 import { OCCASION } from "./occasions";
 import { guidePath, homePath } from "./paths";
 import { fromPreset } from "./presets";
@@ -37,7 +37,9 @@ const PartialBlock = z.preprocess((b) => {
   const type = raw?.type;
   if (!b || typeof b !== "object" || !type || !BLOCK_TYPES.includes(type)) return b; // let Block report the error
   const italic = raw.italic === true || raw.fontStyle === "italic";
-  return { ...newBlock(type), ...raw, id: raw.id ?? nanoid(8), ...((type === "text" || type === "heading") ? { italic } : {}) };
+  // a stamp's postmark and keep are worked out against the letter's own stamp (withStampDefaults)
+  const defaults = Object.fromEntries(Object.entries(newBlock(type)).filter(([k]) => type !== "stamp" || (k !== "postmark" && k !== "keep")));
+  return { ...defaults, ...raw, id: raw.id ?? nanoid(8), ...((type === "text" || type === "heading") ? { italic } : {}) };
 }, Block);
 const ENVELOPE_BLOCKS = 'envelope.blocks is an object of slot → block, for example { "front-center": { "type": "heading", "text": "Para {name}" }, "front-bl": { "type": "text", "text": "Solo VIP" } }. Not an array.';
 /** Slots written directly on `envelope` (no `blocks` key) are the mistake that used to 400 with "expected record, received undefined". */
@@ -85,7 +87,7 @@ const LetterFields = z.object({
   closure: Closure.describe('What closes the envelope, and peels, tears, unzips or unties to open it. Omit it: each preset brings one that fits. { type: "ticket" } prints the letter\'s own title, date, time and place. { type: "sticker", art: { type: "emoji", emoji: "🚀" }, finish: "holo" }; art can also be text, image or drawing. { type: "zip", charm?: art, metal?, color? } and { type: "ribbon", cloth?: "satin" | "velvet" | "ribbed" | "holo" | "twine", color?, text? }. See catalog.closure.'),
   lining: Lining.nullable().describe('Inside the envelope, seen as the flap lifts: { pattern: "marble" | "comb" | "waves" | "deco" | "aurora" | "dots" | "art" } in the style\'s colours, or { image: "https://…" }. null removes it. Presets line what is kept or celebrated at home.'),
   confetti: Confetti.nullable().describe('Confetti bursts out as the envelope opens: true in the occasion\'s colours and shapes, "art" with its own drawings among them, false or null for none.'),
-  scratch: Scratch.nullable().describe('A foil to rub off before it opens, where the closure would be (the closure is kept for when it is removed): { under?: "date" | "art" | { image }, color? }. Without under it shows the day, or the occasion\'s drawing for a letter without one. null removes it.'),
+  scratch: Scratch.nullable().describe("No longer offered. null takes the foil off a letter that still has one; any other value is ignored (it is accepted so a letter read with GET can be sent back)."),
   seal: z.string().max(16).describe('The earlier wax seal, instead of closure. Mark: "" none, "_" plain, "icon:<id>", "ini:ABC", "duo:A|J"'),
   sealShape: z.enum(SEAL_SHAPES),
   envelope: EnvelopeInput.describe("Envelope. blocks is an object of slot → block (front-center, front-tl, front-tr, front-bl, back-center), not an array. See catalog.envelope."),
@@ -93,7 +95,7 @@ const LetterFields = z.object({
   recipient: z.string().max(60).describe('Who the envelope is for when the link is for everybody, e.g. "To: the team". A guest\'s own link shows their name instead. A preset brings its own.'),
 });
 
-export const LetterInput = LetterFields.partial().extend({
+export const LetterInput = LetterFields.omit({ scratch: true }).partial().extend({
   lang: LetterFields.shape.lang.default("en"),
   style: LetterFields.shape.style.default("parchment"),
   guests: Guests.default([]).describe(`Each guest gets their own addressed link. ${GUEST_TEXT_HELP}`),
@@ -152,6 +154,21 @@ function warnings(guests: G[]) {
 
 type Fields = Partial<z.output<typeof LetterFields>>;
 
+/**
+ * A stamp sent without postmark or keep: the same stamp the letter (or its preset) already has keeps its own, so a
+ * letter read and sent back looks as it did; any other stamp has neither, as in the editor.
+ */
+function withStampDefaults<E extends { blocks: Partial<Record<EnvSlot, Block>> }>(next: E, was: Card, style: StyleId): E {
+  const b = next.blocks["front-tr"];
+  // left out: the style's own, as ever, and on a letter that had a stamp of its own, without a postmark like a new one
+  if (!b) return was.envelope?.blocks["front-tr"] ? { ...next, blocks: { ...next.blocks, "front-tr": { id: "front-tr", type: "stamp", stamp: STYLE_MAIL[style].stamp, postmark: false, keep: false } } } : next;
+  if (b?.type !== "stamp" || (b.postmark !== undefined && b.keep !== undefined)) return next;
+  const old = envelopeBlocks(was)["front-tr"];
+  const same = old.type === "stamp" && old.stamp === b.stamp && !!old.art === !!b.art && old.image === b.image && JSON.stringify(old.drawing) === JSON.stringify(b.drawing);
+  const postmark = b.postmark !== undefined ? b.postmark : same ? old.postmark : false, keep = b.keep ?? (same ? old.keep : false);
+  return { ...next, blocks: { ...next.blocks, "front-tr": { ...b, ...(postmark !== undefined ? { postmark } : {}), ...(keep !== undefined ? { keep } : {}) } } };
+}
+
 /** A letter from its fields: on create from a preset or blank; on update from the current letter, changing only what was sent. */
 function build(f: Fields, base?: Card): Card {
   const lang = f.lang ?? base?.lang ?? "en", style = f.style ?? base?.style ?? "parchment";
@@ -166,10 +183,10 @@ function build(f: Fields, base?: Card): Card {
     ...(f.closure ? { closure: f.closure } : f.seal !== undefined || f.sealShape ? { closure: undefined } : {}),
     ...(f.seal !== undefined ? { seal: f.seal } : {}),
     ...(f.sealShape ? { sealShape: f.sealShape } : {}),
-    ...(f.envelope ? { envelope: f.envelope } : {}),
+    ...(f.envelope ? { envelope: withStampDefaults(f.envelope, start, style) } : {}),
     ...(f.lining !== undefined ? { lining: f.lining ?? undefined } : {}),
     ...(f.confetti !== undefined ? { confetti: f.confetti || undefined } : {}),
-    ...(f.scratch !== undefined ? { scratch: f.scratch ?? undefined } : {}),
+    ...(f.scratch === null ? { scratch: undefined } : {}),
     ...(f.nameFallback !== undefined ? { nameFallback: f.nameFallback } : {}),
     // who it's for, said in either of the older ways, wins over the preset's line
     ...((f.nameFallback !== undefined && !base) || f.envelope?.blocks["front-center"] ? { recipient: undefined } : {}),
@@ -367,14 +384,19 @@ export function catalog() {
         blocks: {
           "front-center": { type: "heading", text: "Para {name}" },
           "front-tl": { type: "text", text: "Ana" },
-          "front-tr": { type: "stamp", stamp: "rocket", art: true },
+          "front-tr": { type: "stamp", stamp: "rocket", art: true, postmark: { text: "Madrid" } },
           "front-bl": { type: "text", text: "Solo VIP" },
           "back-center": { type: "text", text: "Ábreme" },
         },
       },
       slots: ENV_SLOTS.map((s) => ({ slot: s, role: SLOT_ROLE[s], block: SLOT_TYPE[s], maxChars: SLOT_LIMIT[s].chars, maxLines: SLOT_LIMIT[s].lines })),
       stamps: STAMP_IDS,
-      stamp: 'A front-tr stamp block with art: true shows the occasion\'s own drawing, and with image: "https://…" a picture; both get a postmark with the letter\'s day and town. stamp is then what earlier versions show. Presets use art: true.',
+      stamp: {
+        use: 'A front-tr stamp block. stamp alone is a classic stamp (see stamps). art: true shows the occasion\'s own drawing, image: "https://…" a picture, drawing: [[[x, y], …], …] lines drawn by hand (0 to 1 across and down, like a sticker\'s drawing); stamp is then what earlier versions show. Presets use art: true.',
+        postmark: `Off unless you ask: false, or { text?, date? }. text goes round the ring, up to ${POSTMARK_MAX} characters (a town or a short line; left out, the letter's town). date: false leaves the day out. The letter and loveletter, futureself and santa presets bring one.`,
+        keep: "keep: true also puts a drawn, photo or hand-drawn stamp on a corner of the open letter and of its images. Off unless you ask.",
+        examples: [{ type: "stamp", stamp: "dove", art: true }, { type: "stamp", stamp: "love", image: "https://…/us.jpg", postmark: { text: "Lisboa", date: false }, keep: true }, { type: "stamp", stamp: "rose", postmark: { text: "With love" } }],
+      },
     },
     closure: {
       use: "Leave it out and the preset's own is used: a ticket for events, a fitting sticker for the rest. color is optional.",
@@ -397,7 +419,7 @@ export function catalog() {
       use: "Work with any closure. Each is optional: leave them out and the preset decides.",
       lining: { patterns: PATTERNS, examples: [{ pattern: "marble" }, { image: "https://…/flowers.jpg" }] },
       confetti: { values: [true, "art", false] },
-      scratch: { under: [...SCRATCH_UNDER, { image: "https://…" }], examples: [{}, { under: "art", color: "#d9a68f" }] },
+      scratch: "No longer offered. A letter that has one still opens as it did; PATCH scratch: null takes it off.",
     },
     seal: { note: "Earlier way to ask for a wax seal. Still works; closure wins if both are sent.", icons: SEAL_ICONS, shapes: SEAL_SHAPES, formats: ['"" none', '"_" plain', '"icon:<icon>"', '"ini:ABC"', '"duo:A|J"'] },
     personalization: "Write {name} in heading, text, signature or envelope text: each guest's link shows their name.",

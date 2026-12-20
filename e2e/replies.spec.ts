@@ -372,3 +372,17 @@ test("without accounts' secret nothing is taken, and nothing is offered", async 
   await expect(page.getByRole("button", { name: "Responder" })).toHaveCount(0);
   expect((await page.request.post(`${other}/api/reply`, { headers: { origin: other }, data: { id, token: "t".repeat(40), n: 0, text: "Hola", name: "Ana" } })).status()).toBe(409);
 });
+
+test("going back to writing opens the envelope again: the closing, played forwards", async ({ page }) => {
+  const { id } = await hosted(page);
+  await page.goto(`/c/${id}?g=ana001`);
+  await openEnvelope(page);
+  await page.getByRole("button", { name: "Responder" }).click();
+  await paper(page).fill("Casi");
+  await dialog(page).getByRole("button", { name: "Cerrar el sobre" }).click();
+  await expect(page.locator("[data-envelope=closed]")).toBeVisible();
+  await dialog(page).getByRole("button", { name: "Seguir escribiendo" }).click();
+  await expect(page.locator("[data-envelope=opening]")).toBeVisible(); // the letter comes out first
+  await expect(paper(page)).toHaveValue("Casi");
+  await expect(paper(page)).toBeFocused();
+});

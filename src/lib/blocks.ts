@@ -9,6 +9,7 @@ import { t } from "./i18n";
 import { OCCASION, isLetterKind } from "./occasions";
 import { NAME_TOKEN, fillName } from "./personalize";
 import type { Block, BlockOf, BlockType, Card, Lang } from "./model";
+import { STYLE_MAIL } from "./mail";
 import type { StyleId } from "./styles";
 import { parseWhen } from "./when";
 
@@ -74,7 +75,7 @@ export function newBlock(type: BlockType): Block {
     case "signature": return { id, type, text: "" };
     case "divider": return { id, type, style: "flourish" };
     case "music": return { id, type, href: "" };
-    case "stamp": return { id, type, stamp: "" };
+    case "stamp": return { id, type, stamp: "", postmark: false, keep: false };
   }
 }
 
@@ -84,7 +85,7 @@ export function newBlock(type: BlockType): Block {
 
 /** Default start: a blank letter (title + text placeholders). */
 export function blankCard(style: StyleId, lang: Lang): Card {
-  return { v: 1, lang, kind: "letter", style, seal: "icon:sparkle", sealShape: "scallop", closure: { type: "sticker", art: { type: "emoji", emoji: "✨" }, finish: "wax" }, blocks: [newBlock("heading"), newBlock("text"), newBlock("reply")] };
+  return { v: 1, lang, kind: "letter", style, seal: "icon:sparkle", sealShape: "scallop", closure: { type: "sticker", art: { type: "emoji", emoji: "✨" }, finish: "wax" }, envelope: { blocks: { "front-tr": { id: "front-tr", type: "stamp", stamp: STYLE_MAIL[style].stamp, postmark: false, keep: false } } }, blocks: [newBlock("heading"), newBlock("text"), newBlock("reply")] };
 }
 
 /**
@@ -207,7 +208,7 @@ export function isEmpty(b: Block, card: Card, flat = false) {
     case "music": return !musicEmbed(b.href);
     case "date": return !val("datetime", b.start);
     case "countdown": return !val("datetime", countdownTarget(card, b.to));
-    case "stamp": return !b.stamp && !b.art && !b.image;
+    case "stamp": return !b.stamp && !b.art && !b.image && !b.drawing;
     default: return false;
   }
 }

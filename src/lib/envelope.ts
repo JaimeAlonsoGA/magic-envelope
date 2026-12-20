@@ -2,7 +2,8 @@
  * A letter's resolved look and its envelope, shared by the app (client) and the server (link
  * previews), so a WhatsApp preview shows exactly the envelope the guest will open.
  */
-import type { EnvModel } from "@/components/craft";
+import type { EnvModel, SlotView } from "@/components/craft";
+import type { Face, Postal } from "@/components/extras/stamp";
 import type { ClosureModel, Under } from "@/components/closure/still";
 import type { Bits } from "@/components/extras/confetti";
 import type { LiningLook } from "@/components/extras/lining";
@@ -11,7 +12,8 @@ import { dressOf, facts, ribbonText, type Dress } from "./extras/dress";
 import { ticketText } from "./closure/ticket";
 import { luminance, shade } from "./color";
 import { STYLE_MAIL, envelopeBlocks, slotText } from "./mail";
-import type { Block, Card, EnvSlot } from "./model";
+import { isEmpty } from "./blocks";
+import type { Block, Card, EnvSlot, StampBlock } from "./model";
 import { FONTS, resolveStyle } from "./styles";
 
 export const cardStyle = (card: Card) => resolveStyle(card.style, card.custom);
@@ -49,6 +51,19 @@ export function extrasOf(card: Card, d = dressOf(card, cardStyle(card))): { lini
 /** A style whose own lining is each pattern, for its colours when a letter picks another style's pattern. */
 const PATTERN_STYLE = { marble: "romance", comb: "parchment", waves: "groovy", deco: "deco", aurora: "aurora", dots: "notebook", art: "minimal" } as const;
 
+/**
+ * A stamp, ready to draw. A stamp from before `postmark` and `keep` looks as it did: drawn or photo, postmarked with
+ * the day and town and kept on the open letter; classic, with the plain postmark.
+ */
+function stampView(b: StampBlock, d: Dress, f: ReturnType<typeof facts>): Extract<SlotView, { kind: "stamp" }> {
+  const own = b.image || b.drawing || b.art;
+  const pm = b.postmark === undefined ? (own ? {} : undefined) : b.postmark || undefined;
+  const postal: Postal | undefined = pm && { town: pm.text ?? (f.city || f.sign), ...(pm.date === false ? {} : { day: f.day, month: f.month, year: f.year }) };
+  if (!own) return { kind: "stamp", id: b.stamp || "love", ...(b.postmark === undefined ? { mark: "plain" as const } : postal ? { postal } : {}) };
+  const face: Face = { ...d.stamp, ...(b.image ? { image: b.image } : b.drawing ? { drawing: b.drawing } : { art: d.art }) };
+  return { kind: "stamp", id: b.stamp || "love", face, ...(postal ? { postal } : {}), ...((b.keep ?? true) ? { keep: true } : {}) };
+}
+
 export function envelopeOf(card: Card, guestName?: string): EnvModel {
   const s = cardStyle(card);
   const shut = closing(card, s), d = dressOf(card, s), f = facts(card);
@@ -57,8 +72,7 @@ export function envelopeOf(card: Card, guestName?: string): EnvModel {
     const text = slotText(card, slot, guestName); // blank slots draw nothing for guests, same rule as the letter
     if (b.type === "heading" && text) slots[slot] = { kind: "heading", text, size: b.size };
     else if (b.type === "text" && text) slots[slot] = { kind: "text", text, align: b.align };
-    else if (b.type === "stamp" && (b.image || b.art)) slots[slot] = { kind: "stamp", id: b.stamp || "love", face: { ...d.stamp, ...(b.image ? { image: b.image } : { art: d.art }) }, postal: { day: f.day, month: f.month, year: f.year, town: f.city || f.sign } };
-    else if (b.type === "stamp" && b.stamp) slots[slot] = { kind: "stamp", id: b.stamp };
+    else if (b.type === "stamp" && !isEmpty(b, card)) slots[slot] = stampView(b, d, f);
   }
   return {
     paper: s.envelope, letter: s.paper, wax: s.wax,
