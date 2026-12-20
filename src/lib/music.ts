@@ -1,7 +1,9 @@
 /**
- * A part of a song: from `start` to `end`, in seconds from the beginning. Only YouTube's player takes both and keeps
- * to them for everyone (https://developers.google.com/youtube/player_parameters: start, end). Spotify, SoundCloud
- * and Apple Music players have no such setting a page can trust, so a part asked of them plays the song as it is.
+ * A part of a song: from `start` to `end`, in seconds from the beginning. YouTube's player takes both and keeps to
+ * them for everyone (https://developers.google.com/youtube/player_parameters: start, end). Spotify's is told through
+ * its iFrame API (card/spotify-clip.tsx), and keeps to them only for a listener signed in to Spotify in that browser:
+ * anyone else hears Spotify's own preview of about 30 s, whose seconds are not the song's, so it plays as it is.
+ * SoundCloud and Apple Music play the song from the start.
  */
 
 /** How long a part is when the writer only says where it starts. A chorus fits. */
@@ -17,7 +19,17 @@ export function youtubeId(href: string): string | null {
     : "";
   return /^[\w-]{11}$/.test(id) ? id : null;
 }
-export const canClip = (href: string) => !!youtubeId(href);
+/** A Spotify track or episode, as the iFrame API names it (spotify:track:…), or null. Albums and playlists aren't one song. */
+export function spotifyUri(href: string): string | null {
+  let u: URL;
+  try { u = new URL(href.trim()); } catch { return null; }
+  if (u.hostname !== "open.spotify.com") return null;
+  const m = u.pathname.replace(/^\/intl-[\w-]+/, "").match(/^\/(track|episode)\/([A-Za-z0-9]{22})(?:\/|$)/);
+  return m ? `spotify:${m[1]}:${m[2]}` : null;
+}
+export const canClip = (href: string) => !!youtubeId(href) || !!spotifyUri(href);
+/** A Spotify preview is about 30 s; a song longer than this is the whole song, whose seconds are the writer's. */
+export const PREVIEW_MS = 31_000;
 
 /** The moment a shared link starts at (YouTube's "Start at": ?t=45, ?t=1m30s, &start=90), or null. */
 export function linkStart(href: string): number | null {

@@ -127,12 +127,13 @@ export const SignatureBlock = z.object({
 export const DividerBlock = z.object({ id, type: z.literal("divider"), style: z.enum(["flourish", "stars", "line"]).default("flourish") });
 /**
  * A song: a Spotify, YouTube or SoundCloud link, in its own player. `start`/`end` (seconds from the song's beginning)
- * play only that part, say a chorus; only YouTube links keep to them, the others play the song from the start.
+ * play only that part, say a chorus. YouTube keeps to them for everyone; Spotify (a track) only for guests signed in
+ * to Spotify, the rest hear Spotify's own 30-second preview; SoundCloud plays the song from the start.
  */
 export const MusicBlock = z.object({
   id, type: z.literal("music"), href: url.describe("A Spotify, YouTube or SoundCloud link."),
-  start: z.number().int().min(0).max(36000).optional().describe("YouTube links only: the second the song starts at, e.g. 45 for 0:45."),
-  end: z.number().int().min(1).max(36000).optional().describe("YouTube links only: the second it stops at, after start, e.g. 75 for 1:15. About 30 s after start plays a chorus."),
+  start: z.number().int().min(0).max(36000).optional().describe("YouTube links, and Spotify tracks for guests signed in to Spotify: the second the song starts at, e.g. 45 for 0:45."),
+  end: z.number().int().min(1).max(36000).optional().describe("Same links as start: the second it stops at, after start, e.g. 75 for 1:15. About 30 s after start plays a chorus."),
 });
 /**
  * A video: one uploaded here (/api/file/…, with `poster`, a still of it) or a YouTube or Vimeo link. `autoplay` starts it

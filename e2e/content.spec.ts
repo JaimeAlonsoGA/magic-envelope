@@ -186,10 +186,16 @@ test("a song can play only its chorus: a switch, then from and to; the guest's p
   await page.goto("/edit/draft00001");
   const p = await select(page, "Música");
   const link = p.getByRole("textbox", { name: /enlace/i });
-  // a Spotify link can't: the writer is told what can, and nothing else shows
-  await link.fill("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC");
-  await expect(p.getByText("Para poner solo una parte, usa un enlace de YouTube.")).toBeVisible();
+  // a SoundCloud link can't: the writer is told what can, and nothing else shows
+  await link.fill("https://soundcloud.com/forss/flickermood");
+  await expect(p.getByText("Para poner solo una parte, usa un enlace de YouTube o de una canción de Spotify.")).toBeVisible();
   await expect(p.getByRole("checkbox", { name: "Solo una parte" })).toHaveCount(0);
+  // a Spotify song can, and the writer is told who hears only Spotify's preview
+  await link.fill("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC");
+  await p.getByText("Solo una parte", { exact: true }).click();
+  await expect(p.getByRole("textbox", { name: "Hasta" })).toHaveValue("0:30");
+  await expect(p.getByText("Quien no tenga sesión en Spotify oirá su avance de 30 s.")).toBeVisible();
+  await expect(page.locator(".print-card [data-spotify-clip]")).toBeVisible();
   // a YouTube link shared "from 0:43" starts there, for 30 seconds
   await link.fill("https://youtu.be/dQw4w9WgXcQ?t=43");
   await expect(p.getByRole("checkbox", { name: "Solo una parte" })).toBeChecked();
