@@ -2,34 +2,26 @@
 
 import { Check, Contact, Plus, UsersRound } from "lucide-react";
 import { nanoid } from "nanoid";
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { hasContacts, homeCountry, parsePeople, pickContacts } from "@/lib/guests";
 import { useHydrated } from "@/lib/hooks";
 import { useLang, useUI } from "@/lib/locale";
 import type { Guest } from "@/lib/model";
-import { asGuest, search, type Person } from "@/lib/people-book";
+import { asGuest, letterIndex, search, type Person } from "@/lib/people-book";
 import { INVITE_TEXT } from "@/lib/ui-invite";
 import { SketchButton } from "../sketch";
-
-const fold = (s = "") => s.normalize("NFKD").replace(/\p{M}/gu, "").replace(/\s+/g, " ").trim().toLowerCase();
-const digits = (s = "") => s.replace(/\D/g, "");
-/** Already on this letter: the same name with no other contact, or the same contact. */
-export const onLetter = (p: Person, guests: Guest[]) => guests.some((g) => {
-  const contact = (!!p.phone && digits(p.phone) === digits(g.phone)) || (!!p.email && fold(p.email) === fold(g.email));
-  const ways = !!(p.phone || p.email) && !!(g.phone || g.email);
-  return contact || (fold(p.name) !== "" && fold(p.name) === fold(g.name) && !ways);
-});
 
 /** What the fields hold, as people: a name and its contact, or a list. */
 const textOf = (name: string, contact: string) => (contact.trim() ? `${name.replace(/[,;]\s*$/, "")}, ${contact}` : name);
 
-const CHIPS = 8;
+/** Suggestions under the fields: one row at most, whatever the number of people. The rest are found by typing. */
+const CHIPS = 5;
 const chip = "inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-dashed px-3.5 text-left text-base leading-tight focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-2 focus-visible:outline-violet";
 
 /**
  * Who to invite, with nothing to learn: a name, then a phone or email if there is one. A list pasted anywhere goes
  * in whole, and what was understood shows as it is typed. Typing a name offers the people of other letters; they
- * are also a tap away below. `people`: the host's people, if they can be picked here.
+ * are also a tap away below. `people`: the host's people, if they can be picked here, the ones to offer first first.
  */
 export function GuestBox({ onAdd, people = [], guests = [], onManage }: { onAdd: (more: Guest[]) => void; people?: Person[]; guests?: Guest[]; onManage?: () => void }) {
   const ui = useUI();
@@ -39,7 +31,8 @@ export function GuestBox({ onAdd, people = [], guests = [], onManage }: { onAdd:
   const [bad, setBad] = useState(false);
   const [focus, setFocus] = useState(false);
   const [active, setActive] = useState(-1);
-  const [all, setAll] = useState(false);
+  const [fit, setFit] = useState(CHIPS);
+  const row = useRef<HTMLUListElement>(null);
   const contacts = useHydrated() && hasContacts();
   // the text lives in the fields themselves, not in state: dictation and suggestions arrive without a key, and the page
   // being drawn again at that moment, as it does while it loads, would put back what there was before
@@ -51,8 +44,8 @@ export function GuestBox({ onAdd, people = [], guests = [], onManage }: { onAdd:
   };
   const id = useId(), hint = `${id}-hint`, list = `${id}-list`, said = `${id}-said`;
 
-  const free = useMemo(() => people.filter((p) => !onLetter(p, guests)), [people, guests]);
-  const typed = name.trim() && !/[,;@\d]/.test(name) ? search(free, name).slice(0, 6) : [];
+  const free = useMemo(() => { const has = letterIndex(guests); return people.filter((p) => !has(p)); }, [people, guests]);
+  const typed = name.trim() && !/[,;@]/.test(name) && !/^[\d\s+().-]+$/.test(name) ? search(free, name).slice(0, 6) : [];
   const open = focus && typed.length > 0;
   // what would go in, shown while typing: only once there is more than a name to read
   const reading = name.trim() && (contact.trim() || /[,;]/.test(name)) ? parsePeople(textOf(name, contact), homeCountry()) : null;
@@ -77,7 +70,36 @@ export function GuestBox({ onAdd, people = [], guests = [], onManage }: { onAdd:
     add(into === "name" ? (now.trim() ? `${now}\n${pasted}` : pasted) : textOf(now, pasted));
   };
 
-  const shown = all ? free : free.slice(0, CHIPS);
+  // as many as fit on one line: the ones that would start a second line are left out, not hidden
+  const offer = free.slice(0, CHIPS), offerKey = offer.map((p) => `${p.id}:${p.name}`).join("|");
+  const [was, setWas] = useState(offerKey);
+  if (was !== offerKey) { setWas(offerKey); setFit(CHIPS); }
+  const shown = offer.slice(0, fit);
+  useLayoutEffect(() => {
+    const ul = row.current;
+    if (!ul) return;
+    let width = -1;
+    const measure = () => {
+      const items = [...ul.children] as HTMLElement[], chips = items.filter((li) => li.dataset.chip !== undefined);
+      const top = items[0]?.offsetTop ?? 0, fitting = chips.filter((li) => li.offsetTop <= top + 4).length;
+      if (fitting < chips.length) setFit(fitting);
+    };
+    const ro = new ResizeObserver(() => {
+      if (ul.clientWidth === width) return;
+      const grew = width >= 0 && ul.clientWidth > width;
+      width = ul.clientWidth;
+      if (grew) setFit(CHIPS); else measure();
+    });
+    ro.observe(ul);
+    return () => ro.disconnect();
+  });
+  useLayoutEffect(() => {
+    const ul = row.current;
+    if (!ul) return;
+    const items = [...ul.children] as HTMLElement[], chips = items.filter((li) => li.dataset.chip !== undefined);
+    const top = items[0]?.offsetTop ?? 0, fitting = chips.filter((li) => li.offsetTop <= top + 4).length;
+    if (fitting < chips.length) setFit(fitting);
+  }, [fit, offerKey]);
   return (
     <div className="space-y-2">
       <form className="flex flex-wrap items-end gap-x-3 gap-y-2" onSubmit={(e) => { e.preventDefault(); if (open && active >= 0) pick(typed[active]); else add(textOf(nameBox.current?.value ?? name, contactBox.current?.value ?? contact)); }}>
@@ -128,23 +150,20 @@ export function GuestBox({ onAdd, people = [], guests = [], onManage }: { onAdd:
       )}
       {bad && <p id={hint} role="alert" className="text-sm text-wax">{t.unread}</p>}
       {(free.length > 0 || (onManage && people.length > 0)) && (
-        <ul className="flex flex-wrap items-center gap-2" aria-label={t.yours}>
+        <ul ref={row} className="flex flex-wrap items-center gap-2" aria-label={t.yours}>
           {onManage && (
             <li><button type="button" onClick={onManage} className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 text-base text-violet underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-violet">
-              <UsersRound size={17} aria-hidden /> {t.yours}
+              <UsersRound size={17} aria-hidden /> {t.yours} <span className="tabular-nums">({people.length})</span>
             </button></li>
           )}
           {shown.map((p) => (
-            <li key={p.id} className="max-w-full">
+            <li key={p.id} className="max-w-full" data-chip>
               <button type="button" onClick={() => pick(p)} aria-label={`${ui.invite.add} ${p.name || p.phone || p.email}`}
                 className={`${chip} border-violet/50 bg-violet-soft/25 hover:border-solid hover:bg-violet-soft/60`}>
                 <Plus size={15} aria-hidden className="shrink-0 text-violet" /><span className="min-w-0 truncate">{p.name || p.phone || p.email}</span>
               </button>
             </li>
           ))}
-          {free.length > CHIPS && (
-            <li><button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="inline-flex min-h-11 items-center px-2 text-base text-muted underline-offset-4 hover:text-ink hover:underline">{all ? ui.less : ui.more}</button></li>
-          )}
         </ul>
       )}
       {contacts && (

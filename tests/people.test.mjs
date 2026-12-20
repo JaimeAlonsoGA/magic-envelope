@@ -9,7 +9,7 @@ const dir = mkdtempSync(join(tmpdir(), "me-"));
 process.chdir(dir);
 after(() => { process.chdir(tmpdir()); rmSync(dir, { recursive: true }); });
 
-const { mergeBooks, learn, search, asGuest, BookData } = await import("../src/lib/people-book.ts");
+const { mergeBooks, learn, search, asGuest, BookData, letterIndex, ranked } = await import("../src/lib/people-book.ts");
 const letters = await import("../src/app/api/v1/letters/route.ts");
 const letter = await import("../src/app/api/v1/letters/[id]/route.ts");
 const mcp = await import("../src/app/api/mcp/route.ts");
@@ -65,6 +65,18 @@ test("search by name, any word of it, phone or email; a pick is a new guest", ()
   assert.deepEqual(q("tom@"), ["Tom"]);
   assert.deepEqual(q("0000 05"), ["Ana García"]);
   assert.deepEqual(asGuest(people[0], "g00001"), { id: "g00001", name: "Ana García", phone: "+34600000005" });
+});
+
+test("hundreds of people: who is on a letter, and who to offer first", () => {
+  const people = Array.from({ length: 300 }, (_, i) => ({ id: `q${String(i).padStart(4, "0")}`, name: `Persona ${i}`, phone: `+346${String(10000000 + i).slice(0, 8)}`, at: i }));
+  const has = letterIndex([{ name: "x", phone: "+34 610 000 005" }, { name: "Persona 7" }, { name: "Persona 8", email: "other@example.com" }]);
+  assert.deepEqual(people.filter(has).map((p) => p.name), ["Persona 5", "Persona 7"], "same phone, or same name without a contact");
+  const letters = [[{ name: "Persona 3", phone: people[3].phone }], [{ name: "Persona 3", phone: people[3].phone }, { name: "Persona 9", phone: people[9].phone }]];
+  assert.deepEqual(ranked(people, letters).slice(0, 3).map((p) => p.name), ["Persona 3", "Persona 9", "Persona 299"]);
+  let t = performance.now();
+  const twice = learn(learn({ people: [], gone: {} }, people, id, 1), people, id, 2);
+  assert.equal(twice.people.length, 300, "the same file twice adds nobody");
+  assert.ok(performance.now() - t < 1000, "quick");
 });
 
 const body = { lang: "es", preset: "birthday" };

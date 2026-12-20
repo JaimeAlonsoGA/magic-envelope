@@ -78,7 +78,13 @@ export const remember = (guests: Pick<Guest, "name" | "phone" | "email">[], was?
   if (next !== now) write({ ...now, ...next });
 };
 
-export function addPeople(more: Pick<Guest, "name" | "phone" | "email">[]) { remember(more); }
+/** Adds people to the list, nobody twice. Says who is new, and how many were already there. */
+export function addPeople(more: Pick<Guest, "name" | "phone" | "email">[]): { added: string[]; merged: number } {
+  const was = new Set(read().people.map((p) => p.id));
+  remember(more);
+  const added = read().people.filter((p) => !was.has(p.id)).map((p) => p.id);
+  return { added, merged: Math.max(0, more.length - added.length) };
+}
 
 export function editPerson(p: Person) {
   const now = read();

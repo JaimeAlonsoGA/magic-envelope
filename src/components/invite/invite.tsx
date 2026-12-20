@@ -3,7 +3,7 @@
 import { Check, Copy, Download, FileSpreadsheet, Images, KeyRound, Loader2, MessageCircle, QrCode, RefreshCw, Share2, Smartphone, Undo2, UsersRound } from "lucide-react";
 import { nanoid } from "nanoid";
 import QRCode from "qrcode";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { asksReply, asksRsvp, eventDate, fileSlug, hasContent, listTitle, needsLink } from "@/lib/blocks";
 import { changes, linked } from "@/lib/changes";
 import { getDraft, useDrafts } from "@/lib/drafts";
@@ -16,6 +16,7 @@ import type { usePublish } from "@/lib/publish";
 import type { Suggestion } from "@/lib/suggest";
 import { useAccount } from "@/lib/account/client";
 import { remember, usePeople } from "@/lib/people";
+import { asGuest, ranked } from "@/lib/people-book";
 import { ACCOUNT_TEXT } from "@/lib/ui-account";
 import { INVITE_TEXT } from "@/lib/ui-invite";
 import { REPLY_TEXT } from "@/lib/ui-reply";
@@ -180,7 +181,10 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
     if (open && first) { onWho(first.id); void d.message("run", first, kind === "remind"); }
   };
 
-  const past = useDrafts().filter((x) => x.id !== id && x.guests?.some((g) => labelOf(g)))
+  const allDrafts = useDrafts();
+  // the people on most letters are offered first
+  const offered = useMemo(() => ranked(everyone, allDrafts.filter((x) => x.id !== id).map((x) => x.guests ?? [])), [everyone, allDrafts, id]);
+  const past = allDrafts.filter((x) => x.id !== id && x.guests?.some((g) => labelOf(g)))
     .map((x) => ({ id: x.id, title: listTitle(x.card), guests: x.guests!.filter((g) => labelOf(g)) }));
 
   const twins = new Map<string, number>();
@@ -219,8 +223,8 @@ export function InvitePanel({ draft, save, pub, status, who, onWho, onAsk, missi
 
       <section className="space-y-3 border-t border-dashed border-ink/15 pt-4" aria-labelledby="guests">
         <h2 id="guests" className="text-2xl leading-tight">{v.who}</h2>
-        <GuestBox onAdd={add} people={everyone} guests={guests} onManage={() => setManaging(true)} />
-        {managing && <PeopleDialog onClose={() => setManaging(false)} />}
+        <GuestBox onAdd={add} people={offered} guests={guests} onManage={() => setManaging(true)} />
+        {managing && <PeopleDialog guests={guests} onInvite={(picked) => add(picked.map((p) => asGuest(p, nanoid(6))))} onClose={() => setManaging(false)} />}
         {!guests.length && <SamePeople lists={past} onPick={add} />}
         {notice && (
           <p role="status" className="pop flex flex-wrap items-center gap-x-3 rounded-lg border border-dashed border-ink/20 px-3 text-base">

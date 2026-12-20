@@ -67,7 +67,7 @@ test("a name, then a phone or email, each in its own field; what was understood 
 test("your people: fix a name, take someone off and put them back, add someone new", async ({ page }) => {
   const id = await twoLetters(page);
   await page.goto(`/edit/${id}/invite`);
-  await page.getByRole("button", { name: "Tu gente", exact: true }).click();
+  await page.getByRole("button", { name: /^Tu gente/ }).click();
   const dialog = page.getByRole("dialog", { name: /Tu gente/ });
   await expect(dialog).toContainText("3 personas");
   await axe(page);
@@ -86,9 +86,11 @@ test("your people: fix a name, take someone off and put them back, add someone n
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   // what's offered on the letter follows
-  await expect(page.getByRole("button", { name: "Añadir Mamá Carmen" })).toBeVisible();
+  await nameBox(page).fill("Mamá");
+  await expect(page.getByRole("option")).toHaveText([/Mamá Carmen/]);
   await expect(page.getByRole("button", { name: "Añadir Marta" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Añadir Tía Rosa" })).toBeVisible();
+  await nameBox(page).fill("Tía");
+  await expect(page.getByRole("option")).toHaveText([/Tía Rosa/]);
   // letters keep their own guests
   expect((await mine(page, "draft00002")).guests!.map((g) => g.name)).toEqual(["Mamá", "Papá", "Marta"]);
 });
@@ -119,4 +121,71 @@ test("your people from the home, without opening a letter", async ({ page }) => 
   await expect(open).toContainText("(2)");
   await expect(open).toBeFocused();
   await noSideScroll(page);
+});
+
+/** Hundreds of people, as a big import leaves them. */
+const crowd = (n: number) => ({ people: Array.from({ length: n }, (_, i) => ({ id: `c${String(i).padStart(4, "0")}`, name: `Persona ${i} ${["García", "López", "Martín", "Ruiz"][i % 4]}`, phone: `+346${String(10000000 + i).slice(0, 8)}`, at: i })), gone: {} });
+
+test("300 people: one row of suggestions, the rest by search, and all of them invited in one go", async ({ page }) => {
+  const id = await seed(page);
+  await page.evaluate((b) => localStorage.setItem("me:people", JSON.stringify(b)), crowd(300));
+  await page.goto(`/edit/${id}/invite`);
+  const row = page.getByRole("list", { name: "Tu gente" });
+  await expect(row.getByRole("button", { name: /Tu gente/ })).toContainText("(300)");
+  const tops = await row.locator(":scope > li").evaluateAll((li) => li.map((x) => (x as HTMLElement).offsetTop));
+  expect(new Set(tops).size, "one row").toBe(1);
+  expect(tops.length).toBeLessThanOrEqual(6);
+  // anyone else, by typing
+  await nameBox(page).fill("Persona 29");
+  await expect(page.getByRole("option")).toHaveCount(6);
+  await nameBox(page).fill("Persona 299");
+  await expect(page.getByRole("option")).toHaveText([/Persona 299 Ruiz/]);
+  await nameBox(page).fill("");
+  // the list: a page at a time, searchable, and all of them at once
+  const started = Date.now();
+  await row.getByRole("button", { name: /Tu gente/ }).click();
+  const dialog = page.getByRole("dialog", { name: /Tu gente/ });
+  await expect(dialog.locator("[data-person]")).toHaveCount(40);
+  console.log(`[perf] ${test.info().project.name}: 300 people open in ${Date.now() - started} ms`);
+  await expect(dialog.getByRole("button", { name: "Ver más (260)" })).toBeVisible();
+  await axe(page);
+  await dialog.getByRole("searchbox").fill("López");
+  await expect(dialog.getByText("Seleccionar todos (75)")).toBeVisible();
+  await dialog.getByRole("searchbox").fill("");
+  await dialog.getByRole("checkbox", { name: "Elegir a Persona 0 García" }).check();
+  await dialog.getByRole("button", { name: "Invitar a 1", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await row.getByRole("button", { name: /Tu gente/ }).click();
+  await dialog.getByRole("button", { name: "Sin invitar" }).click();
+  await expect(dialog.getByText("Seleccionar todos (299)")).toBeVisible();
+  await dialog.getByText("Seleccionar todos (299)").click();
+  const t0 = Date.now();
+  await dialog.getByRole("button", { name: "Invitar a 299" }).click();
+  await expect(page.getByText("299 personas añadidas.")).toBeVisible();
+  console.log(`[perf] ${test.info().project.name}: 299 invited in ${Date.now() - t0} ms`);
+  expect((await mine(page, id)).guests).toHaveLength(300);
+  await noSideScroll(page);
+});
+
+test("a CSV or Excel file fills your people, nobody twice", async ({ page }) => {
+  const id = await seed(page, { guests: [{ id: "ana001", name: "Ana", email: "ana@example.com" }] });
+  await page.goto(`/edit/${id}/invite`);
+  await page.getByRole("button", { name: /Tu gente/ }).click();
+  const dialog = page.getByRole("dialog", { name: /Tu gente/ });
+  const csv = "Nombre;Teléfono;Email\nAna;;ana@example.com\nLuis Gil;600 000 201;\nMarta;;marta@example.com\nLuis Gil;600 000 201;\n";
+  await dialog.locator("[data-import]").setInputFiles({ name: "invitados.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await expect(dialog.getByText("2 personas añadidas. 1 ya estaba.")).toBeVisible();
+  // a spreadsheet, as Excel saves it
+  const { default: JSZip } = await import("jszip");
+  const zip = new JSZip();
+  const cell = (r: string, v: string) => `<c r="${r}" t="inlineStr"><is><t>${v}</t></is></c>`;
+  zip.file("xl/worksheets/sheet1.xml", `<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1">${cell("A1", "Nombre")}${cell("B1", "Email")}</row><row r="2">${cell("A2", "Eva Sol")}${cell("B2", "eva@example.com")}</row><row r="3">${cell("A3", "Marta")}${cell("B3", "marta@example.com")}</row></sheetData></worksheet>`);
+  await dialog.locator("[data-import]").setInputFiles({ name: "lista.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: await zip.generateAsync({ type: "nodebuffer" }) });
+  await expect(dialog.getByText("1 persona añadida. 1 ya estaba.")).toBeVisible();
+  const people = await page.evaluate(() => JSON.parse(localStorage.getItem("me:people")!).people.map((p: { name: string }) => p.name).sort());
+  expect(people).toEqual(["Ana", "Eva Sol", "Luis Gil", "Marta"]);
+  // what came in is ready to invite
+  await expect(dialog.getByRole("button", { name: "Invitar a 3" })).toBeVisible();
+  await dialog.locator("[data-import]").setInputFiles({ name: "foto.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("not a sheet") });
+  await expect(dialog.getByText(/No hemos podido leer este archivo/)).toBeVisible();
 });

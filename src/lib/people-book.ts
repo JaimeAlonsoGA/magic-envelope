@@ -27,7 +27,7 @@ export const bookDigest = (b: BookData) => hash(canonical(b));
 
 const fold = (s: string) => s.normalize("NFKD").replace(/\p{M}/gu, "").replace(/\s+/g, " ").trim().toLowerCase();
 /** Alphabetical, the way people look for a name. */
-export const byName = (a: Person, b: Person) => fold(a.name || a.phone || a.email || "").localeCompare(fold(b.name || b.phone || b.email || ""));
+export const byName = (a: Person, b: Person) => fold(a.name || a.phone || a.email || "").localeCompare(fold(b.name || b.phone || b.email || ""), undefined, { numeric: true });
 
 /** Who matches what is being typed: by name, any part of it, or by phone or email. */
 export function search(people: Person[], q: string): Person[] {
@@ -102,3 +102,30 @@ export function learn(book: BookData, guests: Pick<Guest, "name" | "phone" | "em
 
 /** A guest for a letter, from someone on the list. A new id: each letter has its own links. */
 export const asGuest = (p: Person, id: string): Guest => ({ id, name: p.name, ...(p.phone ? { phone: p.phone } : {}), ...(p.email ? { email: p.email } : {}) });
+
+const digitsOf = (s = "") => s.replace(/\D/g, "");
+/**
+ * Who of your people is already on a letter: the same contact, or the same name where one of them has no contact.
+ * Built once per list of guests, so asking it for hundreds of people stays quick.
+ */
+export function letterIndex(guests: Pick<Guest, "name" | "phone" | "email">[]): (p: Person) => boolean {
+  const phones = new Set<string>(), emails = new Set<string>(), bare = new Set<string>(), names = new Set<string>();
+  for (const g of guests) {
+    const d = digitsOf(g.phone), e = fold(g.email ?? ""), n = fold(g.name);
+    if (d) phones.add(d);
+    if (e) emails.add(e);
+    if (n) (d || e ? names : bare).add(n);
+  }
+  return (p) => {
+    const d = digitsOf(p.phone), e = fold(p.email ?? ""), n = fold(p.name);
+    if ((d && phones.has(d)) || (e && emails.has(e))) return true;
+    return !!n && (bare.has(n) || (!d && !e && names.has(n)));
+  };
+}
+
+/** Who to offer first: the people on most of your letters, then the newest. */
+export function ranked(people: Person[], letters: Pick<Guest, "name" | "phone" | "email">[][]): Person[] {
+  const on = letters.map(letterIndex);
+  const uses = new Map(people.map((p) => [p.id, on.reduce((n, has) => n + (has(p) ? 1 : 0), 0)]));
+  return [...people].sort((a, b) => uses.get(b.id)! - uses.get(a.id)! || b.at - a.at);
+}
