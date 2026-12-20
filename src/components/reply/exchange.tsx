@@ -14,7 +14,7 @@ import { Reveal } from "../card/reveal";
 import { slug, useLetterImages } from "../export-stage";
 import { Actions } from "../actions";
 import { SketchButton, SketchLink } from "../sketch";
-import { Writer } from "./writer";
+import { Writer, type Notify } from "./writer";
 
 const nameOf = (l: ReplyLetter) => { const b = l.card.blocks.find((x) => x.type === "signature"); return b?.type === "signature" ? b.text : ""; };
 
@@ -22,10 +22,10 @@ const nameOf = (l: ReplyLetter) => { const b = l.card.blocks.find((x) => x.type 
  * One letter of an exchange, opened like any other, with what can be done below it: answer, keep it, go back to the
  * ones before. Letters, one at a time: it isn't a chat. The same for both sides.
  */
-export function Exchange({ letters, me, lang, back, backLabel, canWrite, draft, onKeep, onSend, onSent, more }: {
+export function Exchange({ letters, me, lang, back, backLabel, canWrite, draft, onKeep, onSend, onSent, more, notify }: {
   letters: ReplyLetter[]; me: Side; lang: Lang; back: string; backLabel: string; canWrite: boolean;
   draft: () => Draft; onKeep: (d: Draft) => void; onSend: (d: Draft) => Promise<SendResult>; onSent: () => void;
-  more?: ReactNode;
+  more?: ReactNode; notify?: Notify;
 }) {
   const t = REPLY_TEXT[lang];
   // theirs first: what was just said to me
@@ -63,7 +63,7 @@ export function Exchange({ letters, me, lang, back, backLabel, canWrite, draft, 
       } />
       {stage}
       {writing && createPortal(
-        <Writer guest={me === "guest"} card={letters.at(-1)!.card} lang={lang} to={nameOf(letters.at(-1)!)} draft={writing} onKeep={onKeep} onSend={onSend}
+        <Writer notify={notify} guest={me === "guest"} card={letters.at(-1)!.card} lang={lang} to={nameOf(letters.at(-1)!)} draft={writing} onKeep={onKeep} onSend={onSend}
           onClose={(sent) => { setWriting(null); if (sent) onSent(); }} />, document.body)}
     </>
   );

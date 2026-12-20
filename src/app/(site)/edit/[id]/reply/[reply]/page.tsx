@@ -63,6 +63,7 @@ export default function ReplyPage({ params }: PageProps<"/edit/[id]/reply/[reply
         draft={() => answerDraft(reply) ?? { text: "", name: signedBy(draft.card) }} onKeep={(d) => keepAnswer(reply, d)}
         onSend={async (d) => { const r = await post(at, { ...d, n: data.letters.length }, { "x-edit-key": key }); if (r === "ok") keepAnswer(reply, null); return r; }}
         onSent={() => void load()}
+        notify={data.guestId ? (() => { const g = draft.guests?.find((x) => x.id === data.guestId); return { whatsapp: g?.phone || undefined, email: !!g?.email, link: `${location.origin}/c/${pid}?g=${data.guestId}` }; })() : undefined}
         more={<>
           <p className="font-hand text-base">{data.guestId ? guest && t.throughLink(guest) : t.throughShared}</p>
           <Expand className="flex flex-col items-center font-hand" bodyClass="flex flex-col items-center" buttonClass="hover:!text-current">

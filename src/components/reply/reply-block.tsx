@@ -38,8 +38,11 @@ export function ReplyBlock({ card, guestName, link, open: taking, action }: {
       ) : last ? <p role="status">{t.replied} <Link href={mine!} className="inline-flex min-h-11 items-center underline decoration-dotted underline-offset-4 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-current">{t.yours}</Link></p>
         : taking && <Actions column><button type="button" {...action} onClick={start}><PenLine size={17} aria-hidden /> {begun ? t.edit : t.reply}</button></Actions>}
       {writing && createPortal(
-        <Writer guest card={card} lang={card.lang} to={to} draft={writing} onKeep={(d) => link && keepFor(link, { draft: d })} onSend={link && ((d) => sendReply(link, d))}
+        <Writer guest notify={link && { whatsapp: hostChat(card), link: `${location.origin}/e/${link.id}` }} card={card} lang={card.lang} to={to} draft={writing} onKeep={(d) => link && keepFor(link, { draft: d })} onSend={link && ((d) => sendReply(link, d))}
           onClose={(sent) => { setWriting(null); if (sent) void load(); }} />, document.body)}
     </div>
   );
 }
+
+/** PROTOTYPE: the host's WhatsApp, when their letter answers there. */
+const hostChat = (card: Card) => { const b = card.blocks.find((x) => x.type === "rsvp"); return b?.type === "rsvp" && b.channel === "whatsapp" ? b.contacts.whatsapp || undefined : undefined; };

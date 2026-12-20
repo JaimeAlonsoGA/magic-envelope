@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Loader2, MailCheck, Palette, Send, X } from "lucide-react";
+import { Check, Download, Loader2, MessageCircle, Send, X } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { backdrop } from "@/lib/backdrop";
 import { cardStyle } from "@/lib/envelope";
@@ -11,13 +11,13 @@ import { OCCASION } from "@/lib/occasions";
 import { homePath } from "@/lib/paths";
 import { onePerson, paperOf, replyCard } from "@/lib/reply";
 import type { Draft, SendResult } from "@/lib/replying";
-import { RADIUS, styleVars } from "@/lib/styles";
+import { RADIUS, STYLES, styleName, styleVars, type StyleId } from "@/lib/styles";
+import { composeLinks } from "@/lib/actions";
 import { REPLY_TEXT } from "@/lib/ui-reply";
 import { FrameLayer, TextureLayer } from "../card/frame";
 import { slug, useLetterImages } from "../export-stage";
 import { Actions } from "../actions";
-import { SketchButton } from "../sketch";
-import { StylePicker } from "../style-picker";
+import { SketchButton, SketchLink } from "../sketch";
 import { over } from "./over";
 import { Sealing } from "./sealing";
 
@@ -25,7 +25,10 @@ import { Sealing } from "./sealing";
  * Writing back, over the letter being answered: its own paper, a pen already in hand, a name, an envelope that closes
  * and goes. What is typed is kept as it's typed (`onKeep`). Without `onSend` (the host's preview) nothing goes out.
  */
-export function Writer({ to, card, lang, draft, onKeep, onSend, onClose, guest }: {
+/** PROTOTYPE: who to tell once it's sent. `whatsapp`: a number to open a chat with, the words written. `email`: we write to them. */
+export type Notify = { whatsapp?: string; email?: boolean; link: string };
+
+export function Writer({ to, card, lang, draft, onKeep, onSend, onClose, guest, notify }: {
   /** The letter being answered. */
   card: Card;
   /** Who reads it. Empty: we don't know their name. */
@@ -34,12 +37,13 @@ export function Writer({ to, card, lang, draft, onKeep, onSend, onClose, guest }
   onClose: (sent: boolean) => void;
   /** A guest is writing, not the letter's owner. */
   guest: boolean;
+  notify?: Notify;
 }) {
   const t = REPLY_TEXT[lang], one = onePerson(to), uid = useId();
   const [d, setD] = useState(draft);
   const [step, setStep] = useState<"write" | "sealed" | "reopening" | "sending" | "away" | "sent">("write");
   const [error, setError] = useState<"needText" | "needName" | Exclude<SendResult, "ok"> | null>(null);
-  const [papers, setPapers] = useState(false);
+  const [told, setTold] = useState<"" | "asked">("");
   const dialog = useRef<HTMLDialogElement>(null), text = useRef<HTMLTextAreaElement>(null), name = useRef<HTMLInputElement>(null), next = useRef<HTMLDivElement>(null);
   const paper = useMemo(() => paperOf(card, d.style), [card, d.style]);
   const s = cardStyle(replyCard(paper, { text: "", name: "" })), behind = backdrop(s);
@@ -83,11 +87,11 @@ export function Writer({ to, card, lang, draft, onKeep, onSend, onClose, guest }
     if (!ReplyText.safeParse(d.text).success) { setError("needText"); text.current?.focus(); return; }
     if (!RsvpName.safeParse(d.name).success) { setError("needName"); name.current?.focus(); return; }
     dialog.current!.scrollTop = 0;
-    setStep("sealed");
+    void send();
   };
   const send = async () => {
     setStep("sending");
-    const r = onSend ? await onSend(d) : "ok";
+    const [r] = await Promise.all([onSend ? onSend(d) : Promise.resolve("ok" as const), new Promise((w) => setTimeout(w, 1300))]); // the envelope closes as it goes
     if (r !== "ok") { setError(r); setStep("sealed"); haptic("warn"); return; }
     haptic("success");
     setStep("away");
@@ -124,13 +128,10 @@ export function Writer({ to, card, lang, draft, onKeep, onSend, onClose, guest }
                   </div>
                 </div>
               </div>
-              <div className="mx-auto mt-6 flex max-w-[36rem] flex-col items-center gap-2 text-center">
-                <SketchButton type="submit" tone="primary" size="lg" seed="seal"><MailCheck size={20} aria-hidden /> {t.close}</SketchButton>
-                <p>{t.only(one)}</p>
-                <button type="button" aria-expanded={papers} aria-controls={`${uid}-papers`} onClick={() => setPapers(!papers)} className="inline-flex min-h-11 items-center gap-2 rounded-md px-2 underline decoration-dotted underline-offset-4 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-current"><Palette size={17} aria-hidden /> {t.paper}</button>
-                <div id={`${uid}-papers`} hidden={!papers} className="w-full rounded-xl p-4" style={{ "--ink": "#1e1e1e", "--violet": "#5450c8", "--on-violet": "#fff", background: "#fbf8f1", color: "#1e1e1e" } as CSSProperties}>
-                  {papers && <StylePicker suggested={[card.style, ...OCCASION[card.kind].styles.filter((x) => x !== card.style)].slice(0, 6)} value={paper.style} grid="grid grid-cols-3 gap-3 sm:grid-cols-6" onPick={(style) => set({ style: style === card.style ? undefined : style })} />}
-                </div>
+              <div className="mx-auto mt-5 flex max-w-[36rem] flex-col items-center gap-4 text-center">
+                <Papers value={paper.style} choices={[card.style, ...OCCASION[card.kind].styles.filter((x) => x !== card.style)].slice(0, 5)} lang={lang} onPick={(style) => set({ style: style === card.style ? undefined : style })} />
+                <SketchButton type="submit" tone="primary" size="lg" seed="seal"><Send size={20} aria-hidden /> {t.send}</SketchButton>
+                <p className="text-base opacity-80">{t.only(one)}</p>
               </div>
             </form>
           </>
@@ -153,12 +154,18 @@ export function Writer({ to, card, lang, draft, onKeep, onSend, onClose, guest }
           <div className="flex min-h-dvh flex-col items-center justify-center gap-5 px-6 py-10 text-center">
             <div ref={next} tabIndex={-1} role="status" className="pop max-w-md space-y-2 outline-none">
               <p className="text-3xl font-bold">{onSend ? t.sent : t.demo}</p>
-              {onSend && guest && <p className="text-lg">{t.sentOnly(one)}</p>}
             </div>
-            <Actions className="gap-3">
-              <SketchButton seed="keep" disabled={drawing} onClick={() => void download().catch(() => {})}>{drawing ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <Download size={18} aria-hidden />} {t.keep}</SketchButton>
-              <SketchButton tone="primary" seed="done" onClick={close}>{t.done}</SketchButton>
-            </Actions>
+            {(() => {
+              const wa = onSend && notify?.whatsapp ? composeLinks("whatsapp", notify.whatsapp, TELL.waText(guest, notify.link)) : null;
+              return (
+                <Actions className="gap-3">
+                  <SketchButton size="icon" seed="keep" aria-label={t.keep} title={t.keep} disabled={drawing} onClick={() => void download().catch(() => {})}>{drawing ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <Download size={18} aria-hidden />}</SketchButton>
+                  {wa && <SketchLink href={wa.app} external tone="primary" seed="wa"><MessageCircle size={18} aria-hidden /> {TELL.wa(one)}</SketchLink>}
+                  <SketchButton tone={wa ? "plain" : "primary"} seed="done" onClick={close}>{t.done}</SketchButton>
+                </Actions>
+              );
+            })()}
+            {onSend && notify && <Tell notify={notify} to={one} guest={guest} told={told} onAsk={() => setTold("asked")} />}
             {guest && onSend && <QuietLink href={homePath(lang)}>{t.own}</QuietLink>}
           </div>
         )}
@@ -172,3 +179,48 @@ export function Writer({ to, card, lang, draft, onKeep, onSend, onClose, guest }
 const QuietLink = ({ href, children }: { href: string; children: string }) => (
   <a href={href} className="mt-4 inline-flex min-h-11 items-center underline decoration-dotted underline-offset-4 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-4 focus-visible:outline-current">{children}</a>
 );
+
+/* ───────────── PROTOTYPE ───────────── */
+
+/** The paper, in one tap: a few round swatches, the letter's own first. Nothing to open. */
+function Papers({ value, choices, lang, onPick }: { value: StyleId; choices: StyleId[]; lang: Lang; onPick: (s: StyleId) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Papel" className="flex items-center gap-3">
+      {choices.map((s) => {
+        const st = STYLES[s], on = s === value;
+        return (
+          <button key={s} type="button" role="radio" aria-checked={on} aria-label={styleName(s, lang)} title={styleName(s, lang)} onClick={() => onPick(s)}
+            className={`grid size-11 place-items-center rounded-full transition focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-2 focus-visible:outline-current ${on ? "ring-2 ring-current ring-offset-2 ring-offset-transparent" : "opacity-85 hover:opacity-100"}`}>
+            <span className="grid size-9 place-items-center rounded-full border" style={{ background: st.paper, borderColor: st.accent }}>
+              {on ? <Check size={16} style={{ color: st.accent }} aria-hidden /> : <span className="size-2.5 rounded-full" style={{ background: st.wax }} />}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+const TELL = {
+  wa: (n: string) => (n ? `Avisar a ${n}` : "Avisar"),
+  waText: (guest: boolean, link: string) => (guest ? `Te he respondido a tu carta ✉️ ${link}` : `Te he contestado ✉️ ${link}`),
+  emailed: (n: string) => (n ? `${n} recibirá un aviso por email.` : "Recibirá un aviso por email."),
+  askMe: "Avísame si responde", me: "Tu email", asked: "Te avisaremos.",
+};
+
+/** After sending: the one way to let them know, if there is one. The guest may leave an address to hear back. */
+function Tell({ notify, to, guest, told, onAsk }: { notify: Notify; to: string; guest: boolean; told: "" | "asked"; onAsk: () => void }) {
+  const [mail, setMail] = useState("");
+  return (
+    <div className="flex w-full max-w-sm flex-col items-center gap-3">
+      {notify.email && <p className="text-base"><Check size={16} className="mr-1 inline" aria-hidden />{TELL.emailed(to)}</p>}
+      {guest && (told === "asked" ? <p role="status" className="text-base"><Check size={16} className="mr-1 inline" aria-hidden />{TELL.asked}</p> : (
+        <form className="flex w-full items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (/.+@.+\..+/.test(mail)) onAsk(); }}>
+          <input type="email" aria-label={TELL.me} placeholder={TELL.me} value={mail} onChange={(e) => setMail(e.target.value)} autoComplete="email"
+            className="min-h-11 min-w-0 flex-1 border-b-2 border-dotted border-current bg-transparent px-1 text-lg placeholder:text-current placeholder:opacity-60 focus:border-solid focus:outline-none" />
+          <SketchButton type="submit" seed="askme">{TELL.askMe}</SketchButton>
+        </form>
+      ))}
+    </div>
+  );
+}
