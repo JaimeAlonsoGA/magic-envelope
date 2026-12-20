@@ -374,6 +374,7 @@ const FILLED: Partial<Record<BlockType, object>> = {
   text: { type: "text", text: "Dinner is at **nine**, see you there.", align: "center", italic: false },
   signature: { type: "signature", text: "Ana", hand: true, line: true, name: "Ana García" },
   video: { type: "video", src: "https://youtu.be/aqz-KE-bpKQ", autoplay: false },
+  music: { type: "music", href: "https://youtu.be/dQw4w9WgXcQ", start: 43, end: 73 },
   surprise: { type: "surprise", content: "code", code: "WELCOME20", text: "20% off your next order", icon: "gift" },
 };
 

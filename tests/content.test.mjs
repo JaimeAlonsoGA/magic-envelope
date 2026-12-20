@@ -21,6 +21,8 @@ const { runs, plain, toggleBold } = await import("../src/lib/rich.ts");
 const { videoSource } = await import("../src/lib/video.ts");
 const { isEmpty, newBlock } = await import("../src/lib/blocks.ts");
 const { picturesOf } = await import("../src/lib/pictures.ts");
+const { musicEmbed } = await import("../src/lib/actions.ts");
+const { clipOf, clock, linkStart, readClock } = await import("../src/lib/music.ts");
 
 let ip = 0;
 const req = (method, body, headers = {}) => new Request("http://localhost/x", {
@@ -109,6 +111,31 @@ test("REST: a letter with bold, a video, surprises and a signed name is created 
 test("REST: a video that can't play is kept and the agent is told how to fix it", async () => {
   const made = await (await letters.POST(req("POST", { lang: "en", blocks: [{ type: "text", text: "x" }, { type: "video", src: "https://example.com/clip.mp4" }] }))).json();
   assert.ok(made.warnings?.some((w) => /YouTube or Vimeo/.test(w)), JSON.stringify(made.warnings));
+});
+
+test("a part of a song: YouTube plays from start to end; other players play the song as it is", () => {
+  assert.equal(musicEmbed("https://youtu.be/dQw4w9WgXcQ?t=43", { start: 43, end: 73 }), "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=43&end=73");
+  assert.equal(musicEmbed("https://music.youtube.com/watch?v=dQw4w9WgXcQ", {}), "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ");
+  assert.equal(musicEmbed("https://www.youtube.com/watch?v=dQw4w9WgXcQ", { start: 50, end: 40 }), "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=50"); // an end before the start is no end
+  assert.equal(musicEmbed("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC", { start: 43, end: 73 }), "https://open.spotify.com/embed/track/4uLU6hMCjMI75M1A2tKUQC");
+  assert.equal(musicEmbed("https://www.youtube.com/channel/x"), null);
+  assert.deepEqual([linkStart("https://youtu.be/dQw4w9WgXcQ?t=43"), linkStart("https://youtube.com/watch?v=dQw4w9WgXcQ&t=1m15s"), linkStart("https://youtu.be/dQw4w9WgXcQ")], [43, 75, null]);
+  assert.deepEqual(["0:45", "45", "1.15", "1:02:03", "1:75", "a"].map(readClock), [45, 45, 75, 3723, null, null]);
+  assert.deepEqual([clock(45), clock(75), clock(3723)], ["0:45", "1:15", "1:02:03"]);
+  assert.equal(clipOf({}), null);
+});
+
+test("REST and MCP: a song plays only its chorus; a part asked of a Spotify link is kept and the agent is told", async () => {
+  const song = { type: "music", href: "https://youtu.be/dQw4w9WgXcQ", start: 43, end: 73 };
+  const made = await (await letters.POST(req("POST", { lang: "en", blocks: [{ type: "text", text: "x" }, song] }))).json();
+  assert.equal(made.warnings, undefined, JSON.stringify(made.warnings));
+  const card = await read(made.id, made.editKey);
+  assert.deepEqual([card.blocks[1].start, card.blocks[1].end], [43, 73]);
+  const other = await tool("create_letter", { lang: "en", blocks: [{ type: "music", href: "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC", start: 43 }] });
+  assert.equal(other.error, false, other.text);
+  assert.match(other.text, /Only a YouTube link plays a part/);
+  const c = await (await catalogRoute.GET()).json();
+  assert.equal(c.blocks.find((b) => b.type === "music").example.start, 43);
 });
 
 test("REST: an unknown surprise content is refused with the schema's words", async () => {
