@@ -7,7 +7,7 @@ import { languageAlternates, siteJsonLd } from "@/lib/seo";
 import { ratingSummary } from "@/lib/store.server";
 
 export const metadata: Metadata = { alternates: languageAlternates(homePath, "en") };
-export const revalidate = 3600; // picks up new ratings
+export const revalidate = 86400; // picks up new ratings once a day: each time is a query to the database
 
 export default async function Page() {
   const rating = await ratingSummary().catch(() => undefined);

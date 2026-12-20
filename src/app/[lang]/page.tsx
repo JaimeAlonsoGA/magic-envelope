@@ -13,7 +13,7 @@ const LOCAL = LANGS.filter((l): l is Local => l !== "en");
 const local = (l: string) => (LOCAL.includes(l as Local) ? (l as Local) : null);
 
 export const dynamicParams = false;
-export const revalidate = 3600; // picks up new ratings
+export const revalidate = 86400; // picks up new ratings once a day: each time is a query to the database
 export const generateStaticParams = () => LOCAL.map((lang) => ({ lang }));
 
 export async function generateMetadata({ params }: PageProps<"/[lang]">): Promise<Metadata> {

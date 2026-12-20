@@ -13,6 +13,7 @@ after(() => { process.chdir(tmpdir()); rmSync(dir, { recursive: true, force: tru
 Object.assign(process.env, { DATABASE_URL: "local", EMAIL_OUTBOX: "on", EMAIL_DAILY_CAP: "1000", EMAIL_SECRET: "", ACCOUNT_SECRET: "", RESEND_API_KEY: "" });
 
 const fake = process.env.FAKE_BLOB ? (await import("./blob.mjs")).blobs : null;
+const { inDb, dbFiles } = await import("./stored.mjs");
 const next = await import("./next.mjs");
 const api = (p) => import(`../src/app/api/${p}/route.ts`);
 const [publish, cardRoute, reply, opened, owner, link, rsvp, v1, v1Letter, v1Replies, mcp, code, session, account, letterRoute, stop] = await Promise.all([
@@ -44,7 +45,7 @@ const seen = async (id, key) => (await cardRoute.GET(req("GET", undefined, { hea
 const why = async (r) => [r.status, r.status === 204 ? null : (await r.json()).error];
 const words = (l) => l.card.blocks.filter((b) => b.type === "text").map((b) => b.text).join("\n");
 /** Everything stored, as it is at rest. */
-const stored = (p) => { if (fake) return [...fake].filter(([k]) => k.startsWith(p)).map(([, v]) => Buffer.from(v.body).toString()); try { return readdirSync(join(dir, ".data", p)).map((f) => readFileSync(join(dir, ".data", p, f), "utf8")); } catch { return []; } };
+const stored = async (p) => { if (inDb && p !== "outbox") return (await dbFiles(p)).map((f) => f.text); if (fake) return [...fake].filter(([k]) => k.startsWith(p)).map(([, v]) => Buffer.from(v.body).toString()); try { return readdirSync(join(dir, ".data", p)).map((f) => readFileSync(join(dir, ".data", p, f), "utf8")); } catch { return []; } };
 const mails = (to) => { try { return readdirSync(join(dir, ".data/outbox")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(join(dir, ".data/outbox", f)))).filter((m) => m.to === to).sort((a, b) => b.at - a.at); } catch { return []; } };
 const work = async () => { for (const w of next.left.splice(0)) await (typeof w === "function" ? w() : w); };
 const enter = async (email) => {
@@ -100,7 +101,7 @@ test("what is written, the names and the token aren't readable where they're sto
   const p = await pub(), q = await pub(party()), t = token();
   await write(p.id, t, { text: "SECRETWORDS", name: "SECRETNAME" });
   await rsvp.POST(req("POST", { id: q.id, g: ANA, answer: "yes", device: "abcdefghij12", note: "SECRETNOTE" }));
-  const all = stored("replies").join("");
+  const all = (await stored("replies")).join("");
   assert.ok(all.includes('"threads"'));
   for (const x of ["SECRET", t, "abcdefghij12"]) assert.equal(all.includes(x), false, x);
   // a sealed letter moved to another exchange doesn't open there
@@ -171,7 +172,7 @@ test("in IPv6 a home's addresses count as one and a whole network has a limit to
   const r = await rsvp.POST(req("POST", { id: q.id, name: "Eve", answer: "yes", device: "deviceeve001", note: "hi" }, { from: "2a01:4f8:1:1::1" }));
   assert.deepEqual(await why(r), [409, "note"]);
   assert.ok((await seen(q.id, q.key)).rsvps.answers.some((a) => a.name === "Eve" && !a.notes), "the answer is in, without its note");
-  assert.equal(stored("replies").join("").includes("2a01:"), false, "the address isn't written down");
+  assert.equal((await stored("replies")).join("").includes("2a01:"), false, "the address isn't written down");
 });
 
 test("one connection can't fill the shared link little by little", async () => {
@@ -476,9 +477,9 @@ test("one network sets off a fifth of the day's notices at most", async () => {
 });
 
 test("without an account nobody is emailed", async () => {
-  const p = await pub(); const before = fake ? 0 : stored("outbox").length;
+  const p = await pub(); const before = fake ? 0 : (await stored("outbox")).length;
   await write(p.id, token()); await work();
-  if (!fake) assert.equal(stored("outbox").length, before);
+  if (!fake) assert.equal((await stored("outbox")).length, before);
 });
 
 test("API and MCP: a letter can have the block, the key lists replies and openings, marked as other people's words", async () => {

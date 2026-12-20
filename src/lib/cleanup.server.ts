@@ -11,7 +11,7 @@ import { doTodo, dueTodos } from "./store.server";
 
 /**
  * Finishes what stopped halfway and clears what is no longer needed: deletions, replaced pictures, uploads nobody
- * used, old codes and counts. Vercel calls it every hour (vercel.json), and so does some ordinary use, so it
+ * used, old codes and counts. Vercel calls it once a day (vercel.json), and so does some ordinary use, so it
  * doesn't depend on one or the other. Doing it twice, or at the same time, does no harm.
  */
 const EVERY = 10 * 60_000;

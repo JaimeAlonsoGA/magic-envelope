@@ -9,10 +9,11 @@
 //   delete-reply <letter> <reply>    that exchange goes, for both
 //   seen <id or link>                a reported letter is fine: it leaves the list
 //   stop-letter <id or link>         nobody but its owner can see it  allow-letter <id or link>     undo it
-if (!process.env.BLOB_READ_WRITE_TOKEN && !process.argv.includes("--local")) {
-  console.error("BLOB_READ_WRITE_TOKEN is missing: run with --env-file (see the top of this file), or --local for .data/.");
+if (!process.env.BLOB_READ_WRITE_TOKEN && !/^(postgres(ql)?:|local$)/.test(process.env.DATABASE_URL ?? "") && !process.argv.includes("--local")) {
+  console.error("DATABASE_URL is missing: run with --env-file (see the top of this file), or --local for .data/.");
   process.exit(1);
 }
+process.env.STORE ||= process.argv.includes("--local") ? "files" : "db"; // the store of the site: Postgres, or Vercel Blob while it has a token
 const [what, who = "", reply = ""] = process.argv.slice(2).filter((a) => a !== "--local");
 const { blockHost, clearLetterReport, listLetterReports, listReports } = await import("../src/lib/email/reports.server.ts");
 const { personOf } = await import("../src/lib/email/secret.server.ts");
