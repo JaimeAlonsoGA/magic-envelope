@@ -105,8 +105,9 @@ test("inviting: what is sent and what is asked stand as wide as each other", asy
   await expect(panel(page).getByRole("button", { name: "Preguntar quién viene" })).toBeVisible();
   expect(await even(panel(page).locator("[data-size]:not([data-size=icon]):not([type=submit])"))).toBe("column");
   const add = panel(page).locator("form").first();
-  const [box, button] = await Promise.all([add.locator("textarea").boundingBox(), add.locator("button").boundingBox()]);
-  expect(Math.abs(box!.height - button!.height)).toBeLessThanOrEqual(2);
+  const [name, contact, button] = await Promise.all([add.getByRole("combobox").boundingBox(), add.getByRole("textbox").boundingBox(), add.locator("button").boundingBox()]);
+  expect(Math.abs(name!.height - button!.height)).toBeLessThanOrEqual(2);
+  expect(Math.abs(contact!.height - button!.height)).toBeLessThanOrEqual(2);
 });
 
 for (const lang of LANGS) test(`getting in, in ${lang}: with Google and with a code, as wide and as tall`, async ({ page }) => {
