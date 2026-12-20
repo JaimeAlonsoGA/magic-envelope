@@ -26,7 +26,7 @@ async function stickerOf(card: Card) {
 /** The drawn or photo stamp, kept on the other corner. */
 async function stampOf(card: Card) {
   const s = envelopeOf(card).slots["front-tr"];
-  if (s?.kind !== "stamp" || !s.face || !s.postal) return null;
+  if (s?.kind !== "stamp" || !s.face || !s.keep) return null;
   return (await import("./extras/stamp")).stampPicture(s.face, s.postal).catch(() => null);
 }
 

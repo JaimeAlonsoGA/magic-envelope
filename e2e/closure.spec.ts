@@ -249,3 +249,29 @@ test("an older page left open saves drafts without their closure, and it comes b
   await older("icon:crown"); // a seal chosen there is newer: it stands
   expect(await after()).toBeUndefined();
 });
+
+test("under the pointer every closure starts to give, and is whole again when it leaves", async ({ page }) => {
+  test.skip(!isWide(page), "a pointer that hovers");
+  const pixels = () => page.locator("main.reveal canvas, main.reveal [data-env-closure] svg").evaluateAll((all) => all.map((c) => c instanceof HTMLCanvasElement ? c.toDataURL() : c.innerHTML).join("|"));
+  const hinge = () => page.locator("[data-env-hinge]").evaluate((e) => getComputedStyle(e).transform);
+  const shut = [
+    { closure: { type: "sticker", art: { type: "emoji", emoji: "🎈" }, finish: "vinyl" } },
+    { closure: { type: "sticker", art: { type: "emoji", emoji: "🎈" }, finish: "wax" } },
+    { closure: { type: "sticker", art: { type: "text", text: "AJ" }, finish: "metal" } },
+    { closure: { type: "ticket" } }, { closure: { type: "zip" } }, { closure: { type: "ribbon" } }, { closure: { type: "none" } },
+  ];
+  for (const more of shut) {
+    const { id } = await publish(page, { ...party(), ...more });
+    await page.goto(`/c/${id}`);
+    const back = await toBack(page);
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(900);
+    const [still, flat] = [await pixels(), await hinge()];
+    await page.waitForTimeout(1200);
+    expect(await pixels(), `${more.closure.type}: nothing moves by itself`).toBe(still);
+    await back.hover();
+    await expect.poll(async () => (await pixels()) !== still || (await hinge()) !== flat, { message: `${more.closure.type}: it teases` }).toBe(true);
+    await page.mouse.move(2, 2);
+    await expect.poll(async () => (await pixels()) === still && (await hinge()) === flat, { message: `${more.closure.type}: whole again` }).toBe(true);
+  }
+});

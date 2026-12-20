@@ -130,17 +130,15 @@ export function playOpening(envelope: HTMLElement, sheet: HTMLElement, wait = 0)
 }
 
 /* ───────────── "Open me" ─────────────
- * Nothing on screen says the envelope opens, so the envelope does: its closure starts to give (closure/use-closure.ts) or,
- * with nothing on it, its flap lifts after a pause and stays ajar. Added on top of the opening's own first frame, which it gives way to. */
-const AJAR = 40; // degrees
+ * Nothing on screen says the envelope opens, so the envelope does, while a pointer is on it: its closure starts to give
+ * (closure/use-closure.ts) or, with nothing on it, its flap lifts a little; both go back when the pointer leaves.
+ * Added on top of the opening's own first frame, which it gives way to. */
+const AJAR = 24; // degrees
 
-function liftFlap(envelope: HTMLElement, delay: number): Animation {
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function liftFlap(envelope: HTMLElement): Animation {
   return envelope.querySelector<HTMLElement>("[data-env-hinge]")!.animate([
-    { transform: "rotateX(0deg)", easing: "cubic-bezier(.3,0,.2,1)" },
-    { transform: "rotateX(58deg)", offset: 0.45, easing: "cubic-bezier(.4,0,.2,1)" },
-    { transform: `rotateX(${AJAR}deg)` },
-  ], { duration: still ? 1 : 900, delay: still ? 0 : delay, fill: "forwards", composite: "add" });
+    { transform: "rotateX(0deg)" }, { transform: `rotateX(${AJAR}deg)` },
+  ], { duration: 520, easing: "cubic-bezier(.3,0,.2,1)", fill: "forwards", composite: "add" });
 }
 
 /** From wherever it is back to shut, while the opening swings it open: the two add up, so nothing jumps. */
@@ -231,12 +229,8 @@ export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, ba
       anims.current = playOpening(envelope, sheet, wait);
       anims.current.forEach((a) => a.pause());
       redraw();
-      const was = flap.current?.currentTime;
       flap.current?.cancel();
       flap.current = undefined;
-      if (held) return; // what closes it asks to be opened, not the flap
-      flap.current = liftFlap(envelope, 700);
-      if (was != null) flap.current.currentTime = was;
     };
     build();
     setPhase("ready");
@@ -272,13 +266,20 @@ export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, ba
     return () => clearTimeout(id);
   }, [print]);
 
-  const hint = () => {
-    if (phase === "ready") closure.ask();
+  /** A pointer or the keyboard on the back: what closes it starts to give, or with nothing on it the flap lifts a little; and back. */
+  const wanted = useRef(false);
+  const hint = (on: boolean) => {
+    wanted.current = on;
+    if (phase !== "ready") return;
+    closure.hint(on);
+    if (held || !envelope || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const a = flap.current;
-    if (!a || phase !== "ready" || a.playState === "running" && (a.currentTime as number) >= 700) return;
-    a.currentTime = 700;
-    a.play();
+    if (!a) { if (on) flap.current = liftFlap(envelope); return; }
+    if ((a.playbackRate > 0) !== on) a.reverse();
   };
+
+  // asked for before it was ready (turned over with the keyboard, or under the pointer): now
+  useEffect(() => { if (phase === "ready" && wanted.current) hint(true); }, [phase, held]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onShare = async () => {
     if ((await share({ title: cardTitle(card, guestName), text: cardTitle(card, guestName), url: shareUrl })) === "copied") flash();

@@ -1,6 +1,6 @@
 import { nanoid } from "nanoid";
 import { z } from "zod";
-import { Closure } from "./closure/model";
+import { Closure, Strokes } from "./closure/model";
 import { Confetti, Lining, Scratch } from "./extras/model";
 import { SEAL_SHAPES } from "./craft";
 import { STAMP_IDS, type StampId } from "./stamps";
@@ -151,13 +151,27 @@ export const SurpriseBlock = z.object({
   text: short.default("").describe("Said with it once opened, e.g. \"20% off your next order\"."),
 });
 /**
- * Postage stamp ("" = not chosen yet). Lives on the envelope. `art`: the occasion's drawing, `image`: a picture, each
- * with a postmark of the letter's own day and town; `stamp` is then what an earlier version of the app shows instead.
+ * Postage stamp ("" = not chosen yet). Lives on the envelope. What is on it: a classic `stamp`, the occasion's drawing
+ * (`art`), a picture (`image`) or the sender's own lines (`drawing`); with one of the last three, `stamp` is what an
+ * earlier version of the app shows instead.
+ * `postmark` and `keep` were added later. Absent, the stamp looks as it always did: a drawn or photo stamp is
+ * postmarked with the letter's day and town and kept on the open letter, a classic one gets a plain postmark. New
+ * stamps (newBlock, presets, the API) always say both.
  */
+export const POSTMARK_MAX = 24;
+export const Postmark = z.object({
+  text: z.string().max(POSTMARK_MAX * 2).transform((s) => [...s.normalize("NFC").replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ").replace(/\s+/g, " ").trim()].slice(0, POSTMARK_MAX).join("")).optional()
+    .describe(`Round the ring, up to ${POSTMARK_MAX} characters: a town or a short line. Absent: the letter's town (its place, else who signs).`),
+  date: z.boolean().optional().describe("The letter's day in the middle (the day it is sent if it has no date). Default true."),
+});
+export type Postmark = z.infer<typeof Postmark>;
 export const StampBlock = z.object({
   id, type: z.literal("stamp"), stamp: z.union([z.enum(STAMP_IDS as [StampId, ...StampId[]]), z.literal("")]),
-  art: z.boolean().optional(), image: url.optional(),
+  art: z.boolean().optional(), image: url.optional(), drawing: Strokes.optional(),
+  postmark: z.union([z.literal(false), Postmark]).optional().describe("A cancellation pressed over the stamp: false for none, or { text?, date? }."),
+  keep: z.boolean().optional().describe("A drawn, photo or hand-drawn stamp also stays on a corner of the open letter."),
 });
+export type StampBlock = z.infer<typeof StampBlock>;
 
 export const Block = z.discriminatedUnion("type", [
   HeadingBlock, TextBlock, ImageBlock, DateBlock, PlaceBlock, CountdownBlock,
@@ -257,7 +271,7 @@ export const Card = z.preprocess(
     closure: Closure.optional(), // what closes the envelope; absent = the wax seal above (letters from before it)
     lining: Lining.optional(), // inside the envelope (lib/extras); absent = plain paper
     confetti: Confetti.optional(), // bursts out as it opens; absent = none
-    scratch: Scratch.optional(), // a foil to rub off before it opens, where the closure would be; absent = none
+    scratch: Scratch.optional(), // a foil to rub off before it opens, where the closure would be; absent = none. No longer offered: kept so letters that have one open as they did
     envelope: Envelope.optional(), // absent = the style's default envelope (lib/mail.ts)
     nameFallback: z.string().max(60).optional(), // replaces {name} when there is no guest (generic link/image)
     recipient: z.string().max(60).optional(), // who the envelope is for, as written on it; a guest's own link says their name instead
@@ -325,6 +339,11 @@ export type Draft = {
   twin?: string;
   /** Published while an RSVP with no contact was still hidden: updating turns its buttons on. */
   rsvpNew?: boolean;
+  /**
+   * What a choice had when another was picked (a photo, a drawing, a sticker), so picking it again finds it as it
+   * was (components/editor/spare.tsx). Only on this device: never published.
+   */
+  spare?: Record<string, unknown>;
 };
 
 /* ───────────── RSVP ───────────── */

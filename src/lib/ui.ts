@@ -61,6 +61,7 @@ const en = {
     ticket: "Ticket", emoji: "Emoji", text: "Letters", drawing: "Drawing", photo: "Photo", changePhoto: "Change photo", drawHere: "Draw here", clear: "Clear drawing",
     vinyl: "Vinyl", holo: "Holo", metal: "Metal", wax: "Wax", material: "Material", color: "Colour", own: "The style's own", none: "No seal",
     zip: "Zip", ribbon: "Ribbon", satin: "Satin", velvet: "Velvet", ribbed: "Ribbed", twine: "Twine", lining: "Lining", plain: "Plain", pattern: "Pattern", opening: "Opening", confetti: "Confetti", scratch: "Scratch-off", classic: "Classic",
+    draw: "Draw", postmark: "Postmark", date: "Date", keep: "Also on the letter", postmarkText: "Postmark words",
   },
   linkOnly: "link only",
   turnOver: "Flip",
