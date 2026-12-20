@@ -17,16 +17,21 @@ test("nothing says tap: the envelope invites it, by pointer and by keyboard", as
   const { id } = await publish(page, { ...party(), closure: { type: "none" } });
   await page.goto(`/c/${id}`);
   await expect(sealed(page)).toHaveCSS("cursor", "pointer");
-  // after a pause it tilts up, and stays so
-  const lean = () => sealed(page).locator("[data-tilt]").evaluate((e) => Math.abs(new DOMMatrix(getComputedStyle(e).transform).b));
-  await expect.poll(lean, { timeout: 5000 }).toBeGreaterThan(0.02);
+  // it lies still: nothing moves as it appears, nor under the pointer
+  const moving = () => sealed(page).evaluate((e) => e.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length);
+  await page.waitForTimeout(2500);
+  expect(await moving()).toBe(0);
+  const box = (await sealed(page).boundingBox())!;
+  await sealed(page).hover();
+  await page.waitForTimeout(400);
+  expect(await sealed(page).boundingBox()).toEqual(box);
   await sealed(page).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: /^Abrir/ })).toBeFocused();
   expect(await page.locator("body").innerText()).not.toMatch(HINTS);
-  // turned over, with nothing to close it, its flap lifts (what a closure does is in closure.spec.ts)
+  // turned over with the keyboard, with nothing to close it, its flap lifts a little (what a closure does is in closure.spec.ts)
   const ajar = () => page.locator("[data-env-hinge]").evaluate((e) => Math.abs(new DOMMatrix(getComputedStyle(e).transform).m23));
-  await expect.poll(ajar, { timeout: 5000 }).toBeGreaterThan(0.5);
+  await expect.poll(ajar, { timeout: 5000 }).toBeGreaterThan(0.2);
   await page.keyboard.press("Enter");
   await expect(page.locator("main.reveal > [inert]")).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -36,11 +41,10 @@ test("with reduced motion the same signs are there, still", async ({ page }) => 
   await page.emulateMedia({ reducedMotion: "reduce" });
   const { id } = await publish(page, party());
   await page.goto(`/c/${id}`);
-  const at = () => sealed(page).locator("[data-tilt]").evaluate((e) => getComputedStyle(e).transform);
-  await expect.poll(at).toContain("matrix(0.99"); // tilted from the start
+  const at = () => sealed(page).boundingBox();
   const was = await at();
   await page.waitForTimeout(2500);
-  expect(await at()).toBe(was);
+  expect(await at()).toEqual(was);
   await openEnvelope(page);
 });
 
@@ -159,7 +163,7 @@ test("a dark envelope and its letter have a lit edge, and a link's preview says 
   await expect(page.locator("meta[property='og:description']")).toHaveAttribute("content", "✉ Para: todos");
   const at = (sel: string) => page.locator(sel).first().evaluate((e) => getComputedStyle(e).boxShadow);
   const hex = (shadow: string) => "#" + shadow.match(/rgb\((\d+), (\d+), (\d+)\) 0px 0px 0px 1px(?! inset)/)!.slice(1).map((n) => Number(n).toString(16).padStart(2, "0")).join("");
-  expect(hex(await at("[data-tilt] [data-face]"))).toBe(rim.envelope);
+  expect(hex(await at("main.reveal [data-face]"))).toBe(rim.envelope);
   await openEnvelope(page);
   expect(hex(await at("main.reveal .print-card"))).toBe(rim.letter);
 });

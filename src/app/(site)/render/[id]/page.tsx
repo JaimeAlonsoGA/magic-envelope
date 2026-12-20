@@ -7,7 +7,7 @@ import { exportMat } from "@/lib/styles";
 import { SITE_URL } from "@/lib/site";
 import { loadPublished } from "@/lib/store.server";
 
-const drawnStamp = (card: Parameters<typeof envelopeOf>[0]) => { const s = envelopeOf(card).slots["front-tr"]; return s?.kind === "stamp" && !!s.face; };
+const drawnStamp = (card: Parameters<typeof envelopeOf>[0]) => { const s = envelopeOf(card).slots["front-tr"]; return s?.kind === "stamp" && !!s.face && !!s.keep; };
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 

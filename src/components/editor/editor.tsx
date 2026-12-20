@@ -30,6 +30,7 @@ import { AddPanel } from "./add-panel";
 import { BlockEditor } from "./block-editor";
 import { ClosureButton } from "./closure-editor";
 import { EnvelopeCanvas, EnvelopeTargetEditor, type EnvTarget } from "./envelope-editor";
+import { SpareProvider } from "./spare";
 import { StylePanel } from "./style-panel";
 import { useHistory } from "./use-history";
 
@@ -205,6 +206,7 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
   const outside = (e: MouseEvent) => { if (e.target === e.currentTarget) close(); };
 
   return (
+    <SpareProvider id={id} spare={draft.spare}>
     <div ref={root} className="flex min-h-dvh flex-col font-hand" onFocusCapture={(e) => { if (!e.target.closest("[data-panel]")) from.current = e.target; }}>
       <header className={`no-print sticky top-0 z-20 flex flex-wrap items-center gap-2 bg-bg/90 px-3 pb-2 pt-[max(.5rem,env(safe-area-inset-top))] backdrop-blur ${wide ? "px-4" : "sm:grid sm:grid-cols-[1fr_auto_1fr]"}`}>
         {/* the page's name for a screen reader: what is being done, and to which invitation */}
@@ -290,6 +292,7 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
         </>
       )}
     </div>
+    </SpareProvider>
   );
 }
 
