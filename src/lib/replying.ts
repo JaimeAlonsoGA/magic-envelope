@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { ReplyLetter } from "./model";
+import type { CoverId } from "./reply";
 import type { StyleId } from "./styles";
 
 /**
  * What this browser keeps of answering a letter: the draft, until it's sent, and the token that opens the exchange.
  * The token is the only way back to it: the link alone shows nothing (lib/replies.server.ts).
  */
-export type Draft = { text: string; name: string; style?: StyleId };
+export type Draft = { text: string; name: string; style?: StyleId; cover?: CoverId };
 type Kept = { token: string; /** Letters already in the exchange, as far as this browser knows. */ n: number; draft?: Draft };
 export type Link = { id: string; g?: string };
 
@@ -43,17 +44,20 @@ export const keepAnswer = (thread: string, d: Draft | null) => keep(answerKey(th
 
 export type SendError = "failed" | "rate" | "full" | "closed" | "turn" | "gone";
 export type SendResult = "ok" | SendError;
+/** Once it went: whether we emailed them, and a link that opens it for them, to send some other way. */
+export type Sent = { notified?: "email" | null; link?: string };
 const KNOWN: SendError[] = ["rate", "full", "closed", "turn", "gone"];
-export async function post(url: string, body: object, headers: Record<string, string> = {}): Promise<SendResult> {
+export async function postWith(url: string, body: object, headers: Record<string, string> = {}): Promise<[SendResult, Sent]> {
   try {
     const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
-    if (r.ok) return "ok";
-    const { error } = (await r.json().catch(() => ({}))) as { error?: SendError };
-    return error && KNOWN.includes(error) ? error : "failed";
+    const got = (await r.json().catch(() => ({}))) as Sent & { error?: SendError };
+    if (r.ok) return ["ok", { notified: got.notified, link: got.link }];
+    return [got.error && KNOWN.includes(got.error) ? got.error : "failed", {}];
   } catch {
-    return "failed";
+    return ["failed", {}];
   }
 }
+export const post = async (url: string, body: object, headers: Record<string, string> = {}) => (await postWith(url, body, headers))[0];
 /** The personal links of this letter used in this browser. If its owner stopped one, the link for everybody doesn't get around it. */
 export function linksHere({ id, g }: Link): { also?: string[] } {
   if (g) return {};
@@ -66,11 +70,51 @@ export function linksHere({ id, g }: Link): { also?: string[] } {
   } catch { /* private mode */ }
   return also.size ? { also: [...also].slice(0, 20) } : {};
 }
-export async function sendReply(link: Link, d: Draft): Promise<SendResult> {
-  const { token, n } = keptFor(link);
-  const r = await post("/api/reply", { ...link, ...linksHere(link), token, n, ...d });
-  if (r === "ok") keepFor(link, { n: n + 1, draft: undefined });
-  return r;
+export async function sendReply(link: Link, d: Draft): Promise<[SendResult, Sent]> {
+  const { token, n } = keptFor(link), k = byKey(link);
+  // opened from a notice on this device: the key writes, where this browser has no exchange of its own
+  if (k) {
+    const out = await postWith("/api/reply", { ...link, k, n: keyed.get(link.id) ?? 0, ...d });
+    if (out[0] === "ok") keepFor(link, { draft: undefined });
+    return out;
+  }
+  const out = await postWith("/api/reply", { ...link, ...linksHere(link), token, n, ...d });
+  if (out[0] === "ok") keepFor(link, { n: n + 1, draft: undefined });
+  return out;
+}
+
+/* ───────────── A key from a notice ─────────────
+ * `/c/<id>/answer#k=…`: it opens one exchange on any device. Kept by letter, so the letter's own page finds it too.
+ */
+const KEY_RE = /^r[0-9a-f]{20}\.[A-Za-z0-9_-]{32}$/;
+const keyKey = (id: string) => `me:reply-key:${id}`;
+/** The key in this page's address, taken out of it at once so it isn't left in the history. */
+export function keyFromHash(id: string): string | null {
+  const k = new URLSearchParams(location.hash.slice(1)).get("k");
+  if (!k || !KEY_RE.test(k)) return keyFor(id);
+  keep(keyKey(id), k);
+  history.replaceState(history.state, "", location.pathname + location.search);
+  return k;
+}
+export const keyFor = (id: string) => { const k = recall<string>(keyKey(id)); return k && KEY_RE.test(k) ? k : null; };
+export const forgetKey = (id: string) => keep(keyKey(id), null);
+/** How many letters the exchange a key opened had, as last read. */
+const keyed = new Map<string, number>();
+/** This browser writes with the key: it has no exchange of its own on this letter. */
+const byKey = (link: Link) => (keptFor(link).n ? null : keyFor(link.id));
+/** What a key opens: its letters, whose side it is, and whether it writes. */
+export type Keyed = { letters: ReplyLetter[]; me: "guest" | "host"; write: boolean; thread?: string };
+export async function readKeyed(id: string, k: string): Promise<Keyed | null | undefined> {
+  const r = await fetch(`/api/reply?id=${id}`, { headers: { "x-reply-key": k }, cache: "no-store" }).catch(() => null);
+  if (r?.status === 404) return null;
+  return r?.ok ? ((await r.json()) as Keyed) : undefined;
+}
+
+/** The guest leaves an address to hear back. */
+export async function askToHear(link: Link, email: string): Promise<boolean> {
+  const k = byKey(link);
+  const r = await fetch(`/api/reply?id=${link.id}`, { method: "PATCH", headers: { "content-type": "application/json", ...(k ? { "x-reply-key": k } : { "x-reply-token": keptFor(link).token }) }, body: JSON.stringify({ email }) }).catch(() => null);
+  return !!r?.ok;
 }
 
 /** This browser's exchange over a letter, read when there is one. `null`: nothing was sent from here, or it's gone. */
@@ -79,7 +123,13 @@ export function useExchange(link: Link | undefined) {
   const id = link?.id, g = link?.g;
   const load = useCallback(async () => {
     if (!id) return setLetters(null);
-    const k = keptFor({ id, g });
+    const k = keptFor({ id, g }), key = k.n ? null : keyFor(id);
+    if (key) {
+      const got = await readKeyed(id, key);
+      if (got?.me === "guest") { keyed.set(id, got.letters.length); return setLetters(got.letters); }
+      if (got === null) forgetKey(id); // deleted, or not this side's
+      return setLetters(got === undefined ? [] : null);
+    }
     if (!k.n) return setLetters(null);
     const r = await fetch(`/api/reply?id=${id}`, { headers: { "x-reply-token": k.token }, cache: "no-store" }).catch(() => null);
     if (r?.ok) {

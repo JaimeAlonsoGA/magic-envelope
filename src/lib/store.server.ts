@@ -529,7 +529,8 @@ export async function saveCard(id: string, card: Card, proof: Proof, guests: Pub
   return null; // deleted, or its key turned off, meanwhile
 }
 
-const imageType = (name: string) => (name.endsWith(".jpg") ? "image/jpeg" : `image/${name.split(".").pop()}`);
+const VIDEO_TYPE: Record<string, string> = { mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime" };
+const imageType = (name: string) => (name.endsWith(".jpg") ? "image/jpeg" : VIDEO_TYPE[name.split(".").pop()!] ?? `image/${name.split(".").pop()}`);
 
 async function writeImage(name: string, data: Uint8Array | Blob, contentType: string, overwrite = false) {
   if (useBlob) {

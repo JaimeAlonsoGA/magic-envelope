@@ -12,7 +12,7 @@ import { useFlash, useHydrated, usePageMeta } from "@/lib/hooks";
 import { useLang } from "@/lib/locale";
 import { SHARED_LINK, type ReplyLetter } from "@/lib/model";
 import { signedBy } from "@/lib/reply";
-import { answerDraft, keepAnswer, post, sawLetter } from "@/lib/replying";
+import { answerDraft, keepAnswer, postWith, sawLetter } from "@/lib/replying";
 import { REPLY_TEXT } from "@/lib/ui-reply";
 
 type Data = { guestId: string | null; letters: ReplyLetter[] };
@@ -56,13 +56,15 @@ export default function ReplyPage({ params }: PageProps<"/edit/[id]/reply/[reply
     if (!armed) return arm();
     if (await call(at, "DELETE")) { keepAnswer(reply, null); router.replace(back); } else setSaid("failed");
   };
-  const guest = data.guestId ? draft.guests?.find((g) => g.id === data.guestId)?.name.trim() : undefined;
+  const listed = data.guestId ? draft.guests?.find((g) => g.id === data.guestId) : undefined, guest = listed?.name.trim();
+  // they hear of it where the host has them: by email, from us; in a chat, from the host, with a link that opens it
+  const email = listed?.email?.trim() || undefined, phone = listed?.phone?.trim() || undefined;
   return (
     <div lang={lang}>
       <Exchange letters={data.letters} me="host" lang={lang} back={back} backLabel={t.toInvite} canWrite
         draft={() => answerDraft(reply) ?? { text: "", name: signedBy(draft.card) }} onKeep={(d) => keepAnswer(reply, d)}
-        onSend={async (d) => { const r = await post(at, { ...d, n: data.letters.length }, { "x-edit-key": key }); if (r === "ok") keepAnswer(reply, null); return r; }}
-        onSent={() => void load()}
+        onSend={async (d) => { const r = await postWith(at, { ...d, n: data.letters.length, ...(email ? { email } : {}), ...(phone ? { link: true } : {}) }, { "x-edit-key": key }); if (r[0] === "ok") keepAnswer(reply, null); return r; }}
+        onSent={() => void load()} chat={phone}
         more={<>
           <p className="font-hand text-base">{data.guestId ? guest && t.throughLink(guest) : t.throughShared}</p>
           <Expand className="flex flex-col items-center font-hand" bodyClass="flex flex-col items-center" buttonClass="hover:!text-current">

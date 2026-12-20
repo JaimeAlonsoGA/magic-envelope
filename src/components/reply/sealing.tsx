@@ -6,6 +6,7 @@ import type { Card } from "@/lib/model";
 import { CardView } from "../card/card-view";
 import { playOpening } from "../card/reveal";
 import { EnvelopeBack, LAYER } from "../craft";
+import { useDrawn } from "../closure/use-drawn";
 
 /** Plays an opening on from where it is, forwards. */
 const forwards = (list: Animation[]) => { for (const a of list) { a.playbackRate = 1.25; a.play(); } return Promise.all(list.map((a) => a.finished)); };
@@ -19,6 +20,7 @@ export function Sealing({ card, away, reopen = false, onOpened, children }: { ca
   const envelope = useRef<HTMLDivElement>(null), sheet = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null);
   const anims = useRef<Animation[]>([]);
   const [closed, setClosed] = useState(false);
+  const env = useDrawn(envelopeOf(card)); // with the picture of what closes it
   useLayoutEffect(() => {
     const paper = sheet.current!.querySelector<HTMLElement>(".print-card")!;
     let on = true;
@@ -45,7 +47,7 @@ export function Sealing({ card, away, reopen = false, onOpened, children }: { ca
   return (
     <div className="relative h-dvh overflow-hidden">
       <div ref={box} className="absolute inset-0 flex items-center justify-center px-6 pb-32">
-        <div className="w-[min(100%,32rem,56dvh)]" data-envelope={reopen ? "opening" : closed ? "closed" : "closing"}><EnvelopeBack ref={envelope} env={envelopeOf(card)} opener /></div>
+        <div className="w-[min(100%,32rem,56dvh)]" data-envelope={reopen ? "opening" : closed ? "closed" : "closing"}><EnvelopeBack ref={envelope} env={env} opener /></div>
       </div>
       <div ref={sheet} aria-hidden inert className={`relative px-3 pt-20 sm:px-6 ${closed && !reopen ? "invisible" : ""}`} style={{ zIndex: LAYER.letter }}>
         <CardView card={card} shareUrl="" style={cardStyle(card)} />

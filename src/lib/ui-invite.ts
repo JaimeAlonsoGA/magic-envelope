@@ -60,7 +60,7 @@ const en = {
   blocked: "We've stopped your emails because someone reported them. Your links still work.",
   failed: (names: string) => `It didn't go out to: ${names}.`, retry: "Try again",
   remind: (n: number) => (n === 1 ? "Remind the one who hasn't answered" : `Remind the ${n} who haven't answered`),
-  private: "Phones stay on this device. To send an email, the address goes through our server, which doesn't keep it, and Resend, which delivers it and keeps it for 30 days.",
+  private: "Phones stay on this device. To send an email, the address goes through our server, which doesn't keep it, and our email delivery provider, which delivers it and keeps it for 30 days.",
 };
 export type InviteText = typeof en;
 
@@ -123,7 +123,7 @@ const es: InviteText = {
   blocked: "Hemos parado tus emails porque alguien los ha denunciado. Tus enlaces siguen funcionando.",
   failed: (names) => `No ha salido para: ${names}.`, retry: "Intentar otra vez",
   remind: (n) => (n === 1 ? "Recordárselo a quien no ha respondido" : `Recordárselo a los ${n} que no han respondido`),
-  private: "Los teléfonos se quedan en este dispositivo. Para enviar un email, la dirección pasa por nuestro servidor, que no la guarda, y por Resend, que lo entrega y la guarda 30 días.",
+  private: "Los teléfonos se quedan en este dispositivo. Para enviar un email, la dirección pasa por nuestro servidor, que no la guarda, y por nuestro proveedor de envío, que lo entrega y la guarda 30 días.",
 };
 
 const fr: InviteText = {
@@ -185,7 +185,7 @@ const fr: InviteText = {
   blocked: "Nous avons arrêté vos e-mails parce qu'ils ont été signalés. Vos liens fonctionnent toujours.",
   failed: (names) => `Pas envoyé à : ${names}.`, retry: "Réessayer",
   remind: (n) => (n === 1 ? "Relancer la personne qui n'a pas répondu" : `Relancer les ${n} qui n'ont pas répondu`),
-  private: "Les téléphones restent sur cet appareil. Pour envoyer un e-mail, l'adresse passe par notre serveur, qui ne la garde pas, et par Resend, qui le distribue et la garde 30 jours.",
+  private: "Les téléphones restent sur cet appareil. Pour envoyer un e-mail, l'adresse passe par notre serveur, qui ne la garde pas, et par notre prestataire d'envoi, qui le distribue et la garde 30 jours.",
 };
 
 const pt: InviteText = {
@@ -247,7 +247,7 @@ const pt: InviteText = {
   blocked: "Paramos seus e-mails porque alguém os denunciou. Seus links continuam funcionando.",
   failed: (names) => `Não saiu para: ${names}.`, retry: "Tentar de novo",
   remind: (n) => (n === 1 ? "Lembrar quem não respondeu" : `Lembrar os ${n} que não responderam`),
-  private: "Os telefones ficam neste aparelho. Para enviar um e-mail, o endereço passa pelo nosso servidor, que não o guarda, e pelo Resend, que faz a entrega e o guarda por 30 dias.",
+  private: "Os telefones ficam neste aparelho. Para enviar um e-mail, o endereço passa pelo nosso servidor, que não o guarda, e pelo nosso provedor de envio, que faz a entrega e o guarda por 30 dias.",
 };
 
 const it: InviteText = {
@@ -309,7 +309,7 @@ const it: InviteText = {
   blocked: "Abbiamo fermato le tue email perché qualcuno le ha segnalate. I tuoi link funzionano ancora.",
   failed: (names) => `Non è partita per: ${names}.`, retry: "Riprova",
   remind: (n) => (n === 1 ? "Ricordalo a chi non ha risposto" : `Ricordalo ai ${n} che non hanno risposto`),
-  private: "I telefoni restano su questo dispositivo. Per inviare un'email, l'indirizzo passa dal nostro server, che non lo conserva, e da Resend, che la consegna e lo conserva per 30 giorni.",
+  private: "I telefoni restano su questo dispositivo. Per inviare un'email, l'indirizzo passa dal nostro server, che non lo conserva, e dal nostro fornitore di invio, che la consegna e lo conserva per 30 giorni.",
 };
 
 const de: InviteText = {
@@ -371,7 +371,7 @@ const de: InviteText = {
   blocked: "Wir haben deine E-Mails gestoppt, weil sie gemeldet wurden. Deine Links funktionieren weiter.",
   failed: (names) => `Nicht gesendet an: ${names}.`, retry: "Noch einmal versuchen",
   remind: (n) => (n === 1 ? "Die Person erinnern, die nicht geantwortet hat" : `Die ${n} erinnern, die nicht geantwortet haben`),
-  private: "Telefonnummern bleiben auf diesem Gerät. Für eine E-Mail geht die Adresse über unseren Server, der sie nicht speichert, und über Resend, das sie zustellt und die Adresse 30 Tage speichert.",
+  private: "Telefonnummern bleiben auf diesem Gerät. Für eine E-Mail geht die Adresse über unseren Server, der sie nicht speichert, und über unseren Versanddienst, der sie zustellt und die Adresse 30 Tage speichert.",
 };
 
 export const INVITE_TEXT: Record<Lang, InviteText> = { en, es, fr, pt, it, de };

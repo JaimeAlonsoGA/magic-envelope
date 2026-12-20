@@ -84,8 +84,8 @@ export function codeEmail({ code, lang, stop, purpose }: { code: string; lang: L
 }
 
 /** "You have a letter": only our words and what the owner called theirs. */
-export function noticeEmail({ title, lang, link, stop }: { title: string; lang: Lang; link: string; stop: string }): Out {
-  const t = EMAIL_TEXT[lang], about = t.notice.about(plain(title, 80));
+export function noticeEmail({ title, lang, link, stop, to = "owner" }: { title: string; lang: Lang; link: string; stop: string; to?: "owner" | "guest" }): Out {
+  const t = { ...EMAIL_TEXT[lang], notice: to === "guest" ? EMAIL_TEXT[lang].answered : EMAIL_TEXT[lang].notice }, about = t.notice.about(plain(title, 80));
   const body = `
 <tr><td class="pad" align="center" bgcolor="#ffffff" style="background:#ffffff;border-radius:14px;padding:32px 36px;color:#1e1e1e">
 <h1 style="margin:0 0 10px;font:bold 22px/1.3 ${SANS};color:#1e1e1e">${esc(t.notice.title)}</h1>

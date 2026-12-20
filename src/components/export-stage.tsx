@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { closing } from "@/lib/closure/look";
 import { cardStyle, envelopeOf } from "@/lib/envelope";
 import type { Card } from "@/lib/model";
-import { exportMat, FONTS, type FontId } from "@/lib/styles";
+import { exportMat, FONTS, handOf, type FontId } from "@/lib/styles";
 import { CardView } from "./card/card-view";
 import { Keepsake, keeps } from "./closure/keepsake";
 
@@ -37,7 +37,7 @@ const frame = () => new Promise((r) => requestAnimationFrame(() => r(null)));
  * variables, so we resolve the style's faces ourselves and let it embed those. Cached per font set.
  */
 const fontCache = new Map<string, Promise<string>>();
-const facesOf = (card: Card) => { const s = cardStyle(card); return [...new Set<FontId>([s.head, s.body, s.sign])].sort(); };
+const facesOf = (card: Card) => { const s = cardStyle(card); return [...new Set<FontId>([s.head, s.body, s.sign, ...(card.blocks.some((b) => b.type === "signature" && b.hand) ? [handOf(s.id)] : [])])].sort(); };
 function fontsFor(card: Card) {
   const ids = facesOf(card);
   const key = ids.join(",");

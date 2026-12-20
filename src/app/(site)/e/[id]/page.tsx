@@ -35,7 +35,12 @@ export default function ImportPage({ params }: PageProps<"/e/[id]">) {
 
   const hydrated = useHydrated(), bare = hydrated && !location.hash.slice(1);
   const here = useDrafts().find((d) => d.publishedId === id)?.id;
-  useEffect(() => { if (bare && here) router.replace(`/edit/${here}/invite`); }, [bare, here, router]);
+  // from a letter written back, opened with its key: straight to it
+  useEffect(() => {
+    if (!bare || !here) return;
+    const r = new URLSearchParams(location.search).get("r");
+    router.replace(r && /^r[0-9a-f]{20}$/.test(r) ? `/edit/${here}/reply/${r}` : `/edit/${here}/invite`);
+  }, [bare, here, router]);
 
   if (bare && !here) return <SignInFirst />;
   return (

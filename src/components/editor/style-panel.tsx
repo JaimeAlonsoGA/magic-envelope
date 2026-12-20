@@ -8,7 +8,7 @@ import { useUI } from "@/lib/locale";
 import { ENVELOPE_PAPERS } from "@/lib/mail";
 import { LANGS, type Card } from "@/lib/model";
 import { OCCASION } from "@/lib/occasions";
-import { FONTS, FONT_IDS, STYLES, type Custom, type FontId } from "@/lib/styles";
+import { FONTS, FONT_IDS, HAND_FONTS, STYLES, type Custom, type FontId } from "@/lib/styles";
 import { Expand, MoreButton } from "../expand";
 import { StylePicker } from "../style-picker";
 import { Choice } from "./field";
@@ -49,7 +49,7 @@ function FontPicker({ label, value, onChange }: { label: string; value: FontId; 
       <div role="radiogroup" aria-label={label}>
         <div className="flex flex-wrap gap-1.5">{first.map(face)}</div>
         <MoreButton open={open} onClick={() => setOpen(!open)} controls={id} className="text-base text-muted" />
-        <div id={id} className={open ? "flex flex-wrap gap-1.5" : "hidden"}>{FONT_IDS.filter((f) => !first.includes(f)).map(face)}</div>
+        <div id={id} className={open ? "flex flex-wrap gap-1.5" : "hidden"}>{FONT_IDS.filter((f) => !first.includes(f) && !HAND_FONTS.includes(f)).map(face)}</div>
       </div>
     </div>
   );
