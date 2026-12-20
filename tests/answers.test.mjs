@@ -14,6 +14,7 @@ after(() => { process.chdir(tmpdir()); rmSync(dir, { recursive: true, force: tru
 Object.assign(process.env, { DATABASE_URL: "local", EMAIL_OUTBOX: "on", EMAIL_DAILY_CAP: "1000", EMAIL_SECRET: "", ACCOUNT_SECRET: "", RESEND_API_KEY: "" });
 
 const fake = process.env.FAKE_BLOB ? (await import("./blob.mjs")).blobs : null;
+const { inDb, dbFiles } = await import("./stored.mjs");
 const next = await import("./next.mjs");
 const api = (p) => import(`../src/app/api/${p}/route.ts`);
 const [publish, reply, owner, status, v1Replies, v1Answer, mcp] = await Promise.all([
@@ -46,7 +47,7 @@ const mails = (to) => { try { return readdirSync(join(dir, ".data/outbox")).filt
 const work = async () => { for (const w of next.left.splice(0)) await (typeof w === "function" ? w() : w); };
 const keyIn = (m) => /answer#k=(r[0-9a-f]{20}\.[A-Za-z0-9_-]{32})/.exec(JSON.stringify(m))?.[1];
 const keyOf = (link) => /#k=(.+)$/.exec(link)[1];
-const stored = (p) => { if (fake) return [...fake].filter(([k]) => k.startsWith(p)).map(([, v]) => Buffer.from(v.body).toString()); try { return readdirSync(join(dir, ".data", p)).map((f) => readFileSync(join(dir, ".data", p, f), "utf8")); } catch { return []; } };
+const stored = async (p) => { if (inDb && p !== "outbox") return (await dbFiles(p)).map((f) => f.text); if (fake) return [...fake].filter(([k]) => k.startsWith(p)).map(([, v]) => Buffer.from(v.body).toString()); try { return readdirSync(join(dir, ".data", p)).map((f) => readFileSync(join(dir, ".data", p, f), "utf8")); } catch { return []; } };
 
 test("the owner answers: the guest is emailed at the address in the list, once an hour, and the key opens and answers it anywhere", async () => {
   const p = await pub(), t = token(), email = `ana${++n}@example.com`;
@@ -88,7 +89,7 @@ test("keys: one exchange, one letter, the right side; wrong ones say nothing; fe
   assert.equal((await read(other.id, { "x-reply-key": k })).status, 404, "a key is good for one letter");
   assert.equal((await read(p.id, { "x-reply-key": k, "x-reply-token": t })).status, 404, "one or the other");
   // only hashes at rest
-  assert.equal(stored("replies").join("").includes(k.slice(22)), false);
+  assert.equal((await stored("replies")).join("").includes(k.slice(22)), false);
   // newest few: the first stops working
   for (let i = 0; i < 6; i++) await (await answer(p.id, p.key, th.id, { n: 1, link: true })).json().catch(() => null);
   await write(p.id, { token: t }, { n: 2, text: "otra" });
@@ -102,7 +103,7 @@ test("the guest leaves an address to hear back: kept sealed, used once the owner
   assert.equal((await ask(p.id, { "x-reply-token": t }, "not an address")).status, 400);
   assert.equal((await ask(p.id, { "x-reply-token": token() }, email)).status, 404);
   assert.equal((await ask(p.id, { "x-reply-token": t }, email)).status, 204);
-  assert.equal(stored("replies").join("").includes(email), false, "sealed");
+  assert.equal((await stored("replies")).join("").includes(email), false, "sealed");
   const [th] = await threads(p.id, p.key);
   // an address the host sends for somebody on the shared link isn't used: it's not theirs to say
   const r = await (await answer(p.id, p.key, th.id, { email: `else${n}@example.com` })).json();
@@ -111,14 +112,14 @@ test("the guest leaves an address to hear back: kept sealed, used once the owner
   assert.equal(mails(`else${n}@example.com`).length, 0);
   assert.ok(keyIn(mails(email)[0]));
   assert.equal((await owner.DELETE(req("DELETE", undefined, { headers: { "x-edit-key": p.key } }), on({ id: p.id, reply: th.id }))).status, 204);
-  assert.equal(stored("replies").join("").includes("ask"), false);
+  assert.equal((await stored("replies")).join("").includes("ask"), false);
 });
 
 test("the owner hears without an account at the address they sent invitations from, with a key that only reads", async () => {
   const p = await pub(), host = `vera${++n}@example.com`;
   const sent = await sending.sendToGuests({ id: p.id, card: card(), guests, kind: "invite", ip: ip(), host: { name: "Vera", address: host }, to: [{ id: ANA, email: `ana${n}@example.com` }] });
   assert.equal(sent[ANA], "sent");
-  assert.equal(stored("mail/sent").join("").includes(host), false, "sealed");
+  assert.equal((await stored("mail/sent")).join("").includes(host), false, "sealed");
   await write(p.id, { token: token(), g: ANA }); await work();
   const [m] = mails(host);
   assert.equal(m?.subject, "Tienes una carta");

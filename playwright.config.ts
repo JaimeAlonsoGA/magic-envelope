@@ -4,7 +4,8 @@ import { CLIENT, SECRET } from "./tests/google.mjs";
 /**
  * End-to-end tests of the main journey. They run against a production build with local storage only: the
  * Blob settings are blanked, so nothing here can reach a real store whatever is in .env.local. Accounts use the
- * embedded Postgres, in .data/pg.
+ * embedded Postgres, in .data/pg. E2E_STORE=db keeps letters and pictures there too, as the site does on Vercel
+ * (lib/objects.server.ts); otherwise they are files in .data/. The server without a database always uses files.
  */
 /** E2E_REUSE=1 uses servers that are already up on this port and the two after. */
 const PORT = Number(process.env.E2E_PORT ?? 4330);
@@ -16,7 +17,7 @@ const baseURL = `http://localhost:${PORT}`;
 const google = `http://127.0.0.1:${PORT + 2}`;
 
 const env = {
-  BLOB_READ_WRITE_TOKEN: "", BLOB_STORE_ID: "",
+  BLOB_READ_WRITE_TOKEN: "", BLOB_STORE_ID: "", STORE: process.env.E2E_STORE === "db" ? "db" : "files",
   // emails are written to .data/outbox, never sent; a high cap, so the tests of one day don't use it up
   RESEND_API_KEY: "", EMAIL_OUTBOX: "on", EMAIL_DAILY_CAP: "100000",
   ACCOUNT_SECRET: "", // a made-up one, only ever used with the embedded database

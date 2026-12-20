@@ -2,21 +2,21 @@ import "server-only";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { get, put } from "@vercel/blob";
 import { nanoid } from "nanoid";
 import { Card, forGuests, PublicGuest, RSVP_ANSWERS, SHARED_LINK, type RsvpAnswer } from "./model";
 import { picturesOf } from "./pictures";
+import { objectSize, readObject, readObjectPart, storeKind, writeObject } from "./objects.server";
 import { names as listNames, read, remove as removePaths, take, update } from "./records.server";
 
 export { RSVP_ANSWERS, type RsvpAnswer };
 
 /**
  * Storage for published cards and images.
- * - With BLOB_READ_WRITE_TOKEN (or Vercel OIDC + BLOB_STORE_ID): a private Vercel Blob store.
+ * - On Vercel: the Postgres of accounts, or a private Vercel Blob store while it has a token (objects.server.ts).
  *   Cards can hold phone numbers; images are served by /api/file under unguessable names.
- * - Without it (local dev): files under .data/ served by /api/file.
+ * - Without either (local dev): files under .data/ served by /api/file.
  */
-const useBlob = !!(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
+const remote = storeKind() !== "files";
 const LOCAL = path.join(process.cwd(), ".data");
 
 /** `via`: where the letter was made (the web app, or the API / MCP an agent uses). Read by scripts/funnel.mjs. */
@@ -396,7 +396,7 @@ export async function saveRsvp(id: string, who: string | SharedGuest, answer: Rs
   if (near >= 1) return null;
   const pathname = [`${me}~${answer}`, ...(shared && (who.name || who.from) ? [Buffer.from(who.name ?? "").toString("base64url")] : []), ...(shared && who.from ? [who.from, ...(who.net ? [who.net] : [])] : [])].join("~");
   // the new answer is in before the old one goes, so a failure in between never loses it
-  if (useBlob) await put(pathname, new Date().toISOString(), { access: "private", contentType: "text/plain", addRandomSuffix: false, allowOverwrite: true });
+  if (remote) await writeObject(pathname, new Date().toISOString(), { type: "text/plain", overwrite: true });
   else {
     await mkdir(path.join(LOCAL, `rsvp/${id}`), { recursive: true });
     await writeFile(path.join(LOCAL, pathname), new Date().toISOString());
@@ -533,9 +533,9 @@ const VIDEO_TYPE: Record<string, string> = { mp4: "video/mp4", webm: "video/webm
 const imageType = (name: string) => (name.endsWith(".jpg") ? "image/jpeg" : VIDEO_TYPE[name.split(".").pop()!] ?? `image/${name.split(".").pop()}`);
 
 async function writeImage(name: string, data: Uint8Array | Blob, contentType: string, overwrite = false) {
-  if (useBlob) {
+  if (remote) {
     // one private store for everything; images are served through /api/file like in local dev
-    await put(`img/${name}`, data instanceof Blob ? data : Buffer.from(data), { access: "private", contentType, addRandomSuffix: false, allowOverwrite: overwrite });
+    await writeObject(`img/${name}`, data, { type: contentType, overwrite });
   } else {
     const file = path.join(LOCAL, "img", name);
     await mkdir(path.dirname(file), { recursive: true });
@@ -558,16 +558,32 @@ export async function saveImage(name: string, data: Uint8Array | Blob, contentTy
 
 export async function readImage(name: string): Promise<Uint8Array | null> {
   if (!/^[\w-]+\.\w+$/.test(name)) return null;
-  if (useBlob) {
-    const res = await get(`img/${name}`, { access: "private" });
-    if (!res || res.statusCode !== 200) return null;
-    return new Uint8Array(await new Response(res.stream).arrayBuffer());
+  if (remote) {
+    return (await readObject(`img/${name}`))?.bytes ?? null;
   }
   try {
     return await readFile(path.join(LOCAL, "img", name));
   } catch {
     return null;
   }
+}
+
+/**
+ * Some bytes of a picture or video, for a request of a byte range. `pick` is told its size and says which bytes it
+ * wants, first and last, or null for none. In the database only those are read.
+ */
+export async function readImagePart(name: string, pick: (size: number) => [number, number] | null): Promise<{ size: number; bytes: Uint8Array | null } | null> {
+  if (!/^[\w-]+\.\w+$/.test(name)) return null;
+  if (storeKind() === "db") {
+    const size = await objectSize(`img/${name}`);
+    if (size === null) return null;
+    const want = pick(size);
+    return { size, bytes: want && ((await readObjectPart(`img/${name}`, want[0], want[1] - want[0] + 1)) ?? new Uint8Array()) };
+  }
+  const all = await readImage(name);
+  if (!all) return null;
+  const want = pick(all.byteLength);
+  return { size: all.byteLength, bytes: want && all.slice(want[0], want[1] + 1) };
 }
 
 /* ───────────── App ratings ─────────────
@@ -585,7 +601,7 @@ const isLetterRating = (pathname: string, id: string) => letterRatingName.exec(p
 export async function saveRating(stars: number) {
   const pathname = `ratings/${stars}~${randomBytes(6).toString("hex")}`;
   const at = new Date().toISOString();
-  if (useBlob) await put(pathname, at, { access: "private", contentType: "text/plain", addRandomSuffix: false });
+  if (remote) await writeObject(pathname, at, { type: "text/plain" });
   else {
     await mkdir(path.join(LOCAL, "ratings"), { recursive: true });
     await writeFile(path.join(LOCAL, pathname), at);
@@ -599,7 +615,7 @@ export async function saveLetterRating(id: string, stars: number) {
   await removePaths(old);
   const pathname = `ratings/${stars}~L${id}`;
   const at = new Date().toISOString();
-  if (useBlob) await put(pathname, at, { access: "private", contentType: "text/plain", addRandomSuffix: false, allowOverwrite: true });
+  if (remote) await writeObject(pathname, at, { type: "text/plain", overwrite: true });
   else {
     await mkdir(path.join(LOCAL, "ratings"), { recursive: true });
     await writeFile(path.join(LOCAL, pathname), at);

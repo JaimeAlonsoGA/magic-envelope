@@ -1,22 +1,21 @@
 import "server-only";
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { del, get, list, put } from "@vercel/blob";
+import { deleteObjects, listObjects, readObject, storeKind, writeObject } from "./objects.server";
 
 /**
  * JSON records that several requests may change at once: letters, which letters use a picture, limits,
- * codes, what was sent. Same store as everything else (Vercel Blob, or .data/ without one). Every change and every removal is a
+ * codes, what was sent. Same store as everything else (objects.server.ts: Postgres or Vercel Blob, or .data/ without one). Every change and every removal is a
  * compare-and-set: if someone else wrote in between, it is worked out again from what they left.
  */
-const useBlob = !!(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
+const remote = storeKind() !== "files";
 const LOCAL = path.join(process.cwd(), ".data");
 const TRIES = 12;
 
 async function load<T>(name: string): Promise<{ data: T; etag: string } | null> {
-  if (useBlob) {
-    const r = await get(name, { access: "private", useCache: false });
-    if (!r || r.statusCode !== 200) return null;
-    return { data: JSON.parse(await new Response(r.stream).text()) as T, etag: r.blob.etag.replace(/^W\//, "") }; // a compressed answer marks it as weak
+  if (remote) {
+    const r = await readObject(name);
+    return r && { data: JSON.parse(Buffer.from(r.bytes).toString("utf8")) as T, etag: r.etag };
   }
   try {
     return { data: JSON.parse(await readFile(path.join(LOCAL, name), "utf8")) as T, etag: "" };
@@ -57,7 +56,7 @@ async function settle<T, R>(name: string, attempt: (was: { data: T; etag: string
  * Returns what was written, or null when nothing was.
  */
 export async function update<T>(name: string, change: (now: T | null) => T | null): Promise<T | null> {
-  if (!useBlob) return inTurn(name, async () => {
+  if (!remote) return inTurn(name, async () => {
     const next = change((await load<T>(name))?.data ?? null);
     if (next === null) return null;
     const file = path.join(LOCAL, name);
@@ -69,17 +68,14 @@ export async function update<T>(name: string, change: (now: T | null) => T | nul
   return settle<T, T | null>(name, async (was) => {
     const next = change(was?.data ?? null);
     if (next === null) return null;
-    await put(name, JSON.stringify(next), {
-      access: "private", contentType: "application/json", addRandomSuffix: false,
-      ...(was ? { ifMatch: was.etag, allowOverwrite: true } : { allowOverwrite: false }),
-    });
+    await writeObject(name, JSON.stringify(next), { type: "application/json", ifMatch: was?.etag });
     return next;
   });
 }
 
 /** Remove a record if `ok` with what it holds right now. Returns what was removed, or null when nothing was. */
 export async function take<T>(name: string, ok: (now: T) => boolean): Promise<T | null> {
-  if (!useBlob) return inTurn(name, async () => {
+  if (!remote) return inTurn(name, async () => {
     const was = await load<T>(name);
     if (!was || !ok(was.data)) return null;
     await rm(path.join(LOCAL, name), { force: true });
@@ -87,7 +83,7 @@ export async function take<T>(name: string, ok: (now: T) => boolean): Promise<T 
   });
   return settle<T, T | null>(name, async (was) => {
     if (!was || !ok(was.data)) return null;
-    await del(name, { ifMatch: was.etag });
+    await deleteObjects(name, { ifMatch: was.etag });
     return was.data;
   });
 }
@@ -95,21 +91,12 @@ export async function take<T>(name: string, ok: (now: T) => boolean): Promise<T 
 /** For what nobody changes: files written once, or whose owner is already gone. Anything else is `take`n. */
 export async function remove(names: string[]) {
   if (!names.length) return;
-  if (useBlob) for (let i = 0; i < names.length; i += 500) await del(names.slice(i, i + 500));
+  if (remote) await deleteObjects(names);
   else await Promise.all(names.map((n) => rm(path.join(LOCAL, n), { force: true })));
 }
 
 export async function names(prefix: string): Promise<{ name: string; at: number }[]> {
-  if (useBlob) {
-    const out: { name: string; at: number }[] = [];
-    let cursor: string | undefined;
-    do {
-      const page = await list({ prefix, cursor, limit: 1000 });
-      out.push(...page.blobs.map((b) => ({ name: b.pathname, at: b.uploadedAt.getTime() })));
-      cursor = page.hasMore ? page.cursor : undefined;
-    } while (cursor);
-    return out;
-  }
+  if (remote) return listObjects(prefix);
   const files = await readdir(path.join(LOCAL, prefix)).catch(() => [] as string[]);
   // a file can go between listing the folder and looking at it
   const found = await Promise.all(files.map(async (f) => ({ name: `${prefix}${f}`, at: (await stat(path.join(LOCAL, prefix, f)).catch(() => null))?.mtimeMs })));

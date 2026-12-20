@@ -4,25 +4,15 @@
 // and it counts outcomes, not clicks. Nothing personal is printed.
 //
 //   vercel env pull .env.production.local --environment=production
-//   node --env-file=.env.production.local scripts/funnel.mjs [weeks=8]
-import { get, list } from "@vercel/blob";
-
+//   node --env-file=.env.production.local --import ./scripts/ts.mjs scripts/funnel.mjs [weeks=8]
 const WEEKS = Number(process.argv[2] ?? 8);
-if (!process.env.BLOB_READ_WRITE_TOKEN) {
-  console.error("BLOB_READ_WRITE_TOKEN is missing: run with --env-file (see the top of this file).");
+if (!process.env.BLOB_READ_WRITE_TOKEN && !/^(postgres(ql)?:|local$)/.test(process.env.DATABASE_URL ?? "")) {
+  console.error("DATABASE_URL is missing: run with --env-file (see the top of this file).");
   process.exit(1);
 }
-
-async function paths(prefix) {
-  const out = [];
-  let cursor;
-  do {
-    const page = await list({ prefix, cursor, limit: 1000 });
-    out.push(...page.blobs);
-    cursor = page.hasMore ? page.cursor : undefined;
-  } while (cursor);
-  return out;
-}
+process.env.STORE ||= "db"; // the store of the site: Postgres, or Vercel Blob while it has a token
+const { listObjects, readObject } = await import("../src/lib/objects.server.ts");
+const paths = async (prefix) => (await listObjects(prefix)).map((o) => ({ pathname: o.name, uploadedAt: new Date(o.at) }));
 
 /** Monday of the week, as 2026-11-09. */
 const week = (t) => {
@@ -43,9 +33,9 @@ const cards = (await paths("cards/")).filter((b) => b.uploadedAt.getTime() >= si
 // a card's own createdAt and via; a few at a time
 for (let i = 0; i < cards.length; i += 8) {
   await Promise.all(cards.slice(i, i + 8).map(async (b) => {
-    const res = await get(b.pathname, { access: "private", useCache: false }).catch(() => null);
-    if (!res?.stream) return;
-    const c = JSON.parse(await new Response(res.stream).text());
+    const res = await readObject(b.pathname).catch(() => null);
+    if (!res) return;
+    const c = JSON.parse(Buffer.from(res.bytes).toString());
     if ((c.createdAt ?? 0) < since) return;
     const r = row(c.createdAt);
     r[c.via ?? "older"]++; // "older": published before the store recorded where from

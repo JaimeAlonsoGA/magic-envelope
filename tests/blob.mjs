@@ -33,5 +33,5 @@ export async function del(names, { ifMatch } = {}) {
 }
 export async function list({ prefix }) {
   await wait();
-  return { hasMore: false, blobs: [...blobs].filter(([n]) => n.startsWith(prefix)).map(([pathname, b]) => ({ pathname, uploadedAt: b.at })) };
+  return { hasMore: false, blobs: [...blobs].filter(([n]) => n.startsWith(prefix ?? "")).map(([pathname, b]) => ({ pathname, uploadedAt: b.at })) };
 }

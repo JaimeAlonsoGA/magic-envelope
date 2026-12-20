@@ -13,6 +13,7 @@ after(() => { process.chdir(tmpdir()); rmSync(dir, { recursive: true, force: tru
 Object.assign(process.env, { DATABASE_URL: "local", EMAIL_OUTBOX: "on", EMAIL_DAILY_CAP: "1000", EMAIL_SECRET: "", ACCOUNT_SECRET: "", RESEND_API_KEY: "" });
 
 const fake = process.env.FAKE_BLOB ? await import("./blob.mjs") : null;
+const { inDb, dbDown } = await import("./stored.mjs");
 const next = await import("./next.mjs");
 const api = (p) => import(`../src/app/api/${p}/route.ts`);
 const [publish, cardRoute, upload, file, code, session, account, letterRoute, lockRoute, stop, send, hostCode, confirm, report, pictures] = await Promise.all([
@@ -200,17 +201,17 @@ test("deleting one letter of an account keeps what another one, or a draft in th
 });
 
 /** Breaks the store where letters are, whichever it is. */
-const down = (on) => { if (fake) fake.broken.on = on ? (n) => n.startsWith("cards/") : null; else chmodSync(join(dir, ".data/cards"), on ? 0o555 : 0o755); };
+const down = async (on) => { if (fake) fake.broken.on = on ? (n) => n.startsWith("cards/") : null; else if (inDb) await dbDown(on ? "cards/" : null); else chmodSync(join(dir, ".data/cards"), on ? 0o555 : 0o755); };
 
 test("deleting everything with the store failing: the account closes, and the rest goes by itself", async () => {
   const email = someone("half");
   await enter(email);
   const src = await picture(), p = await pub({ card: card("x", src) });
   await save("draft00001", { card: card("x", src), publishedId: p.id }, p.key);
-  down(true);
+  await down(true);
   const r = await account.DELETE(req("DELETE"));
   assert.equal(r.status, 202);
-  down(false);
+  await down(false);
   assert.equal((await account.GET(req("GET"))).status, 401);
   // without anyone asking: first the work left after the answer, or else the next cleaning
   assert.equal(next.left.length >= 1, true);
@@ -224,10 +225,10 @@ test("the same, when that work is lost too: the hourly cleaning finishes it", as
   const p = await pub({ card: card("x") });
   await save("draft00001", { card: card("x"), publishedId: p.id }, p.key);
   const single = await pub({ card: card("alone") });
-  down(true);
+  await down(true);
   assert.equal((await account.DELETE(req("DELETE"))).status, 202);
   await assert.rejects(store.deleteCard(single.id, single.key));
-  down(false);
+  await down(false);
   next.left.length = 0;
   await (await db()).query("update account set deleting_at = now() - interval '1 hour' where deleting_at is not null");
   await later(3600_000);

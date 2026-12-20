@@ -71,7 +71,8 @@ CAP_SERVER_URL=http://192.168.1.20:3000 pnpm cap:android   # or cap:ios (opens A
 | Variable | Purpose |
 | --- | --- |
 | `AI_GATEWAY_API_KEY` | AI image generation via Vercel AI Gateway (on Vercel, OIDC works without it) |
-| `BLOB_READ_WRITE_TOKEN` | Vercel Blob store for published cards (private) and images (public) |
+| `BLOB_READ_WRITE_TOKEN` | Legacy: a Vercel Blob store for letters and pictures. Leave it empty everywhere: with it set the site uses Blob instead of Postgres, and the Hobby plan's 2,000 writes and listings a month run out (December 2026). Only `scripts/blob-to-db.mjs` needs it, once |
+| `STORE` | Optional. Where letters, answers and pictures live (`lib/objects.server.ts`). Empty: on Vercel the Postgres of `DATABASE_URL` (table `object`), on this computer files in `.data/`. `db` uses the database here too, and on Vercel even while a Blob token is still set; `files` keeps `.data/` |
 | `NEXT_PUBLIC_SITE_URL` | Canonical URL, e.g. `https://magic-envelope.com` (QR codes, OG images) |
 | `IMAGE_MODEL` | Optional override, default `bfl/flux-2-klein-4b` (cheap and fast) |
 | `RESEND_API_KEY` | Sends the emails to guests. Production only, with permission to send and nothing else |
@@ -82,7 +83,7 @@ CAP_SERVER_URL=http://192.168.1.20:3000 pnpm cap:android   # or cap:ios (opens A
 | `AI_TEXT_DAILY_CAP`, `AI_IMAGE_DAILY_CAP` | Optional, default `500` and `150`: letters written and pictures drawn by the AI in a day, for everyone together. `0` turns it off |
 | `RENDER_DAILY_CAP`, `PREVIEW_DAILY_CAP` | Optional, default `3000` and `5000`: letters drawn as images by the server, and link previews, in a day |
 | `REPORTS_TO` | Optional. Where to write when a letter, or a reply to one, is reported. Empty: nobody is told |
-| `DATABASE_URL` | Postgres for accounts (see "Saving to an email"). `local` is one embedded in the process, for development and tests. Without it there are no accounts |
+| `DATABASE_URL` | Postgres for accounts (see "Saving to an email") and, on Vercel, for letters and pictures too. Production and Preview must each have their own (a Neon branch for Preview), so a preview never writes where real letters are. `local` is one embedded in the process, for development and tests. Without it there are no accounts |
 | `ACCOUNT_SECRET` | 32 random characters or more. Encrypts guests and emails and signs sessions. **Never change or lose it**: every account and list would be lost |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional, the two together: "Continue with Google" (see "Continue with Google"). Production only |
 | `GOOGLE_TEST_URL` | An imitation of Google on this computer, for tests. Ignored on Vercel |
