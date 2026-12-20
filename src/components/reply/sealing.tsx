@@ -45,7 +45,7 @@ export function Sealing({ card, away, reopen = false, onOpened, children }: { ca
   return (
     <div className="relative h-dvh overflow-hidden">
       <div ref={box} className="absolute inset-0 flex items-center justify-center px-6 pb-32">
-        <div className="w-[min(100%,32rem,56dvh)]" data-envelope={closed ? "closed" : reopen ? "opening" : "closing"}><EnvelopeBack ref={envelope} env={envelopeOf(card)} opener /></div>
+        <div className="w-[min(100%,32rem,56dvh)]" data-envelope={reopen ? "opening" : closed ? "closed" : "closing"}><EnvelopeBack ref={envelope} env={envelopeOf(card)} opener /></div>
       </div>
       <div ref={sheet} aria-hidden inert className={`relative px-3 pt-20 sm:px-6 ${closed && !reopen ? "invisible" : ""}`} style={{ zIndex: LAYER.letter }}>
         <CardView card={card} shareUrl="" style={cardStyle(card)} />

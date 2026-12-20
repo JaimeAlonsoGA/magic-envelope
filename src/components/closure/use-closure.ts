@@ -44,9 +44,10 @@ export function useClosure(envelope: HTMLElement | null, closure: ClosureModel, 
     const now = at.current;
     if (now.off || drag.current || still()) return;
     const from = now.p, to = on ? m.rest : 0;
-    if (Math.abs(from - to) < 0.001) return;
-    // on the way open the light crosses it once
-    tween(on ? 560 : 380, (t) => show(m, from + (to - from) * (on ? 1 - (1 - t) ** 3 : t * t * (3 - 2 * t)), on ? t : now.glint));
+    if (Math.abs(from - to) < 0.001 && (on || !now.glint)) return;
+    // on the way open the light crosses it once; on the way back it goes where it was
+    const lit = now.glint;
+    tween(on ? 560 : 380, (t) => show(m, from + (to - from) * (on ? 1 - (1 - t) ** 3 : t * t * (3 - 2 * t)), on ? t : lit * (1 - t)));
   }, [show, tween]);
 
   // a pointer that came before the closure was ready

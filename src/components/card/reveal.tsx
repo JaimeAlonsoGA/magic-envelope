@@ -267,7 +267,9 @@ export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, ba
   }, [print]);
 
   /** A pointer or the keyboard on the back: what closes it starts to give, or with nothing on it the flap lifts a little; and back. */
+  const wanted = useRef(false);
   const hint = (on: boolean) => {
+    wanted.current = on;
     if (phase !== "ready") return;
     closure.hint(on);
     if (held || !envelope || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -275,6 +277,9 @@ export function Reveal({ card, guestName, shareUrl, print = false, ownerHref, ba
     if (!a) { if (on) flap.current = liftFlap(envelope); return; }
     if ((a.playbackRate > 0) !== on) a.reverse();
   };
+
+  // asked for before it was ready (turned over with the keyboard, or under the pointer): now
+  useEffect(() => { if (phase === "ready" && wanted.current) hint(true); }, [phase, held]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onShare = async () => {
     if ((await share({ title: cardTitle(card, guestName), text: cardTitle(card, guestName), url: shareUrl })) === "copied") flash();
