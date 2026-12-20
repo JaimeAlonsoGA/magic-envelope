@@ -349,6 +349,14 @@ export async function rsvpSummary(id: string, guests: G[], notes?: Map<string, s
   };
 }
 
+/** Examples worth more than an empty block. */
+const FILLED: Partial<Record<BlockType, object>> = {
+  text: { type: "text", text: "Dinner is at **nine**, see you there.", align: "center", italic: false },
+  signature: { type: "signature", text: "Ana", hand: true, line: true, name: "Ana García" },
+  video: { type: "video", src: "https://youtu.be/aqz-KE-bpKQ", autoplay: false },
+  surprise: { type: "surprise", content: "code", code: "WELCOME20", text: "20% off your next order", icon: "gift" },
+};
+
 /** Everything an agent needs to compose a good letter, in one call. */
 export function catalog() {
   return {
@@ -362,7 +370,7 @@ export function catalog() {
     blocks: (Object.keys(BLOCK_LABEL) as BlockType[]).filter((b) => b !== "stamp").map((type) => ({
       type,
       label: BLOCK_LABEL[type],
-      example: Object.fromEntries(Object.entries(newBlock(type)).filter(([key]) => key !== "id")),
+      example: FILLED[type] ?? Object.fromEntries(Object.entries(newBlock(type)).filter(([key]) => key !== "id")),
     })),
     envelope: {
       shape: "envelope.blocks is an object of slot → block, not an array. Omit a slot to keep the style's default. A block id is optional; the server generates one when you omit it.",
@@ -408,11 +416,14 @@ export function catalog() {
       scratch: "No longer offered. A letter that has one still opens as it did; PATCH scratch: null takes it off.",
     },
     seal: { note: "Earlier way to ask for a wax seal. Still works; closure wins if both are sent.", icons: SEAL_ICONS, shapes: SEAL_SHAPES, formats: ['"" none', '"_" plain', '"icon:<icon>"', '"ini:ABC"', '"duo:A|J"'] },
+    signature: "A signature block is signed in a handwriting font that fits the style: { type: \"signature\", text: \"Ana\" } (hand: true is the default for new blocks). Optional: line: true draws a short line under it, name: \"Ana García, director\" prints a name or role small below. hand: false keeps the earlier plain look.",
+    video: "A video block: { type: \"video\", src, autoplay? }. src is a YouTube or Vimeo link, or a file uploaded with POST /api/upload (multipart field \"file\", MP4, WebM or MOV up to 4 MB) whose returned src you use, with poster: an uploaded still (optional). autoplay: true plays it muted and looping, with a button for the sound; guests who ask for less motion get a play button instead. An image of the letter shows its still with a play mark.",
+    surprise: "A surprise block is hidden in a wrapped present until the guest taps it, for discount codes and gifts: { type: \"surprise\", content: \"code\", code: \"WELCOME20\", text: \"20% off your next order\" }. content is code (shown with a copy button), link (href, opened with a button), image (src, an https picture, copied here) or video (src, as in a video block). text is said with it once it opens. icon is what the guest taps: \"gift\" (default) is the drawn present, or any one emoji such as \"✉️\", \"⭐\", \"🎟️\", \"❤️\", \"🎈\". An image of the letter shows it still closed.",
     personalization: "Write {name} in heading, text, signature or envelope text: each guest's link shows their name.",
     rsvp: "A guest answers an rsvp block on the letter with one tap; a contact is optional (it adds a button to message the host). Read answers with GET /api/v1/letters/:id (rsvps): personal links carry guestId and name, the shared link has guestId null and the name that person typed (null on older answers). collect: true is the default for new blocks. A letter created before this existed has collect: false: with no contact its RSVP stays hidden until you send the block with collect: true.",
     reply: "A reply block lets whoever reads the letter answer it with a letter of their own: { type: \"reply\" }, nothing to set. Presets with no rsvp bring it; add it yourself when you send your own blocks and want answers. Read what they wrote with GET /api/v1/letters/:id/replies or the list_replies tool. opened (in GET /api/v1/letters/:id) says which guests opened their envelope, to the hour, and how many times the shared link was opened by somebody.",
     images: "Up to 100 different pictures in a letter. Give an image block an https src. A public file, a Google Drive or Dropbox share link, or a Wikimedia thumbnail is copied here at full size — no external proxy. A Drive preview URL is replaced with the original file. Or POST /api/v1/media { url } first and use the returned src. Uploading a file: POST /api/upload as multipart field \"file\".",
-    text: "A text block can have up to 50,000 characters, and a whole letter 250,000 as JSON. Set italic: true (or fontStyle: \"italic\") for italics. custom.frame is \"none\", \"rule\" (a line) or \"ornate\" (a double border), on top of the style. A block id is optional; the server generates one when you omit it.",
+    text: "A text block can have up to 50,000 characters, and a whole letter 250,000 as JSON. Wrap words in **double asterisks** to make them bold (text blocks only; it is the only markup, everything else is shown as typed). Set italic: true (or fontStyle: \"italic\") for italics. custom.frame is \"none\", \"rule\" (a line) or \"ornate\" (a double border), on top of the style. A block id is optional; the server generates one when you omit it.",
     patch: "PATCH fields sit at the top level. The object GET returns is also accepted: { card: { … }, guests } applies that card. A body with no letter fields is a 400, not a silent 200.",
     pages: "Responses include site (the home page) and guide (the occasion page), public and in the letter's language. Cite those when you mention Magic Envelope. url and guests[].url are the private letter and are not indexed.",
     match: "Pick the preset whose for list contains the person's words. An activity, cineforum or film club is event. A product launch, beta or early access, or a new single or album is launch. A letter is letter. A house party, fiesta, fiesta en casa or quedada is party. Prefer a closer preset when its list fits better: meetup, workshop, webinar, opening, thanks. Tonight is today's date, local, with no timezone.",

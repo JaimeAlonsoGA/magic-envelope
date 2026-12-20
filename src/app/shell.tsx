@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import {
   Bebas_Neue, Cinzel, Courier_Prime, Fredoka, IM_Fell_English, Inter, Kalam, MedievalSharp, Monoton, Playfair_Display, Press_Start_2P, Righteous, Space_Grotesk, VT323,
   JetBrains_Mono, Unbounded, Syne, Orbitron, Bungee, Jost, Caveat, La_Belle_Aurore, Patrick_Hand, Pinyon_Script, Cormorant_Garamond, UnifrakturCook, Pacifico, Lobster, Rye, Limelight, Creepster, Mountains_of_Christmas, Bangers, Shrikhand, Bodoni_Moda, DM_Serif_Display,
+  Mrs_Saint_Delafield, Mr_Dafoe, Homemade_Apple,
   Google_Sans,
 } from "next/font/google";
 import { NativeShell } from "@/components/native-shell";
@@ -59,8 +60,11 @@ const bangers = Bangers({ variable: "--font-bangers", weight: "400", subsets: ["
 const shrikhand = Shrikhand({ variable: "--font-shrikhand", weight: "400", subsets: ["latin"], preload: false, display: "swap" });
 const bodoni = Bodoni_Moda({ variable: "--font-bodoni", subsets: ["latin"], preload: false, display: "swap" });
 const dmserif = DM_Serif_Display({ variable: "--font-dmserif", weight: "400", subsets: ["latin"], preload: false, display: "swap" });
+const delafield = Mrs_Saint_Delafield({ variable: "--font-delafield", weight: "400", subsets: ["latin", "latin-ext"], preload: false, display: "swap" });
+const dafoe = Mr_Dafoe({ variable: "--font-dafoe", weight: "400", subsets: ["latin", "latin-ext"], preload: false, display: "swap" });
+const homemade = Homemade_Apple({ variable: "--font-homemade", weight: "400", subsets: ["latin"], preload: false, display: "swap" });
 const fontVars = [kalam, medieval, fell, playfair, inter, grotesk, monoton, righteous, pixel, vt323, cinzel, fredoka, courier, bebas,
-  mono, unbounded, syne, orbitron, bungee, jost, caveat, aurore, patrick, pinyon, cormorant, fraktur, pacifico, lobster, rye, limelight, creepster, xmas, bangers, shrikhand, bodoni, dmserif, google].map((f) => f.variable).join(" ");
+  mono, unbounded, syne, orbitron, bungee, jost, caveat, aurore, patrick, pinyon, cormorant, fraktur, pacifico, lobster, rye, limelight, creepster, xmas, bangers, shrikhand, bodoni, dmserif, delafield, dafoe, homemade, google].map((f) => f.variable).join(" ");
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

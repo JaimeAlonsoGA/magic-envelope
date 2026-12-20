@@ -65,6 +65,22 @@ function Drawing({ type, s }: { type: BlockType; s: Resolved }) {
     case "music": return <span className="flex w-4/5 items-center gap-2"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-[4px]" style={{ background: tint(22) }}><Music size={17} color={accent} /></span><span className="flex flex-1 flex-col gap-1.5"><Line w="90%" /><Line w="60%" strong /></span></span>;
     case "link": return <span className={`flex h-7 w-4/5 items-center justify-center gap-1.5 ${SHAPE[s.shape].action} pointer-events-none !shadow-none`}><Link2 size={15} className="shrink-0" /><Line w="45%" /></span>;
     case "qr": return <svg viewBox="0 0 7 7" className="h-9 w-9" shapeRendering="crispEdges">{QR.flatMap((r, y) => [...r].map((on, x) => on === "1" && <rect key={`${x}${y}`} x={x} y={y} width="1" height="1" fill="currentColor" />))}</svg>;
+    case "video":
+      return (
+        <span className="grid h-9 w-14 place-items-center rounded-[4px]" style={{ background: tint(22) }}>
+          <span className="grid h-5 w-5 place-items-center rounded-full" style={{ background: accent }}>
+            <svg viewBox="0 0 10 10" className="ml-[1px] h-2.5 w-2.5"><path d="M2 1 9 5 2 9Z" fill={s.onAccent} /></svg>
+          </span>
+        </span>
+      );
+    case "surprise":
+      return (
+        <svg viewBox="0 0 120 100" className="h-10 w-12" aria-hidden>
+          <rect x="12" y="42" width="96" height="54" rx="4" fill={accent} /><rect x="53" y="42" width="14" height="54" fill={s.paper} />
+          <rect x="6" y="28" width="108" height="18" rx="4" fill={accent} /><rect x="53" y="28" width="14" height="18" fill={s.paper} />
+          <path d="M60 28C50 10 32 12 36 22c3 7 16 7 24 6ZM60 28C70 10 88 12 84 22c-3 7-16 7-24 6Z" fill={s.paper} stroke={accent} strokeWidth="3" />
+        </svg>
+      );
     case "stamp": return null; // it lives on the envelope
   }
 }

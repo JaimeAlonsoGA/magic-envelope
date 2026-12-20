@@ -61,7 +61,8 @@ const when = z.string().max(40).refine((s) => s === "" || parseWhen(s) !== null,
 });
 
 export const HeadingBlock = z.object({ id, type: z.literal("heading"), text: short, size: z.enum(["md", "lg", "xl"]).default("xl"), italic });
-export const TextBlock = z.object({ id, type: z.literal("text"), text: letterText, align: z.enum(["left", "center"]).default("center"), italic });
+/** `**words**` in a text block are bold (lib/rich.ts). Nothing else is markup: any other character is the text itself. */
+export const TextBlock = z.object({ id, type: z.literal("text"), text: letterText.describe("Plain text. Wrap words in **double asterisks** to make them bold."), align: z.enum(["left", "center"]).default("center"), italic });
 export const ImageBlock = z.object({ id, type: z.literal("image"), src: url, shape: z.enum(["wide", "square", "round"]).default("wide") });
 /**
  * Blocks with guest actions (calendar, directions, RSVP buttons, links) carry `interactive`.
@@ -113,9 +114,45 @@ export type BoardItem = z.infer<typeof BoardItem>;
 export const DressBlock = z.object({ id, type: z.literal("dress"), text: short, board: z.array(BoardItem).max(12).default([]) });
 
 export const GiftBlock = z.object({ id, type: z.literal("gift"), text: short, iban: short.optional(), href: url.optional(), interactive });
-export const SignatureBlock = z.object({ id, type: z.literal("signature"), text: short });
+/**
+ * `hand`: written in the style's signature hand, with an optional line under it and a printed name below (`name`).
+ * Absent on signatures from before it existed: they keep the look they were sent with. New ones set it.
+ */
+export const SignatureBlock = z.object({
+  id, type: z.literal("signature"), text: short,
+  hand: z.boolean().optional().describe("Signed in a handwriting font that fits the style. New blocks set it to true; false or absent keeps the earlier plain look."),
+  line: z.boolean().optional().describe("A short line under the signature."),
+  name: short.optional().describe("Printed under the signature, small: a full name or a role."),
+});
 export const DividerBlock = z.object({ id, type: z.literal("divider"), style: z.enum(["flourish", "stars", "line"]).default("flourish") });
 export const MusicBlock = z.object({ id, type: z.literal("music"), href: url });
+/**
+ * A video: one uploaded here (/api/file/…, with `poster`, a still of it) or a YouTube or Vimeo link. `autoplay` starts it
+ * without sound, as browsers allow; a tap turns the sound on.
+ */
+export const VideoBlock = z.object({
+  id, type: z.literal("video"),
+  src: url.describe("An uploaded video (/api/file/…, from POST /api/upload) or a YouTube or Vimeo link."),
+  poster: url.optional().describe("A still shown before it plays. Set by the app for uploads; YouTube links get theirs."),
+  autoplay: z.boolean().default(false).describe("Plays by itself, muted, in a loop. A tap turns the sound on."),
+});
+/**
+ * Something hidden for the guest, until they tap to open it: a code (with a copy button), a link, a picture or a video.
+ * `text` is said with it ("20% off your next order"). An image of the letter shows it wrapped.
+ */
+export const SURPRISE_CONTENTS = ["code", "link", "image", "video"] as const;
+export const SurpriseBlock = z.object({
+  id, type: z.literal("surprise"),
+  content: z.enum(SURPRISE_CONTENTS).default("code").describe("What is inside: code, link, image or video. Only the matching field counts."),
+  code: short.default("").describe("For content code: a discount or gift code, shown with a copy button."),
+  href: url.default("").describe("For content link: an https address, opened with a button."),
+  src: url.default("").describe("For content image: a picture (https or /api/file/…). For content video: an uploaded video or a YouTube or Vimeo link."),
+  poster: url.optional().describe("For content video: a still of an uploaded video."),
+  text: short.default("").describe("Said with it once opened, e.g. \"20% off your next order\"."),
+  icon: z.string().max(16).optional().describe("What the guest taps to open it: \"gift\" (or absent) is the wrapped present; any single emoji instead, e.g. \"✉️\", \"⭐\", \"🎟️\", \"❤️\", \"🎈\"."),
+});
+/** The icons offered first for a surprise; any other emoji works too. "gift" is the drawn present. */
+export const SURPRISE_ICONS = ["gift", "✉️", "⭐", "🎟️", "❤️", "🎈", "🍀", "🔑"] as const;
 /**
  * Postage stamp ("" = not chosen yet). Lives on the envelope. What is on it: a classic `stamp`, the occasion's drawing
  * (`art`), a picture (`image`) or the sender's own lines (`drawing`); with one of the last three, `stamp` is what an
@@ -142,7 +179,7 @@ export type StampBlock = z.infer<typeof StampBlock>;
 export const Block = z.discriminatedUnion("type", [
   HeadingBlock, TextBlock, ImageBlock, DateBlock, PlaceBlock, CountdownBlock,
   LinkBlock, QrBlock, RsvpBlock, ReplyBlock, AgendaBlock, DressBlock, GiftBlock,
-  SignatureBlock, DividerBlock, MusicBlock, StampBlock,
+  SignatureBlock, DividerBlock, MusicBlock, StampBlock, VideoBlock, SurpriseBlock,
 ]);
 export type Block = z.infer<typeof Block>;
 export type BlockType = Block["type"];

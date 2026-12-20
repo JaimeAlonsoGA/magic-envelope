@@ -1,6 +1,6 @@
 import { nanoid } from "nanoid";
 import {
-  AlignCenter, CalendarDays, Clock3, Gift, Heading1, Hourglass, Image as ImageIcon, Link2,
+  AlignCenter, CalendarDays, Clock3, Clapperboard, Gift, Heading1, PartyPopper, Hourglass, Image as ImageIcon, Link2,
   MapPin, Mail, MailOpen, Music, PenLine, QrCode, SeparatorHorizontal, Shirt, Stamp as StampIcon, type LucideIcon,
 } from "lucide-react";
 import { musicEmbed } from "./actions";
@@ -11,12 +11,14 @@ import { NAME_TOKEN, fillName } from "./personalize";
 import type { Block, BlockOf, BlockType, Card, Lang } from "./model";
 import { STYLE_MAIL } from "./mail";
 import type { StyleId } from "./styles";
+import { videoSource } from "./video";
 import { parseWhen } from "./when";
 
 export const BLOCK_ICON: Record<BlockType, LucideIcon> = {
   heading: Heading1, text: AlignCenter, image: ImageIcon, date: CalendarDays, place: MapPin,
   countdown: Hourglass, link: Link2, qr: QrCode, rsvp: Mail, reply: MailOpen, agenda: Clock3,
   dress: Shirt, gift: Gift, signature: PenLine, divider: SeparatorHorizontal, music: Music, stamp: StampIcon,
+  video: Clapperboard, surprise: PartyPopper,
 };
 
 /**
@@ -26,14 +28,15 @@ export const ADD_GROUPS = [
   ["say", ["heading", "text", "signature", "divider"]],
   ["when", ["date", "place", "countdown", "agenda"]],
   ["guests", ["rsvp", "reply", "dress", "gift"]],
-  ["more", ["image", "music", "link", "qr"]],
+  ["more", ["image", "video", "music", "surprise"]],
+  ["links", ["link", "qr"]],
 ] as const satisfies [string, BlockType[]][];
 
 /** After an occasion's own blocks, what else is of use there, best first. */
 const ALSO: Record<"letters" | "public" | "private", BlockType[]> = {
-  letters: ["reply", "signature", "image", "music", "link", "date"],
-  public: ["rsvp", "date", "image", "link", "countdown", "qr", "signature", "music"],
-  private: ["image", "music", "gift", "dress", "countdown", "signature", "agenda", "link"],
+  letters: ["reply", "signature", "image", "music", "link", "date", "video", "surprise"],
+  public: ["rsvp", "date", "image", "link", "countdown", "qr", "signature", "music", "video"],
+  private: ["image", "music", "gift", "dress", "countdown", "signature", "agenda", "link", "surprise", "video"],
 };
 
 /** The four blocks that suit this occasion best and aren't on the invitation yet, in the panel's own order. */
@@ -72,10 +75,12 @@ export function newBlock(type: BlockType): Block {
     case "agenda": return { id, type, items: [{ time: "", what: "" }] };
     case "dress": return { id, type, text: "", board: [] };
     case "gift": return { id, type, text: "", interactive: true };
-    case "signature": return { id, type, text: "" };
+    case "signature": return { id, type, text: "", hand: true };
     case "divider": return { id, type, style: "flourish" };
     case "music": return { id, type, href: "" };
     case "stamp": return { id, type, stamp: "", postmark: false, keep: false };
+    case "video": return { id, type, src: "", autoplay: false };
+    case "surprise": return { id, type, content: "code", code: "", href: "", src: "", text: "" };
   }
 }
 
@@ -193,6 +198,14 @@ export const rsvpContact = (b: BlockOf<"rsvp">) => val(b.channel === "email" ? "
 /** Digital-only blocks have nothing to show in an image. */
 export const DIGITAL_ONLY = new Set<Block["type"]>(["countdown", "music", "reply"]);
 
+/** What a surprise holds, if it holds anything: the one field its content uses. */
+export function surpriseInside(b: BlockOf<"surprise">) {
+  if (b.content === "code") return b.code.trim() || null;
+  if (b.content === "link") return val("url", b.href);
+  if (b.content === "image") return val("url", b.src);
+  return videoSource(b.src) ? b.src.trim() : null;
+}
+
 export function isEmpty(b: Block, card: Card, flat = false) {
   if (flat && DIGITAL_ONLY.has(b.type)) return true;
   switch (b.type) {
@@ -209,6 +222,9 @@ export function isEmpty(b: Block, card: Card, flat = false) {
     case "date": return !val("datetime", b.start);
     case "countdown": return !val("datetime", countdownTarget(card, b.to));
     case "stamp": return !b.stamp && !b.art && !b.image && !b.drawing;
+    // a video file has nothing to show in an image without its still
+    case "video": { const v = videoSource(b.src); return !v || (flat && v.kind === "file" && !val("url", b.poster)); }
+    case "surprise": return !surpriseInside(b);
     default: return false;
   }
 }

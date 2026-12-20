@@ -21,6 +21,7 @@ export function GET() {
       newEditKey: "POST /api/v1/letters/{id}/key (Authorization: Bearer <editKey>): a new editKey, the old one stops working",
       clearSharedAnswers: "DELETE /api/v1/letters/{id}/rsvps (Authorization: Bearer <editKey>)",
       rate: "POST /api/v1/letters/{id}/rating { stars } (Authorization: Bearer <editKey>)",
+      upload: "POST /api/upload, multipart field file: a picture or a video up to 4 MB; use the returned src",
     },
   }, { headers: { "access-control-allow-origin": "*" } });
 }
