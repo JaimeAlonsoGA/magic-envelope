@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
 import type { BrowserContext, Page } from "@playwright/test";
 import { axe, drafts, expect, noSideScroll, openEnvelope, panel, party, publish, seed, test } from "./helpers";
 
@@ -51,23 +53,36 @@ test("a guest answers with a letter, the host opens it and answers, and the gues
   await paper(g).fill("Querida Vera:\n\nMuy bien. <b>¿Y tú?</b> https://example.com/x");
   await axe(g);
   await noSideScroll(g);
-  // changing the paper is there, out of the way
-  await dialog(g).getByRole("button", { name: "Cambiar el papel" }).click();
-  await axe(g);
-  await dialog(g).getByRole("button", { name: "Cambiar el papel" }).click();
+  // the paper is the letter's own: nothing to pick while writing
+  await expect(dialog(g).getByRole("button", { name: "Cambiar el papel" })).toHaveCount(0);
   await dialog(g).getByRole("button", { name: "Cerrar el sobre" }).click();
   await expect(g.locator("[data-envelope=closed]")).toBeVisible();
+  // once it's closed, the envelope in one tap: the letter's own unless another is picked
+  const covers = dialog(g).getByRole("radiogroup", { name: "Sobre" });
+  await expect(covers.getByRole("radio", { name: "Como vino" })).toHaveAttribute("aria-checked", "true");
+  await covers.getByRole("radio", { name: "Noche" }).click();
+  await expect(covers.getByRole("radio", { name: "Noche" })).toHaveAttribute("aria-checked", "true");
+  await expect(g.locator("[data-closure-still]")).toBeVisible();
   await axe(g);
   await dialog(g).getByRole("button", { name: "Enviar" }).click();
   await expect(dialog(g).getByRole("status").getByText("Enviada.")).toBeVisible();
   await expect(dialog(g).getByRole("link", { name: "Escribir una carta mía" })).toBeVisible();
+  await expect(dialog(g).getByText(/en este navegador/)).toHaveCount(0);
+  await expect(dialog(g).getByRole("link", { name: /Avisar/ })).toHaveCount(0); // the letter doesn't answer on a chat
   await axe(g);
+  // they can leave where to hear back
+  await dialog(g).getByRole("textbox", { name: "Tu email" }).fill("ana.e2e@example.com");
+  await dialog(g).getByRole("button", { name: "Avísame si responde" }).click();
+  await expect(dialog(g).getByText("Te avisaremos.")).toBeVisible();
   const file = g.waitForEvent("download");
   await dialog(g).getByRole("button", { name: "Descargar" }).click();
   expect((await file).suggestedFilename()).toMatch(/\.jpg$/);
   await dialog(g).getByRole("button", { name: "Listo" }).click();
   await expect(g.getByText("Has respondido.")).toBeVisible();
 
+  // the host sees it where they look first: the editor
+  await page.goto("/edit/draft00001");
+  await expect(page.getByRole("link", { name: "1 carta nueva" })).toBeVisible();
   await page.goto("/edit/draft00001/invite");
   await expect(page.locator("[data-guest=Ana]").getByText("Te ha escrito")).toBeVisible();
   const envelope = page.getByRole("link", { name: /Abrir la carta de Ana/ });
@@ -385,4 +400,50 @@ test("going back to writing opens the envelope again: the closing, played forwar
   await expect(page.locator("[data-envelope=opening]")).toBeVisible(); // the letter comes out first
   await expect(paper(page)).toHaveValue("Casi");
   await expect(paper(page)).toBeFocused();
+});
+
+test("the host's answer reaches the guest: an email with a key that opens it on another device, and a chat link", async ({ page }) => {
+  const mail = `ana.${Date.now()}@example.com`;
+  const card = letter([{ id: "b-rsvp", type: "rsvp", collect: true, channel: "whatsapp", contacts: { whatsapp: "+34611111111", sms: "", email: "" }, interactive: true }]);
+  const { id } = await hosted(page, card, [{ ...ana, email: mail, phone: "+34600000000" }, leo] as (typeof ana)[]);
+  const { page: g, context } = await guest(page);
+  await g.goto(`/c/${id}?g=ana001`);
+  await openEnvelope(g);
+  await g.getByRole("button", { name: "Responder" }).click();
+  await paper(g).fill("Hola, Vera");
+  await sealAndSend(g);
+  // the letter answers on WhatsApp: the guest can tell its owner there, with a link that opens it
+  await expect(dialog(g).getByRole("link", { name: "Avisar a Vera" })).toHaveAttribute("href", /^https:\/\/wa\.me\/34611111111\?text=.*answer%23k%3Dr/);
+  await context.close();
+
+  await page.goto("/es");
+  const badge = page.getByRole("link", { name: "1 carta nueva" });
+  await badge.click();
+  await expect(page).toHaveURL(/\/edit\/draft00001\/reply\/r[0-9a-f]{20}$/);
+  await openBack(page);
+  await page.getByRole("button", { name: "Responder" }).click();
+  await paper(page).fill("¡Ven cuando quieras!");
+  await sealAndSend(page);
+  await expect(dialog(page).getByText("Ana recibirá un email.")).toBeVisible();
+  await expect(dialog(page).getByRole("link", { name: "Avisar a Ana" })).toHaveAttribute("href", /^https:\/\/wa\.me\/34600000000\?text=.*answer%23k%3Dr/);
+  await axe(page);
+  await noSideScroll(page);
+  await dialog(page).getByRole("button", { name: "Listo" }).click();
+  await page.goto("/es");
+  await expect(page.getByRole("link", { name: "1 carta nueva" })).toHaveCount(0);
+
+  // another device: only the email
+  const box = path.join(process.cwd(), ".data", "outbox");
+  const sent = readdirSync(box).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(path.join(box, f), "utf8")) as { to: string; text: string; subject: string }).find((m) => m.to === mail);
+  expect(sent?.subject).toBe("Te han contestado");
+  const link = /https?:\/\/[^\s]*\/answer#k=[\w.-]+/.exec(sent!.text)![0];
+  const { page: other, context: elsewhere } = await guest(page);
+  await other.goto(link.replace(/^https?:\/\/[^/]+/, ""));
+  await expect(other).toHaveURL(new RegExp(`/c/${id}/answer$`)); // the key leaves the address at once
+  await openBack(other);
+  await expect(other.locator(".print-card")).toContainText("¡Ven cuando quieras!");
+  await other.getByRole("button", { name: "Responder" }).click();
+  await paper(other).fill("¡Allí estaré!");
+  await sealAndSend(other);
+  await elsewhere.close();
 });

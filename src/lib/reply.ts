@@ -1,12 +1,29 @@
 /** A reply is a letter like any other: what somebody wrote, on paper that goes with the one they received. */
+import type { Closure } from "./closure/model";
 import { Card, type Card as Letter } from "./model";
 import { NAME_TOKEN } from "./personalize";
 import type { StyleId } from "./styles";
 
-/** How it looks: the received letter's own look, or another style, as it comes. */
-export type Paper = Pick<Letter, "style" | "custom" | "seal" | "sealShape" | "lang">;
-export const paperOf = ({ style, custom, seal, sealShape, lang }: Letter, other?: StyleId): Paper =>
-  other && other !== style ? { style: other, seal, sealShape, lang } : { style, custom, seal, sealShape, lang };
+/**
+ * The envelope a reply goes in, picked with one tap once it's closed. Without one it's the received letter's own, so
+ * doing nothing looks right. Each is a colour with what closes it; the paper inside stays the letter's.
+ */
+export const COVERS = {
+  kraft: { envelope: "#c9a77c", closure: { type: "sticker", art: { type: "emoji", emoji: "❤️" }, finish: "wax", color: "#9b1c22" } },
+  blush: { envelope: "#f2cfd0", closure: { type: "sticker", art: { type: "emoji", emoji: "🌸" }, finish: "vinyl" } },
+  sage: { envelope: "#bccbb0", closure: { type: "sticker", art: { type: "emoji", emoji: "🌿" }, finish: "vinyl" } },
+  night: { envelope: "#26324a", closure: { type: "sticker", art: { type: "emoji", emoji: "⭐" }, finish: "metal", color: "#c9a13b" } },
+} as const satisfies Record<string, { envelope: string; closure: Closure }>;
+export type CoverId = keyof typeof COVERS;
+export const COVER_IDS = Object.keys(COVERS) as CoverId[];
+
+/** How it looks: the received letter's own look, or another style (replies from before), and the envelope picked. */
+export type Paper = Pick<Letter, "style" | "custom" | "seal" | "sealShape" | "lang" | "closure">;
+export function paperOf({ style, custom, seal, sealShape, lang }: Letter, other?: StyleId, cover?: CoverId): Paper {
+  const base: Paper = other && other !== style ? { style: other, seal, sealShape, lang } : { style, custom, seal, sealShape, lang };
+  const c = cover && COVERS[cover];
+  return c ? { ...base, custom: { ...base.custom, envelope: c.envelope }, closure: c.closure as Closure } : base;
+}
 
 /** "{name}" is ours to fill only in the host's own letter. In somebody's reply it's just what they typed. */
 const asTyped = (s: string) => s.replaceAll(NAME_TOKEN, "{⁠name}");

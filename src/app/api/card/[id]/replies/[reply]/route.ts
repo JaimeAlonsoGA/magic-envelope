@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { z } from "zod";
 import { proofOf } from "@/lib/account/access.server";
 import { answer, done, fail, json } from "@/lib/account/route.server";
-import { tellReported } from "@/lib/email/notice.server";
+import { tellReported, toldGuest } from "@/lib/email/notice.server";
 import { ReplyInput, type Card } from "@/lib/model";
 import { limited, networkOf } from "@/lib/ratelimit.server";
 import { THREAD, dropReply, readThread, repliesOn, reportReply, saveAnswer } from "@/lib/replies.server";
@@ -28,16 +28,27 @@ export async function GET(req: Request, ctx: Ctx) {
   return t ? answer(t) : fail("gone", 404);
 }
 
-const Body = ReplyInput.extend({ n: z.number().int().min(1).max(100) });
-/** The owner answers back. */
+const Body = ReplyInput.extend({
+  n: z.number().int().min(1).max(100),
+  /** The guest's address, as the host has it in their list: they hear of it there. Only for a personal link. */
+  email: z.string().max(254).optional(),
+  /** The host will tell them themselves (WhatsApp): a link that opens it for them comes back. */
+  link: z.boolean().optional(),
+});
+/**
+ * The owner answers back, and the guest hears of it: by email where there is an address (`notified`), and with
+ * `link`, to send them some other way. Both open the exchange on any device.
+ */
 export async function POST(req: Request, ctx: Ctx) {
   const o = await owned(req, ctx);
   if (o instanceof Response) return o;
   const body = Body.safeParse(await json(req, 50_000));
   if (!body.success) return fail("bad", 400);
-  const { n, ...input } = body.data, result = await saveAnswer(o.id, o.card, o.reply, n, input);
-  return result === "ok" ? done() : fail(result, result === "gone" ? 404 : 409);
+  const { n, email, link, ...input } = body.data, result = await saveAnswer(o.id, o.card, o.reply, n, input);
+  if (result !== "ok") return fail(result, result === "gone" ? 404 : 409);
+  return answer(await toldGuest(o, email, link, networkOf(req)));
 }
+
 
 /** They report it: we look at it (scripts/reports.mjs). */
 export async function PUT(req: Request, ctx: Ctx) {

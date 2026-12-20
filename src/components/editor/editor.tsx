@@ -21,6 +21,7 @@ import { AssistantNote } from "../assistant";
 import { CardView } from "../card/card-view";
 import { EnvelopeFlip } from "../craft";
 import { InvitePanel } from "../invite/invite";
+import { NewLetters, useNewLetters } from "../reply/new-letters";
 import { useErrorText } from "../invite/outcome";
 import { NoDraft } from "../no-draft";
 import { Sheet, SidePanel } from "../sheet";
@@ -57,6 +58,7 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
   const wide = useWide();
   const t = ui.editor;
   const { id, card } = draft;
+  const fresh = useNewLetters(draft); // letters written back, not opened yet
   const inviting = usePathname().endsWith("/invite");
   const list = suggestions(card, ui);
   const [selected, setSelected] = useState<{ id: string; focus?: Focus } | null>(null);
@@ -215,7 +217,7 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
           <SketchLink href={homePath(lang)} size="icon" seed="home" aria-label={ui.home} title={ui.home}><Home size={20} aria-hidden /></SketchLink>
           {/* aria-disabled, not disabled: after the last undo, the keyboard stays where it was */}
           <SketchButton seed="undo" aria-disabled={!history.canUndo} onClick={history.undo} className={`!px-3 ${history.canUndo ? "" : "cursor-default opacity-40"}`}>
-            <Undo2 size={19} aria-hidden /> <span className="max-[339px]:sr-only">{ui.undo}</span>
+            <Undo2 size={19} aria-hidden /> <span className={fresh.length ? "max-[419px]:sr-only" : "max-[339px]:sr-only"}>{ui.undo}</span>
           </SketchButton>
         </div>
         {!wide && !inviting && (
@@ -231,6 +233,7 @@ function Workbench({ draft, save }: { draft: NonNullable<ReturnType<typeof useDr
           </div>
         )}
         <div className="ml-auto flex items-center gap-1 sm:col-start-3 sm:justify-self-end">
+        <NewLetters draft={draft} fresh={fresh} />
         <PreviewLink href={hasContent(card) ? `/edit/${id}/preview` : undefined} label={t.asGuest} />
         <SketchLink href={`/edit/${id}${inviting ? "" : "/invite"}`} tone={inviting ? "plain" : "wax"} seed="switch"
           onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); go(inviting ? "edit" : "invite"); }}>

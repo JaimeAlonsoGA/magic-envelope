@@ -63,7 +63,7 @@ test("a letter goes, the owner opens it and answers, and the one who wrote reads
   assert.equal(JSON.stringify(entry).includes("Hello back"), false, "the list is closed envelopes");
   const thread = await (await host(p.id, p.key)(entry.id)).json();
   assert.equal(words(thread.letters[0]), "Hello back");
-  assert.equal((await host(p.id, p.key, "POST")(entry.id, { n: 1, text: "And to you", name: "Vera" })).status, 204);
+  assert.equal((await host(p.id, p.key, "POST")(entry.id, { n: 1, text: "And to you", name: "Vera" })).status, 200); // with how the guest heard
   const { letters } = await (await mine(p.id, t)).json();
   assert.deepEqual(letters.map((l) => [l.from, words(l)]), [["guest", "Hello back"], ["host", "And to you"]]);
   assert.equal((await write(p.id, t, { g: ANA, n: 2, text: "Again" })).status, 204);
@@ -116,7 +116,7 @@ test("sending the same twice keeps one; they take turns; an old page can't write
   assert.equal((await (await mine(p.id, t)).json()).letters.length, 1);
   assert.deepEqual(await why(await write(p.id, t, { n: 1, text: "and more" })), [409, "turn"]);
   const th = (await seen(p.id, p.key)).replies[0].id, answer = host(p.id, p.key, "POST");
-  assert.equal((await answer(th, { n: 1, text: "A", name: "V" })).status, 204);
+  assert.equal((await answer(th, { n: 1, text: "A", name: "V" })).status, 200); // with how the guest heard
   assert.deepEqual(await why(await answer(th, { n: 1, text: "B", name: "V" })), [409, "turn"]);
   assert.deepEqual(await why(await write(p.id, t, { n: 0, text: "late" })), [409, "turn"]);
   assert.deepEqual(await why(await answer(`r${"0".repeat(20)}`, { n: 1, text: "A", name: "V" })), [404, "gone"]);
@@ -232,7 +232,7 @@ test("a reply never holds a picture, nor gives anybody a right to the letter's",
   assert.equal((await write(p.id, t, { text: `look ${src}` }, { headers: { "x-browser": eve } })).status, 204);
   const th = Object.keys((await read(`replies/${p.id}.json`)).threads)[0];
   await reply.GET(req("GET", undefined, { url: `http://localhost/api/reply?id=${p.id}`, headers: { "x-reply-token": t, "x-browser": eve } }));
-  assert.equal((await host(p.id, p.key, "POST")(th, { n: 1, text: src, name: "Vera" })).status, 204);
+  assert.equal((await host(p.id, p.key, "POST")(th, { n: 1, text: src, name: "Vera" })).status, 200); // with how the guest heard
   assert.equal(JSON.stringify(await read(`pics/${name}.json`)), before);
   // opening it as the owner does give the right, with the replies beside
   const other = "b".repeat(21), got = await (await cardRoute.GET(req("GET", undefined, { headers: { "x-edit-key": p.key, "x-browser": other } }), on({ id: p.id }))).json();
@@ -284,7 +284,7 @@ test("a stopped personal link stops that browser too when it comes through the l
   const set = (l, closed, x = p) => link.PUT(req("PUT", { link: l, closed }, { headers: { "x-edit-key": x.key } }), on({ id: x.id }));
   await write(p.id, a, { g: ANA });
   const th = (await seen(p.id, p.key)).replies[0].id;
-  assert.equal((await host(p.id, p.key, "POST")(th, { n: 1, text: "hi", name: "Vera" })).status, 204);
+  assert.equal((await host(p.id, p.key, "POST")(th, { n: 1, text: "hi", name: "Vera" })).status, 200); // with how the guest heard
   await set(ANA, true);
   // the exchange it began, with and without saying whose link it was
   for (const o of [{}, { also: [ANA] }, { g: LEO }]) assert.deepEqual(await why(await write(p.id, a, { n: 2, text: "more", ...o })), [409, "closed"], JSON.stringify(o));
@@ -453,7 +453,7 @@ test("the owner is emailed once an hour, without a word of what came, and can st
   const m = mails(email)[0], all = JSON.stringify(m);
   assert.equal(/SECRET/.test(all), false);
   assert.equal(all.includes(p.key), false, "no edit key in an email");
-  assert.ok(all.includes(`/e/${p.id}`));
+  assert.ok(all.includes(`/c/${p.id}/answer#k=r`), "it opens on any device, with a key in the fragment");
   at(1.1 * HOUR); await write(p.id, token()); await work();
   assert.equal(count(), 2);
   const url = /https?:\/\/[^\s"<>\\]*\/stop[^\s"<>\\]*/.exec(all)?.[0] ?? /https?:\/\/[^\s"<>\\]*email\/stop[^\s"<>\\]*/.exec(all)?.[0];

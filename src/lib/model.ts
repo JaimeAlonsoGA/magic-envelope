@@ -341,8 +341,11 @@ const words = (max: number) => z.string().max(max * 2)
 export const ReplyText = words(REPLY_MAX);
 export const NoteText = words(NOTE_MAX);
 
-/** What somebody writes back. The paper is the received letter's unless they pick another style. */
-export const ReplyInput = z.object({ text: ReplyText, name: RsvpName, style: styleId.optional() });
+/**
+ * What somebody writes back. The paper is the received letter's (`style`: another one, as replies from before could
+ * pick); `cover`: the envelope picked once it's closed (lib/reply.ts).
+ */
+export const ReplyInput = z.object({ text: ReplyText, name: RsvpName, style: styleId.optional(), cover: z.enum(["kraft", "blush", "sage", "night"]).optional() });
 export type ReplyInput = z.infer<typeof ReplyInput>;
 
 export type Side = "guest" | "host";

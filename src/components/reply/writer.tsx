@@ -1,23 +1,22 @@
 "use client";
 
-import { Download, Loader2, MailCheck, Palette, Send, X } from "lucide-react";
+import { Check, Download, Loader2, MailCheck, MessageCircle, Send, X } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { composeLinks } from "@/lib/actions";
 import { backdrop } from "@/lib/backdrop";
 import { cardStyle } from "@/lib/envelope";
 import { InLang } from "@/lib/locale";
 import { REPLY_MAX, RSVP_NAME_MAX, ReplyText, RsvpName, type Card, type Lang } from "@/lib/model";
 import { haptic, onBack, saveFile } from "@/lib/native";
-import { OCCASION } from "@/lib/occasions";
 import { homePath } from "@/lib/paths";
-import { onePerson, paperOf, replyCard } from "@/lib/reply";
-import type { Draft, SendResult } from "@/lib/replying";
+import { COVERS, COVER_IDS, onePerson, paperOf, replyCard, type CoverId } from "@/lib/reply";
+import type { Draft, SendResult, Sent } from "@/lib/replying";
 import { RADIUS, styleVars } from "@/lib/styles";
 import { REPLY_TEXT } from "@/lib/ui-reply";
 import { FrameLayer, TextureLayer } from "../card/frame";
 import { slug, useLetterImages } from "../export-stage";
 import { Actions } from "../actions";
-import { SketchButton } from "../sketch";
-import { StylePicker } from "../style-picker";
+import { SketchButton, SketchLink } from "../sketch";
 import { over } from "./over";
 import { Sealing } from "./sealing";
 
@@ -25,23 +24,27 @@ import { Sealing } from "./sealing";
  * Writing back, over the letter being answered: its own paper, a pen already in hand, a name, an envelope that closes
  * and goes. What is typed is kept as it's typed (`onKeep`). Without `onSend` (the host's preview) nothing goes out.
  */
-export function Writer({ to, card, lang, draft, onKeep, onSend, onClose, guest }: {
+export function Writer({ to, card, lang, draft, onKeep, onSend, onClose, guest, chat, onAsk }: {
   /** The letter being answered. */
   card: Card;
   /** Who reads it. Empty: we don't know their name. */
-  to: string; lang: Lang; draft: Draft; onKeep: (d: Draft) => void; onSend?: (d: Draft) => Promise<SendResult>;
+  to: string; lang: Lang; draft: Draft; onKeep: (d: Draft) => void; onSend?: (d: Draft) => Promise<[SendResult, Sent]>;
   /** `sent`: it went. */
   onClose: (sent: boolean) => void;
   /** A guest is writing, not the letter's owner. */
   guest: boolean;
+  /** Their number, to tell them in a chat once it went, with a link that opens it. */
+  chat?: string;
+  /** The guest leaves an address to hear back. */
+  onAsk?: (email: string) => Promise<boolean>;
 }) {
   const t = REPLY_TEXT[lang], one = onePerson(to), uid = useId();
   const [d, setD] = useState(draft);
   const [step, setStep] = useState<"write" | "sealed" | "reopening" | "sending" | "away" | "sent">("write");
   const [error, setError] = useState<"needText" | "needName" | Exclude<SendResult, "ok"> | null>(null);
-  const [papers, setPapers] = useState(false);
+  const [sent, setSent] = useState<Sent>({});
   const dialog = useRef<HTMLDialogElement>(null), text = useRef<HTMLTextAreaElement>(null), name = useRef<HTMLInputElement>(null), next = useRef<HTMLDivElement>(null);
-  const paper = useMemo(() => paperOf(card, d.style), [card, d.style]);
+  const paper = useMemo(() => paperOf(card, d.style, d.cover), [card, d.style, d.cover]);
   const s = cardStyle(replyCard(paper, { text: "", name: "" })), behind = backdrop(s);
   const { stage, render, busy: drawing } = useLetterImages();
   const letter = replyCard(paper, d);
@@ -87,8 +90,9 @@ export function Writer({ to, card, lang, draft, onKeep, onSend, onClose, guest }
   };
   const send = async () => {
     setStep("sending");
-    const r = onSend ? await onSend(d) : "ok";
+    const [r, got] = onSend ? await onSend(d) : ["ok" as const, {}];
     if (r !== "ok") { setError(r); setStep("sealed"); haptic("warn"); return; }
+    setSent(got);
     haptic("success");
     setStep("away");
     setTimeout(() => setStep("sent"), 640);
@@ -127,10 +131,6 @@ export function Writer({ to, card, lang, draft, onKeep, onSend, onClose, guest }
               <div className="mx-auto mt-6 flex max-w-[36rem] flex-col items-center gap-2 text-center">
                 <SketchButton type="submit" tone="primary" size="lg" seed="seal"><MailCheck size={20} aria-hidden /> {t.close}</SketchButton>
                 <p>{t.only(one)}</p>
-                <button type="button" aria-expanded={papers} aria-controls={`${uid}-papers`} onClick={() => setPapers(!papers)} className="inline-flex min-h-11 items-center gap-2 rounded-md px-2 underline decoration-dotted underline-offset-4 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-current"><Palette size={17} aria-hidden /> {t.paper}</button>
-                <div id={`${uid}-papers`} hidden={!papers} className="w-full rounded-xl p-4" style={{ "--ink": "#1e1e1e", "--violet": "#5450c8", "--on-violet": "#fff", background: "#fbf8f1", color: "#1e1e1e" } as CSSProperties}>
-                  {papers && <StylePicker suggested={[card.style, ...OCCASION[card.kind].styles.filter((x) => x !== card.style)].slice(0, 6)} value={paper.style} grid="grid grid-cols-3 gap-3 sm:grid-cols-6" onPick={(style) => set({ style: style === card.style ? undefined : style })} />}
-                </div>
               </div>
             </form>
           </>
@@ -139,6 +139,7 @@ export function Writer({ to, card, lang, draft, onKeep, onSend, onClose, guest }
           <Sealing card={letter} away={step === "away"} reopen={step === "reopening"} onOpened={() => setStep("write")}>
             {step !== "away" && <>
               <div role="alert" className="empty:hidden">{error && error !== "needText" && error !== "needName" && t.error[error]}</div>
+              <Covers own={card} value={d.cover} label={t.cover} names={t.covers} disabled={step !== "sealed"} onPick={(cover) => set({ cover })} />
               <Actions className="gap-3">
                 <SketchButton size="lg" seed="more" aria-disabled={step === "sending"} onClick={() => { if (step === "sealed") { setError(null); setStep("reopening"); } }}>{t.edit}</SketchButton>
                 <SketchButton tone="primary" size="lg" seed="send" aria-disabled={step === "sending"} onClick={() => { if (step === "sealed") void send(); }}>
@@ -153,12 +154,19 @@ export function Writer({ to, card, lang, draft, onKeep, onSend, onClose, guest }
           <div className="flex min-h-dvh flex-col items-center justify-center gap-5 px-6 py-10 text-center">
             <div ref={next} tabIndex={-1} role="status" className="pop max-w-md space-y-2 outline-none">
               <p className="text-3xl font-bold">{onSend ? t.sent : t.demo}</p>
-              {onSend && guest && <p className="text-lg">{t.sentOnly(one)}</p>}
+              {sent.notified === "email" && <p className="text-lg"><Check size={18} className="mr-1 inline align-[-3px]" aria-hidden />{t.told(one)}</p>}
             </div>
-            <Actions className="gap-3">
-              <SketchButton seed="keep" disabled={drawing} onClick={() => void download().catch(() => {})}>{drawing ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <Download size={18} aria-hidden />} {t.keep}</SketchButton>
-              <SketchButton tone="primary" seed="done" onClick={close}>{t.done}</SketchButton>
-            </Actions>
+            {(() => {
+              const wa = chat && sent.link ? composeLinks("whatsapp", chat, (guest ? t.waHost : t.waGuest)(sent.link)).app : null;
+              return (
+                <Actions className="gap-3">
+                  <SketchButton size="icon" seed="keep" aria-label={t.keep} title={t.keep} disabled={drawing} onClick={() => void download().catch(() => {})}>{drawing ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <Download size={18} aria-hidden />}</SketchButton>
+                  {wa && <SketchLink href={wa} external tone="primary" seed="tell"><MessageCircle size={18} aria-hidden /> {t.tell(one)}</SketchLink>}
+                  <SketchButton tone={wa ? undefined : "primary"} seed="done" onClick={close}>{t.done}</SketchButton>
+                </Actions>
+              );
+            })()}
+            {guest && onSend && onAsk && <AskMe lang={lang} onAsk={onAsk} />}
             {guest && onSend && <QuietLink href={homePath(lang)}>{t.own}</QuietLink>}
           </div>
         )}
@@ -172,3 +180,56 @@ export function Writer({ to, card, lang, draft, onKeep, onSend, onClose, guest }
 const QuietLink = ({ href, children }: { href: string; children: string }) => (
   <a href={href} className="mt-4 inline-flex min-h-11 items-center underline decoration-dotted underline-offset-4 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-4 focus-visible:outline-current">{children}</a>
 );
+
+/**
+ * The envelope it goes in, in one tap, once it's closed: the letter's own first and chosen, so doing nothing is fine.
+ * Each is its colour with what closes it.
+ */
+function Covers({ own, value, label, names, disabled, onPick }: { own: Card; value?: CoverId; label: string; names: Record<"own" | CoverId, string>; disabled: boolean; onPick: (c: CoverId | undefined) => void }) {
+  const mine = cardStyle(own);
+  const all = [{ id: undefined, envelope: mine.envelope, dot: mine.wax, emoji: null }, ...COVER_IDS.map((id) => {
+    const c = COVERS[id].closure;
+    return { id, envelope: COVERS[id].envelope, dot: "color" in c ? c.color : "#ffffff", emoji: c.art.emoji };
+  })];
+  return (
+    <div role="radiogroup" aria-label={label} className="flex items-center justify-center gap-2" data-covers>
+      {all.map((c) => {
+        const on = c.id === value;
+        return (
+          <button key={c.id ?? "own"} type="button" role="radio" aria-checked={on} aria-label={names[c.id ?? "own"]} title={names[c.id ?? "own"]} aria-disabled={disabled || undefined}
+            onClick={() => { if (!disabled && !on) { haptic(); onPick(c.id); } }}
+            className={`grid size-11 place-items-center rounded-full transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-2 focus-visible:outline-current motion-reduce:transition-none ${on ? "scale-110" : "hover:scale-105"}`}>
+            <span className={`relative grid h-7 w-10 place-items-center overflow-hidden rounded-[5px] shadow-[0_2px_4px_rgb(0_0_0/.25)] ${on ? "ring-2 ring-current ring-offset-2 ring-offset-transparent" : ""}`} style={{ background: c.envelope }}>
+              <span aria-hidden className="absolute inset-x-0 top-0 h-4 [clip-path:polygon(0_0,100%_0,50%_100%)]" style={{ background: `color-mix(in srgb, ${c.envelope} 82%, #000)` }} />
+              <span aria-hidden className="relative mt-1.5 grid size-3.5 place-items-center rounded-full text-[9px] leading-none" style={{ background: c.dot }}>{c.emoji}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** After writing back: an address, to hear when they answer. */
+function AskMe({ lang, onAsk }: { lang: Lang; onAsk: (email: string) => Promise<boolean> }) {
+  const t = REPLY_TEXT[lang], uid = useId();
+  const [mail, setMail] = useState("");
+  const [state, setState] = useState<"" | "busy" | "done" | "failed">("");
+  if (state === "done") return <p role="status" className="text-lg"><Check size={18} className="mr-1 inline align-[-3px]" aria-hidden />{t.asked}</p>;
+  return (
+    <form className="flex w-full max-w-sm flex-col items-stretch gap-2" onSubmit={async (e) => {
+      e.preventDefault();
+      if (state === "busy" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail.trim())) return;
+      setState("busy");
+      setState((await onAsk(mail.trim())) ? "done" : "failed");
+    }}>
+      <label htmlFor={`${uid}-mail`} className="sr-only">{t.myEmail}</label>
+      <div className="flex items-end gap-2">
+        <input id={`${uid}-mail`} type="email" inputMode="email" autoComplete="email" placeholder={t.myEmail} value={mail} onChange={(e) => { setMail(e.target.value); if (state === "failed") setState(""); }}
+          className="min-h-11 min-w-0 flex-1 border-b-2 border-dotted border-current bg-transparent px-1 text-lg placeholder:text-current placeholder:opacity-60 focus:border-solid focus:outline-none" />
+        <SketchButton type="submit" seed="askme" aria-disabled={state === "busy" || undefined}>{state === "busy" ? <Loader2 size={18} className="animate-spin" aria-hidden /> : null}{t.askMe}</SketchButton>
+      </div>
+      <p role="alert" className="text-base empty:hidden">{state === "failed" ? t.failed : null}</p>
+    </form>
+  );
+}

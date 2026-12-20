@@ -38,7 +38,9 @@ async function group(g: Locator) {
 }
 const letter = (lang: string) => ({
   v: 1, lang, kind: "letter", style: "botanical", seal: "icon:heart", sealShape: "round",
-  blocks: [{ id: "b-head", type: "heading", text: "Ana", size: "xl", italic: false }, { id: "b-sign", type: "signature", text: "Vera" }, { id: "b-reply", type: "reply" }],
+  blocks: [{ id: "b-head", type: "heading", text: "Ana", size: "xl", italic: false }, { id: "b-sign", type: "signature", text: "Vera" },
+    // it answers on WhatsApp: once sent, telling Vera there stands beside Done
+    { id: "b-rsvp", type: "rsvp", collect: true, channel: "whatsapp", contacts: { whatsapp: "+34611111111", sms: "", email: "" }, interactive: true }, { id: "b-reply", type: "reply" }],
 });
 async function write(page: Page) {
   await page.locator("dialog textarea").fill("Hola");
