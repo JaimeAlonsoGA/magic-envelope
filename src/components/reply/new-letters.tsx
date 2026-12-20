@@ -37,13 +37,15 @@ export function useNewLetters(draft: Draft) {
 }
 
 /** "1 new letter", straight to it. Nothing when there's none. `small`: on a tile of the home page. */
-export function NewLetters({ draft, small = false }: { draft: Draft; small?: boolean }) {
-  const lang = useLang(), t = REPLY_TEXT[lang], fresh = useNewLetters(draft);
+export function NewLetters({ draft, small = false, fresh: known }: { draft: Draft; small?: boolean; /** Already read by whoever shows it. */ fresh?: string[] }) {
+  const lang = useLang(), t = REPLY_TEXT[lang], own = useNewLetters(known ? { ...draft, publishedId: undefined } : draft), fresh = known ?? own;
   if (!fresh.length) return null;
   return (
     <Link href={`/edit/${draft.id}/reply/${fresh[0]}`} data-new-letters={fresh.length}
       className={`relative z-[1] inline-flex items-center gap-1.5 rounded-full bg-wax font-hand leading-none text-on-wax shadow-sm transition-transform hover:-translate-y-px focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-2 focus-visible:outline-violet motion-reduce:transition-none ${small ? "min-h-8 px-2.5 text-sm" : "min-h-10 px-3.5 text-base"}`}>
-      <MailOpen size={small ? 14 : 17} aria-hidden /> {t.fresh(fresh.length)}
+      <MailOpen size={small ? 14 : 17} aria-hidden />
+      {/* in a narrow header, the count alone; the words are still there for a screen reader */}
+      {small ? t.fresh(fresh.length) : <><span aria-hidden className="sm:hidden">{fresh.length}</span><span className="max-sm:sr-only">{t.fresh(fresh.length)}</span></>}
     </Link>
   );
 }
