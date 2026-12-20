@@ -67,7 +67,7 @@ for (const [kind, first] of [
   // what's on it isn't suggested again, and More stays as it was left
   if (kind === "party") {
     await open();
-    await expect(panel(page).getByRole("group")).toHaveCount(5);
+    await expect(panel(page).getByRole("group")).toHaveCount(6); // suggestions and the five groups, More still open
     expect(await names("Sugerencias")).toEqual(["Fecha", "Lugar", "Imagen", "Música"]);
   }
 });
