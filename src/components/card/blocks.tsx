@@ -24,6 +24,7 @@ import { ReplyBlock } from "../reply/reply-block";
 import { Placeholder } from "../selectable";
 import { Actions } from "../actions";
 import { RsvpForm, type RsvpKey } from "./rsvp";
+import { Photo } from "./photo";
 import { Surprise } from "./surprise";
 import { VideoPlayer } from "./video";
 import { runs } from "@/lib/rich";
@@ -145,11 +146,7 @@ export function RenderBlock({ b, ctx, ghost }: { b: Block; ctx: Ctx; ghost?: boo
           {runs(b.text).map((r, i) => (r.bold ? <strong key={i} className="font-bold"><Named text={r.text} ctx={ctx} /></strong> : <Named key={i} text={r.text} ctx={ctx} />))}
         </Body>
       );
-    case "image": {
-      const shape = { wide: "aspect-video w-full rounded-sm", square: "aspect-square w-full rounded-sm", round: "mx-auto aspect-square w-48 rounded-full" }[b.shape];
-      // eslint-disable-next-line @next/next/no-img-element
-      return <img src={displayImageSrc(val("url", b.src)!)} alt="" decoding="async" className={`${shape} bg-black/5 object-cover`} />;
-    }
+    case "image": return <Photo b={b} src={displayImageSrc(val("url", b.src)!)} />;
     case "date": return <DateB b={b} ctx={ctx} />;
     case "place": return <Place b={b} ctx={ctx} />;
     case "countdown": return <Countdown b={b} ctx={ctx} />;

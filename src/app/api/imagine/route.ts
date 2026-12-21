@@ -2,6 +2,7 @@ import { generateImage } from "ai";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { spend, untilTomorrow } from "@/lib/budget.server";
+import { IMAGE_SHAPES } from "@/lib/model";
 import { connectionOf, limited } from "@/lib/ratelimit.server";
 import { browserOf, saveImage } from "@/lib/store.server";
 
@@ -17,7 +18,7 @@ const STYLE = {
 const Body = z.object({
   prompt: z.string().trim().min(3).max(400),
   style: z.enum(["storybook", "medieval", "sketch", "photo"]).default("storybook"),
-  shape: z.enum(["wide", "square", "round"]).default("wide"),
+  shape: z.enum(IMAGE_SHAPES).default("wide"),
 });
 
 export async function POST(req: Request) {
@@ -34,7 +35,7 @@ export async function POST(req: Request) {
     const { image } = await generateImage({
       model: MODEL,
       prompt: `${prompt}. ${STYLE[style]}. For a celebration invitation card. No text, no letters.`,
-      aspectRatio: shape === "wide" ? "16:9" : "1:1",
+      aspectRatio: shape === "wide" || shape === "photo" ? "16:9" : shape === "tall" ? "3:4" : "1:1",
     });
     made = true;
     const ext = image.mediaType.split("/")[1] ?? "png";
