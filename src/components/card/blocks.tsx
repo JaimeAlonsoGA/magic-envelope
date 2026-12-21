@@ -192,7 +192,7 @@ export function RenderBlock({ b, ctx, ghost }: { b: Block; ctx: Ctx; ghost?: boo
     case "video": return <VideoPlayer src={b.src} poster={b.poster} autoplay={b.autoplay} flat={ctx.flat} lang={ctx.card.lang} />;
     case "surprise": return <Surprise b={b} flat={ctx.flat} lang={ctx.card.lang} action={actionLook(ctx)} />;
     case "music":
-      return <iframe src={musicEmbed(b.href)!} title={t(ctx.card.lang).guest.musicFrame} className="no-print h-[152px] w-full rounded-xl border-0" loading="lazy" allow="autoplay; clipboard-write; encrypted-media" />;
+      return <iframe src={musicEmbed(b.href, b)!} title={t(ctx.card.lang).guest.musicFrame} className="no-print h-[152px] w-full rounded-xl border-0" loading="lazy" allow="autoplay; clipboard-write; encrypted-media" />;
   }
 }
 

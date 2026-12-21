@@ -1,6 +1,7 @@
 /** Pure helpers that turn blocks into real-world actions (calendar, maps, RSVP) and safe URLs. */
 
 import type { BlockOf, RsvpChannel } from "./model";
+import { clipOf, youtubeId } from "./music";
 import { parseWhen } from "./when";
 
 /* ───────────── URLs ─────────────
@@ -122,18 +123,22 @@ export function rsvpUrl(channel: RsvpChannel, contact: string, message: string, 
   return links.web || links.app;
 }
 
-/** Accept "spotify.com/…", "youtu.be/…" etc. and return an embeddable URL, or null. */
-export function musicEmbed(href: string): string | null {
+/**
+ * Accept "spotify.com/…", "youtu.be/…" etc. and return an embeddable URL, or null. `clip`: the part of the song that
+ * plays (lib/music.ts), which only a YouTube player takes.
+ */
+export function musicEmbed(href: string, clip?: { start?: number; end?: number }): string | null {
   const s = safeUrl(href);
   if (!s) return null;
   const u = new URL(s);
   const host = u.hostname.replace(/^www\.|^m\./, "");
   if (host === "open.spotify.com") return `https://open.spotify.com/embed${u.pathname.replace(/^\/intl-[\w-]+/, "")}`;
-  if (host === "youtu.be") return `https://www.youtube-nocookie.com/embed${u.pathname}`;
-  if (host === "youtube.com" || host === "music.youtube.com") {
-    const v = u.searchParams.get("v");
-    return v ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(v)}` : null;
+  const yt = youtubeId(s);
+  if (yt) {
+    const part = clip && clipOf(clip);
+    return `https://www.youtube-nocookie.com/embed/${yt}${part ? `?start=${part.start}${part.end ? `&end=${part.end}` : ""}` : ""}`;
   }
+  if (host === "youtu.be" || host === "youtube.com" || host === "music.youtube.com") return null;
   if (host === "soundcloud.com") return `https://w.soundcloud.com/player/?url=${encodeURIComponent(s)}&visual=true`;
   return null;
 }

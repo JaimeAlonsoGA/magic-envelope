@@ -178,3 +178,42 @@ test("the preview tries answering and sends nothing: no answer, note or letter l
   await expect(dialog.getByText("Vista previa: no se ha enviado nada.")).toBeVisible();
   expect(out).toEqual([]);
 });
+
+test("a song can play only its chorus: a switch, then from and to; the guest's player keeps to it", async ({ page }) => {
+  const song = { id: "b-music", type: "music", href: "" };
+  const c = party();
+  await seed(page, { card: { ...c, blocks: [...c.blocks.slice(0, 2), song, ...c.blocks.slice(2)] } });
+  await page.goto("/edit/draft00001");
+  const p = await select(page, "Música");
+  const link = p.getByRole("textbox", { name: /enlace/i });
+  // Spotify and SoundCloud play whole: one line says what can play a part, and nothing else shows
+  for (const other of ["https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC", "https://soundcloud.com/forss/flickermood"]) {
+    await link.fill(other);
+    await expect(p.getByText("Para elegir un trozo concreto, usa un enlace de YouTube.")).toBeVisible();
+    await expect(p.getByRole("checkbox", { name: "Solo una parte" })).toHaveCount(0);
+    await expect(page.locator(".print-card iframe")).not.toHaveAttribute("src", /start=/);
+  }
+  // a YouTube link shared "from 0:43" starts there, for 30 seconds
+  await link.fill("https://youtu.be/dQw4w9WgXcQ?t=43");
+  await expect(p.getByRole("checkbox", { name: "Solo una parte" })).toBeChecked();
+  await expect(p.getByRole("textbox", { name: "Desde" })).toHaveValue("0:43");
+  await expect(p.getByRole("textbox", { name: "Hasta" })).toHaveValue("1:13");
+  await expect(page.locator(".print-card iframe")).toHaveAttribute("src", /embed\/dQw4w9WgXcQ\?start=43&end=73$/);
+  // moving the start keeps the length
+  await p.getByRole("textbox", { name: "Desde" }).fill("1:00");
+  await expect(p.getByRole("textbox", { name: "Hasta" })).toHaveValue("1:30");
+  await p.getByRole("textbox", { name: "Hasta" }).fill("0:50");
+  await expect(p.getByText("Termina antes de empezar")).toBeVisible();
+  await p.getByRole("textbox", { name: "Hasta" }).fill("1:20");
+  await expect(page.locator(".print-card iframe")).toHaveAttribute("src", /\?start=60&end=80$/);
+  // off: the whole song again
+  await p.getByText("Solo una parte", { exact: true }).click();
+  await expect(p.getByRole("textbox", { name: "Desde" })).toHaveCount(0);
+  await expect(page.locator(".print-card iframe")).toHaveAttribute("src", /embed\/dQw4w9WgXcQ$/);
+  // what the guest gets
+  const { id } = await publish(page, { ...c, blocks: [...c.blocks.slice(0, 2), { ...song, href: "https://youtu.be/dQw4w9WgXcQ", start: 43, end: 73 }, ...c.blocks.slice(2)] });
+  await page.goto(`/c/${id}`);
+  await openEnvelope(page);
+  await expect(page.locator(".print-card iframe")).toHaveAttribute("src", /\?start=43&end=73$/);
+  await noSideScroll(page);
+});

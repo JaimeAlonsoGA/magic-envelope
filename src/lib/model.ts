@@ -137,7 +137,15 @@ export const SignatureBlock = z.object({
   name: short.optional().describe("Printed under the signature, small: a full name or a role."),
 });
 export const DividerBlock = z.object({ id, type: z.literal("divider"), style: z.enum(["flourish", "stars", "line"]).default("flourish") });
-export const MusicBlock = z.object({ id, type: z.literal("music"), href: url });
+/**
+ * A song: a Spotify, YouTube or SoundCloud link, in its own player. `start`/`end` (seconds from the song's beginning)
+ * play only that part, say a chorus. Only with a YouTube link: on any other the API refuses them (400).
+ */
+export const MusicBlock = z.object({
+  id, type: z.literal("music"), href: url.describe("A Spotify, YouTube or SoundCloud link."),
+  start: z.number().int().min(0).max(36000).optional().describe("YouTube links only (any other link is refused): the second the song starts at, e.g. 45 for 0:45."),
+  end: z.number().int().min(1).max(36000).optional().describe("YouTube links only: the second it stops at, after start, e.g. 75 for 1:15. About 30 s after start plays a chorus."),
+});
 /**
  * A video: one uploaded here (/api/file/…, with `poster`, a still of it) or a YouTube or Vimeo link. `autoplay` starts it
  * without sound, as browsers allow; a tap turns the sound on.

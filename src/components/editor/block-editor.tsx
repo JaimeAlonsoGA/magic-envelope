@@ -28,6 +28,8 @@ import { Choice, Field, Switch } from "./field";
 import { Expand } from "../expand";
 import { CONTENT_TEXT } from "@/lib/ui-content";
 import { videoSource } from "@/lib/video";
+import { CLIP_SECONDS, canClip, clock, linkStart, readClock, youtubeId } from "@/lib/music";
+import { MUSIC_TEXT } from "@/lib/ui-music";
 import { uploadVideo } from "@/lib/image.client";
 
 type Setter<T extends Block["type"]> = (patch: Partial<BlockOf<T>>) => void;
@@ -169,11 +171,64 @@ function BlockFields({ b, set, card, limit, focus, looks }: Looks & { b: Block; 
     case "stamp":
       return <StampEditor b={b} card={card} set={set} />;
     case "music":
-      return (
-        <Field kind="url" label={ui.musicUrl} value={b.href} onChange={(href) => set({ href })} autoFocus
-          error={!!val("url", b.href) && !musicEmbed(b.href) && ui.musicUnsupported} />
-      );
+      return <MusicEditor b={b} set={set} />;
   }
+}
+
+/**
+ * A song by its link. A YouTube one can play only a part (a chorus): one switch, then from and to. A link shared with
+ * a start (YouTube's "Start at") turns it on by itself, for 30 seconds from there. Any other link plays whole, and one
+ * line says a YouTube link can play a part.
+ */
+function MusicEditor({ b, set }: { b: BlockOf<"music">; set: Setter<"music"> }) {
+  const ui = useUI(), m = MUSIC_TEXT[useLang()];
+  const clipping = b.start !== undefined || b.end !== undefined;
+  const clippable = canClip(b.href);
+  const setHref = (href: string) => {
+    if (!canClip(href)) return set({ href, start: undefined, end: undefined });
+    const at = linkStart(href);
+    // another song: the part chosen was of the one before
+    const same = youtubeId(href) === youtubeId(b.href);
+    if (at !== null && (!clipping || !same)) set({ href, start: at, end: at + CLIP_SECONDS });
+    else set(same ? { href } : { href, start: undefined, end: undefined });
+  };
+  const toggle = (on: boolean) => {
+    const at = linkStart(b.href) ?? 0;
+    set(on ? { start: at, end: at + CLIP_SECONDS } : { start: undefined, end: undefined });
+  };
+  // moving the start keeps the length: the same chorus, a little earlier or later
+  const setStart = (start: number) => set({ start, end: start + Math.max(1, (b.end ?? 0) - (b.start ?? 0) || CLIP_SECONDS) });
+  return (
+    <div className="space-y-4">
+      <Field kind="url" label={ui.musicUrl} value={b.href} onChange={setHref} autoFocus
+        error={!!val("url", b.href) && !musicEmbed(b.href) && ui.musicUnsupported} />
+      {clippable ? (
+        <>
+          <Switch checked={clipping} onChange={toggle}>{m.part}</Switch>
+          {clipping && (
+            <div className="grid grid-cols-2 gap-3">
+              <ClockField label={m.from} value={b.start ?? 0} onChange={setStart} bad={m.bad} />
+              <ClockField label={m.to} value={b.end} onChange={(end) => set({ end })} bad={m.bad}
+                error={b.end !== undefined && b.end <= (b.start ?? 0) && m.order} />
+            </div>
+          )}
+        </>
+      ) : !!musicEmbed(b.href) && <p className="text-sm text-muted">{m.other}</p>}
+    </div>
+  );
+}
+
+/** A moment in a song, as minutes:seconds. What is typed stays as typed until it is a moment. */
+function ClockField({ label, value, onChange, bad, error }: { label: string; value?: number; onChange: (s: number) => void; bad: string; error?: string | false }) {
+  const [text, setText] = useState<string | null>(null);
+  // what was typed, while it is still being typed or still says this moment; else the moment as it is now
+  const typed = text === null ? undefined : readClock(text);
+  const shown = text !== null && (typed === null || typed === value) ? text : value === undefined ? "" : clock(value);
+  const wrong = typed === null;
+  return (
+    <Field label={label} value={shown} placeholder="0:45" error={(wrong && bad) || error}
+      onChange={(t) => { setText(t); const s = readClock(t); if (s !== null) onChange(s); }} />
+  );
 }
 
 /**
