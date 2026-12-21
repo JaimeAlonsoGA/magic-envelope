@@ -4,6 +4,7 @@ import { z } from "zod";
 import { blankCard, newBlock } from "./blocks";
 import { newKey as newKeyFor } from "./account/access.server";
 import { copyCardImages } from "./media.server";
+import { canClip } from "./music";
 import { CLOTHS, Closure, EMOJIS, FINISHES, RIBBON_TEXT_MAX, TEXT_MAX, ZIP_METALS } from "./closure/model";
 import { Confetti, Lining, PATTERNS, Scratch } from "./extras/model";
 import { SEAL_ICONS, SEAL_SHAPES } from "./craft";
@@ -230,6 +231,11 @@ function fits(card: Card, stored?: Card) {
   const why = refusal(card, stored);
   if (why === "pictures") throw new ApiError(400, "too_many_pictures", `A letter can have up to ${MAX_PICTURES} different pictures and this one has ${countPictures(card)}, so nothing was saved. Remove some and try again.`);
   if (why === "long") throw new ApiError(400, "too_long", `A letter can have up to ${MAX_LETTER} characters as JSON and this one has ${letterSize(card)}, so nothing was saved. Shorten it and try again.`);
+  for (const b of card.blocks) {
+    if (b.type !== "music" || (b.start === undefined && b.end === undefined)) continue;
+    if (!canClip(b.href)) throw new ApiError(400, "song_part_youtube_only", "A part of a song (start, end) plays only from a YouTube link, so nothing was saved. Use a YouTube link, or leave out start and end to play the whole song.");
+    if (b.end !== undefined && b.end <= (b.start ?? 0)) throw new ApiError(400, "song_part_order", `The song part ends (${b.end} s) before it starts (${b.start ?? 0} s), so nothing was saved. Set end after start.`);
+  }
   return card;
 }
 

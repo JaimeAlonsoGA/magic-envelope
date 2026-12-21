@@ -1,8 +1,5 @@
 "use client";
 
-import { SpotifyClip } from "./spotify-clip";
-import { clipOf, spotifyUri } from "@/lib/music";
-
 import {
   CalendarPlus, Camera, Check, Copy, Gift, Link2, Map as MapIcon, MapPin, Music, Shirt, Video,
 } from "lucide-react";
@@ -197,11 +194,8 @@ export function RenderBlock({ b, ctx, ghost }: { b: Block; ctx: Ctx; ghost?: boo
     case "stamp": return <Stamp id={b.stamp as Exclude<typeof b.stamp, "">} className="mx-auto h-24 w-auto" />;
     case "video": return <VideoPlayer src={b.src} poster={b.poster} autoplay={b.autoplay} flat={ctx.flat} lang={ctx.card.lang} />;
     case "surprise": return <Surprise b={b} flat={ctx.flat} lang={ctx.card.lang} action={actionLook(ctx)} />;
-    case "music": {
-      const song = spotifyUri(b.href);
-      if (song && clipOf(b)) return <SpotifyClip uri={song} start={b.start} end={b.end} title={t(ctx.card.lang).guest.musicFrame} />;
+    case "music":
       return <iframe src={musicEmbed(b.href, b)!} title={t(ctx.card.lang).guest.musicFrame} className="no-print h-[152px] w-full rounded-xl border-0" loading="lazy" allow="autoplay; clipboard-write; encrypted-media" />;
-    }
   }
 }
 

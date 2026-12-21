@@ -24,7 +24,7 @@ import { Choice, Field, Switch } from "./field";
 import { Expand } from "../expand";
 import { CONTENT_TEXT } from "@/lib/ui-content";
 import { videoSource } from "@/lib/video";
-import { CLIP_SECONDS, canClip, clock, linkStart, readClock, spotifyUri, youtubeId } from "@/lib/music";
+import { CLIP_SECONDS, canClip, clock, linkStart, readClock, youtubeId } from "@/lib/music";
 import { MUSIC_TEXT } from "@/lib/ui-music";
 import { uploadVideo } from "@/lib/image.client";
 
@@ -172,9 +172,9 @@ function BlockFields({ b, set, card, limit, focus, looks }: Looks & { b: Block; 
 }
 
 /**
- * A song by its link. A YouTube or Spotify one can play only a part (a chorus): one switch, then from and to. A link
- * shared with a start (YouTube's "Start at") turns it on by itself, for 30 seconds from there. Spotify keeps to the
- * part only for guests signed in to it, and the writer is told so in one line.
+ * A song by its link. A YouTube one can play only a part (a chorus): one switch, then from and to. A link shared with
+ * a start (YouTube's "Start at") turns it on by itself, for 30 seconds from there. Any other link plays whole, and one
+ * line says a YouTube link can play a part.
  */
 function MusicEditor({ b, set }: { b: BlockOf<"music">; set: Setter<"music"> }) {
   const ui = useUI(), m = MUSIC_TEXT[useLang()];
@@ -184,7 +184,7 @@ function MusicEditor({ b, set }: { b: BlockOf<"music">; set: Setter<"music"> }) 
     if (!canClip(href)) return set({ href, start: undefined, end: undefined });
     const at = linkStart(href);
     // another song: the part chosen was of the one before
-    const same = (youtubeId(href) ?? spotifyUri(href)) === (youtubeId(b.href) ?? spotifyUri(b.href));
+    const same = youtubeId(href) === youtubeId(b.href);
     if (at !== null && (!clipping || !same)) set({ href, start: at, end: at + CLIP_SECONDS });
     else set(same ? { href } : { href, start: undefined, end: undefined });
   };
@@ -202,14 +202,11 @@ function MusicEditor({ b, set }: { b: BlockOf<"music">; set: Setter<"music"> }) 
         <>
           <Switch checked={clipping} onChange={toggle}>{m.part}</Switch>
           {clipping && (
-            <>
             <div className="grid grid-cols-2 gap-3">
               <ClockField label={m.from} value={b.start ?? 0} onChange={setStart} bad={m.bad} />
               <ClockField label={m.to} value={b.end} onChange={(end) => set({ end })} bad={m.bad}
                 error={b.end !== undefined && b.end <= (b.start ?? 0) && m.order} />
             </div>
-            {spotifyUri(b.href) && <p className="text-sm text-muted">{m.preview}</p>}
-            </>
           )}
         </>
       ) : !!musicEmbed(b.href) && <p className="text-sm text-muted">{m.other}</p>}

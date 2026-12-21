@@ -11,7 +11,6 @@ import type { Block, Card } from "./model";
 import { isPublicAddress } from "./public-address";
 import { readImage, saveImage } from "./store.server";
 import { VIDEO_MAX_BYTES, videoSource } from "./video";
-import { canClip, spotifyUri } from "./music";
 
 const MAX_BYTES = 8_000_000;
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" };
@@ -222,12 +221,6 @@ export async function copyCardImages(card: Card): Promise<{ card: Card; warnings
     else if (b.type === "surprise" && b.content === "image" && b.src.trim()) blocks.push({ ...b, src: await copy(b.src, "The surprise's picture") });
     else if ((b.type === "video" || (b.type === "surprise" && b.content === "video")) && b.src.trim() && !videoSource(b.src)) {
       warnings.push(`A video can't play from ${hostOf(b.src) || "that address"}: use a YouTube or Vimeo link, or upload the file (POST /api/upload, up to ${VIDEO_MAX_BYTES / 1024 / 1024} MB) and use the returned src.`);
-      blocks.push(b);
-    }
-    else if (b.type === "music" && (b.start !== undefined || b.end !== undefined)) {
-      if (!canClip(b.href)) warnings.push("Only a YouTube link or a Spotify track plays a part of a song (start, end): this one plays from the beginning.");
-      else if (spotifyUri(b.href)) warnings.push("Spotify plays the part (start, end) only for guests signed in to Spotify in their browser; everyone else hears Spotify's own 30-second preview. A YouTube link plays the part for everyone.");
-      else if (b.end !== undefined && b.end <= (b.start ?? 0)) warnings.push(`The song ends (${b.end} s) before it starts (${b.start ?? 0} s): it plays to the end. Set end after start.`);
       blocks.push(b);
     }
     else if (b.type === "dress") {

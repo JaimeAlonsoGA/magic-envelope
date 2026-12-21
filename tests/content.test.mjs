@@ -22,7 +22,7 @@ const { videoSource } = await import("../src/lib/video.ts");
 const { isEmpty, newBlock } = await import("../src/lib/blocks.ts");
 const { picturesOf } = await import("../src/lib/pictures.ts");
 const { musicEmbed } = await import("../src/lib/actions.ts");
-const { clipOf, clock, linkStart, readClock, spotifyUri } = await import("../src/lib/music.ts");
+const { clipOf, clock, linkStart, readClock } = await import("../src/lib/music.ts");
 
 let ip = 0;
 const req = (method, body, headers = {}) => new Request("http://localhost/x", {
@@ -123,21 +123,26 @@ test("a part of a song: YouTube plays from start to end; other players play the 
   assert.deepEqual(["0:45", "45", "1.15", "1:02:03", "1:75", "a"].map(readClock), [45, 45, 75, 3723, null, null]);
   assert.deepEqual([clock(45), clock(75), clock(3723)], ["0:45", "1:15", "1:02:03"]);
   assert.equal(clipOf({}), null);
-  assert.equal(spotifyUri("https://open.spotify.com/intl-es/track/4uLU6hMCjMI75M1A2tKUQC?si=x"), "spotify:track:4uLU6hMCjMI75M1A2tKUQC");
-  assert.equal(spotifyUri("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"), null); // not one song
 });
 
-test("REST and MCP: a song plays only its chorus; a part asked of Spotify or SoundCloud is kept and the agent is told what plays", async () => {
+test("REST and MCP: a song plays only its chorus; a part of a Spotify or SoundCloud link, or one that ends first, is refused", async () => {
   const song = { type: "music", href: "https://youtu.be/dQw4w9WgXcQ", start: 43, end: 73 };
   const made = await (await letters.POST(req("POST", { lang: "en", blocks: [{ type: "text", text: "x" }, song] }))).json();
   assert.equal(made.warnings, undefined, JSON.stringify(made.warnings));
   const card = await read(made.id, made.editKey);
   assert.deepEqual([card.blocks[1].start, card.blocks[1].end], [43, 73]);
-  const other = await tool("create_letter", { lang: "en", blocks: [{ type: "music", href: "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC", start: 43 }] });
-  assert.equal(other.error, false, other.text);
-  assert.match(other.text, /only for guests signed in to Spotify/);
+  const spotify = await letters.POST(req("POST", { lang: "en", blocks: [{ type: "music", href: "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC", start: 43, end: 73 }] }));
+  assert.equal(spotify.status, 400);
+  assert.equal((await spotify.json()).error.code, "song_part_youtube_only");
   const sc = await tool("create_letter", { lang: "en", blocks: [{ type: "music", href: "https://soundcloud.com/forss/flickermood", start: 43 }] });
-  assert.match(sc.text, /Only a YouTube link or a Spotify track plays a part/);
+  assert.equal(sc.error, true);
+  assert.match(sc.text, /only from a YouTube link/);
+  const backwards = await tool("update_letter", { id: made.id, editKey: made.editKey, blocks: [{ ...song, start: 80, end: 70 }] });
+  assert.equal(backwards.error, true);
+  assert.match(backwards.text, /ends \(70 s\) before it starts/);
+  // without a part, Spotify plays as it always did
+  const whole = await letters.POST(req("POST", { lang: "en", blocks: [{ type: "music", href: "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC" }] }));
+  assert.equal(whole.status, 201);
   const c = await (await catalogRoute.GET()).json();
   assert.equal(c.blocks.find((b) => b.type === "music").example.start, 43);
 });

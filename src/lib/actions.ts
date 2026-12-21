@@ -125,7 +125,7 @@ export function rsvpUrl(channel: RsvpChannel, contact: string, message: string, 
 
 /**
  * Accept "spotify.com/…", "youtu.be/…" etc. and return an embeddable URL, or null. `clip`: the part of the song that
- * plays (lib/music.ts), which a YouTube player keeps to by its address (Spotify by its API: card/spotify-clip.tsx).
+ * plays (lib/music.ts), which only a YouTube player takes.
  */
 export function musicEmbed(href: string, clip?: { start?: number; end?: number }): string | null {
   const s = safeUrl(href);
