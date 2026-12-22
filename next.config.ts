@@ -47,6 +47,10 @@ const nextConfig: NextConfig = {
       { source: "/:path((?!c/).*)", headers: policy("object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'") },
       // pictures of letters are as private as the letters: search engines don't list them
       ...["/api/file/:name", "/api/media", "/api/v1/letters/:id/image", "/c/:id/preview.png"].map((source) => ({ source, headers: [{ key: "X-Robots-Tag", value: "noindex" }] })),
+      // The wizard's first screen is the same for everybody: only ?kind, ?style and ?lang change it, and nothing of
+      // anyone's is on it. It is rendered per request because it reads those, so Vercel's network keeps each answer for
+      // a day (a new deployment starts over). Browsers and other caches still keep nothing. Not ISR: no reads or writes.
+      { source: "/new", headers: [{ key: "Vercel-CDN-Cache-Control", value: "max-age=86400" }] },
     ];
   },
   async redirects() {
